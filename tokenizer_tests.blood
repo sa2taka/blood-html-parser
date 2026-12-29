@@ -1,0 +1,150 @@
+namespace html_parser
+
+priv fn t_attr(name: str, value: str) -> Attr {
+  Attr { name: name.clone(), value: value.clone() }
+}
+
+priv fn t_start(name: str, move attrs: Vec<Attr>) -> Token {
+  .StartTag { name: name.clone(), attrs: move attrs }
+}
+
+test "テキストだけ" {
+  let (tokens, errors) = tokenize("hi")
+  assert tokens == [.Text("hi"), .EOF]
+  assert errors.is_empty()
+}
+
+test "空のTextを出さない" {
+  let (tokens, errors) = tokenize("<p>")
+  assert tokens == [t_start("p", []), .EOF]
+  assert errors.is_empty()
+}
+
+test "EOFでTextを出す" {
+  let (tokens, errors) = tokenize("<title>hi")
+  for t in tokens {
+    dbg("$t")
+  }
+  assert tokens == [t_start("title", []), .Text("hi"), .EOF]
+  assert errors.is_empty()
+}
+
+test "タグの前でTextを出す" {
+  let (tokens, errors) = tokenize("hi<p>")
+  assert tokens == [.Text("hi"), t_start("p", []), .EOF]
+  assert errors.is_empty()
+}
+
+test "開始タグとテキストと終了タグ" {
+  let (tokens, errors) = tokenize("<p>hi</p>")
+  assert tokens == [t_start("p", []), .Text("hi"), .EndTag("p"), .EOF]
+  assert errors.is_empty()
+}
+
+test "終了タグのあとのテキスト" {
+  let (tokens, errors) = tokenize("a<b>c</b>d")
+  assert tokens == [.Text("a"), t_start("b", []), .Text("c"), .EndTag("b"), .Text("d"), .EOF]
+  assert errors.is_empty()
+}
+
+test "大文字のタグ名は小文字になる" {
+  let (tokens, errors) = tokenize("<P>")
+  assert tokens == [t_start("p", []), .EOF]
+  assert errors.is_empty()
+}
+
+test "タグでない < は文字として残る" {
+  let (tokens, errors) = tokenize("a < b")
+  assert tokens == [.Text("a < b"), .EOF]
+  assert errors.len() == 1
+}
+
+test "タグ名の後の空白" {
+  let (tokens, errors) = tokenize("<p  >")
+  assert tokens == [t_start("p", []), .EOF]
+  assert errors.is_empty()
+}
+
+test "値なしの属性は空文字" {
+  let (tokens, errors) = tokenize("<p a>")
+  assert tokens == [t_start("p", [t_attr("a", "")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "二重引用符の値" {
+  let (tokens, errors) = tokenize(r#"<p A="B">"#)
+  assert tokens == [t_start("p", [t_attr("a", "B")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "値の中の > でタグが終わらない" {
+  let (tokens, errors) = tokenize(r#"<p a="x>y">"#)
+  assert tokens == [t_start("p", [t_attr("a", "x>y")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "2つの属性と日本語の値" {
+  let (tokens, errors) = tokenize(r#"<p a="b" c="こんにちは">"#)
+  assert tokens == [t_start("p", [t_attr("a", "b"), t_attr("c", "こんにちは")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "前のタグの属性が残らない" {
+  let (tokens, errors) = tokenize(r#"<p a="b"><i>"#)
+  assert tokens == [t_start("p", [t_attr("a", "b")]), t_start("i", []), .EOF]
+  assert errors.is_empty()
+}
+
+test "属性の間に空白がない" {
+  let (tokens, errors) = tokenize(r#"<p a="b"c="d">"#)
+  assert tokens == [t_start("p", [t_attr("a", "b"), t_attr("c", "d")]), .EOF]
+  assert errors.len() == 1
+}
+
+test "値の途中で終わったらタグを捨てる" {
+  let (tokens, errors) = tokenize(r#"<p a="b"#)
+  assert tokens == [.EOF]
+  assert errors.len() == 1
+}
+
+test "単引用符の値" {
+  let (tokens, errors) = tokenize(r#"<p a='x"y'>"#)
+  assert tokens == [t_start("p", [t_attr("a", "x\"y")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "引用符なしの値" {
+  let (tokens, errors) = tokenize("<p a=b c=d>")
+  assert tokens == [t_start("p", [t_attr("a", "b"), t_attr("c", "d")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "引用符なしの値では / も値になる" {
+  let (tokens, errors) = tokenize("<a href=/x/>")
+  assert tokens == [t_start("a", [t_attr("href", "/x/")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "= の前後の空白" {
+  let (tokens, errors) = tokenize(r#"<p a = "b">"#)
+  assert tokens == [t_start("p", [t_attr("a", "b")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "値なしの属性が続く" {
+  let (tokens, errors) = tokenize("<p a b>")
+  assert tokens == [t_start("p", [t_attr("a", ""), t_attr("b", "")]), .EOF]
+  assert errors.is_empty()
+}
+
+test "= の後に値がない" {
+  let (tokens, errors) = tokenize("<p a=>")
+  assert tokens == [t_start("p", [t_attr("a", "")]), .EOF]
+  assert errors.len() == 1
+}
+
+test "同じ名前の属性は最初を残す" {
+  let (tokens, errors) = tokenize(r#"<p a="1" A="2">"#)
+  assert tokens == [t_start("p", [t_attr("a", "1")]), .EOF]
+  assert errors.len() == 1
+}

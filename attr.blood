@@ -1,0 +1,4 @@
+namespace html_parser
+
+@derive(Eq, Show)
+pub struct Attr { pub name: str, pub value: str }

@@ -1,0 +1,63 @@
+namespace html_parser
+
+// srcはUTF-8のバイト列であることを前提とする
+pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
+  let state = state_machine.State.Data { at: 0 }
+  let tag_draft: Option<TagDraft> = .None
+  let tokens: Vec<Token> = []
+  let errors: Vec<ParseError> = []
+
+  let pos = 0
+  while pos < src.len() {
+    let html_parser.state_machine.StepResult {
+      next,
+      tag_draft: next_tag_draft,
+      is_reconsume,
+      token,
+      error,
+      tag_error,
+    } = state_machine.next_state(state, src, pos, move tag_draft)
+    state = next
+    tag_draft = move next_tag_draft
+    if !is_reconsume {
+      pos += 1
+    }
+    if token is .Some(token) {
+      push_token(mut tokens, move token)
+    }
+    if error is .Some(error) {
+      errors.push(error)
+    }
+    if tag_error is .Some(tag_error) {
+      errors.push(tag_error)
+    }
+  }
+
+  let html_parser.state_machine.StepResult { token, error, tag_error } = state_machine.eof(state, src, tag_draft)
+
+  if token is .Some(token) {
+    push_token(mut tokens, move token)
+  }
+  if tag_error is .Some(tag_error) {
+    errors.push(tag_error)
+  }
+  if error is .Some(error) {
+    errors.push(error)
+  }
+  tokens.push(Token.EOF)
+
+  return (tokens, errors)
+}
+
+// Consecutive Text tokens are joined into one.
+priv fn push_token(mut tokens: Vec<Token>, move token: Token) {
+  if token is .Text(text) && tokens.len() > 0 {
+    let last = tokens.len() - 1
+    if tokens[last] is .Text(previous) {
+      let joined = "$previous$text"
+      tokens[last] = Token.Text { value: move joined }
+      return
+    }
+  }
+  tokens.push(move token)
+}

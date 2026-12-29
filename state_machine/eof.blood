@@ -1,0 +1,87 @@
+namespace html_parser.state_machine
+
+pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> StepResult {
+  match state {
+    State.Data { at } => {
+      if at != src.len() {
+        return StepResult {
+          next: state,
+          tag_draft: .None,
+          is_reconsume: false,
+          token: .Some(
+            html_parser.Token.Text { value: std.text.from_utf8_lossy(src[at..]) },
+          ),
+          error: .None,
+        }
+      } else {
+        return StepResult {
+          next: state,
+          tag_draft: .None,
+          is_reconsume: false,
+          token: .None,
+          error: .None,
+        }
+      }
+    },
+    // Leaving the attribute name state checks for a duplicate, even at EOF.
+    State.AttributeName { at } => {
+      let attr_name = html_parser.util.ascii_lower_name(src[at..])
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EndInTag, at: at },
+        ),
+        tag_error: html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at),
+      }
+    },
+    State.TagName { at, .. }
+    | State.BeforeAttributeName { at }
+    | State.AfterAttributeName { at }
+    | State.BeforeAttributeValue { at }
+    | State.AttributeValueSingleQuoted { at }
+    | State.AttributeValueDoubleQuoted { at }
+    | State.AttributeValueUnquoted { at }
+    | State.AfterAttributeValueQuoted { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EndInTag, at: at },
+        ),
+      }
+    },
+    State.TagOpen { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError {
+            kind: html_parser.ParseErrorKind.EndBeforeTagName,
+            at: at,
+          },
+        ),
+      }
+    },
+    State.EndTagOpen { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError {
+            kind: html_parser.ParseErrorKind.EndBeforeTagName,
+            at: at,
+          },
+        ),
+      }
+    },
+  }
+}

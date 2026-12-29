@@ -1,0 +1,38 @@
+namespace html_parser.state_machine
+
+pub fn tag_name(str: [u8], pos: u64, at: u64, is_end_tag: bool) -> StepResult {
+  let c = str[pos]
+  if html_parser.util.is_whitespace(c) {
+    return StepResult {
+      next: State.BeforeAttributeName { at: at },
+      tag_draft: .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+      is_reconsume: true,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // TODO: / to self-closing tag
+
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: html_parser.state_machine.util.emit_current_tag(
+        .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+      ),
+      error: .None,
+    }
+  }
+
+  // TODO: non-ascii
+
+  return StepResult {
+    next: State.TagName { at: at, is_end_tag: is_end_tag },
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

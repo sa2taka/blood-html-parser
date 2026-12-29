@@ -1,0 +1,11 @@
+namespace html_parser.state_machine
+
+struct StepResult {
+  next: State,
+  tag_draft: Option<html_parser.TagDraft>,
+  is_reconsume: bool,
+  token: Option<html_parser.Token>,
+  error: Option<html_parser.ParseError>,
+  // An error about the current tag, reported on top of `error`.
+  tag_error: Option<html_parser.ParseError> = .None,
+}

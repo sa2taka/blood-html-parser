@@ -1,0 +1,41 @@
+namespace html_parser.state_machine
+
+@derive(Eq, Show, Copy)
+pub enum State {
+  Data { at: u64 },
+  TagOpen { at: u64 },
+  TagName { at: u64, is_end_tag: bool },
+  EndTagOpen { at: u64 },
+  BeforeAttributeName { at: u64 },
+  AttributeName { at: u64 },
+  AfterAttributeName { at: u64 },
+  BeforeAttributeValue { at: u64 },
+  AttributeValueSingleQuoted { at: u64 },
+  AttributeValueDoubleQuoted { at: u64 },
+  AttributeValueUnquoted { at: u64 },
+  AfterAttributeValueQuoted { at: u64 },
+}
+
+// @return (next_state, is_reconsume)
+fn next_state(
+  state: State,
+  str: [u8],
+  pos: u64,
+  move tag_draft: Option<html_parser.TagDraft>,
+) -> StepResult
+{
+  match state {
+    State.Data { at } => data(str, pos, at),
+    State.TagOpen { at } => tag_open(str, pos, at),
+    State.TagName { at, is_end_tag } => tag_name(str, pos, at, is_end_tag),
+    State.EndTagOpen { at } => end_tag_open(str, pos, at),
+    State.BeforeAttributeName { at } => before_attribute_name(str, pos, at, move tag_draft),
+    State.AttributeName { at } => attribute_name(str, pos, at, move tag_draft),
+    State.AfterAttributeName { at } => after_attribute_name(str, pos, at, move tag_draft),
+    State.BeforeAttributeValue { at } => before_attribute_value(str, pos, at, move tag_draft),
+    State.AttributeValueSingleQuoted { at } => attribute_value_single_quoted(str, pos, at, move tag_draft),
+    State.AttributeValueDoubleQuoted { at } => attribute_value_double_quoted(str, pos, at, move tag_draft),
+    State.AttributeValueUnquoted { at } => attribute_value_unquoted(str, pos, at, move tag_draft),
+    State.AfterAttributeValueQuoted { at } => after_attribute_value_quated(str, pos, at, move tag_draft),
+  }
+}

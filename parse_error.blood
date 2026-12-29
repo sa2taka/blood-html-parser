@@ -1,0 +1,15 @@
+namespace html_parser
+
+pub enum ParseErrorKind {
+  DuplicateAttribute,
+  EndInTag,
+  EndBeforeTagName,
+  EndTagWithAttributes,
+  InvalidFirstCharacterOfTagName,
+  MissingAttributeValue,
+  MissingWhiteSpaceBetweenAttributes,
+  UnexpectedCharacterInAttributeValue,
+  Unexpected,
+}
+
+pub struct ParseError { kind: ParseErrorKind, at: u64 }

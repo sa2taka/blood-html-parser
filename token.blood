@@ -1,0 +1,9 @@
+namespace html_parser
+
+@derive(Eq, Show)
+pub enum Token {
+  Text { value: str },
+  StartTag { name: str, attrs: Vec<Attr> },
+  EndTag { name: str },
+  EOF,
+}

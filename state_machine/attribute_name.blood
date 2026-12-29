@@ -1,0 +1,43 @@
+namespace html_parser.state_machine
+
+pub fn attribute_name(
+  str: [u8],
+  pos: u64,
+  at: u64,
+  move tag_draft: Option<html_parser.TagDraft>,
+) -> StepResult
+{
+  let c = str[pos]
+  if html_parser.util.is_whitespace(c) || c == '>' || c == '=' {
+    let attr_name = html_parser.util.ascii_lower_name(str[at..pos])
+    let duplicate_error = html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at)
+    return StepResult {
+      next: if c == '=' {
+        State.BeforeAttributeValue { at: pos + 1 }
+      } else {
+        State.AfterAttributeName { at: at }
+      },
+      tag_draft: match move tag_draft {
+        .Some(html_parser.TagDraft { name, is_end_tag, attrs }) => {
+          let next_attrs = move attrs
+          next_attrs.push(html_parser.Attr { name: move attr_name, value: "" })
+          .Some(html_parser.TagDraft { name: move name, is_end_tag: move is_end_tag, attrs: move next_attrs })
+        },
+        .None => .None,
+      },
+      is_reconsume: c != '=',
+      token: .None,
+      error: move duplicate_error,
+    }
+  }
+
+  // TODO: / to after attribute name
+
+  return StepResult {
+    next: State.AttributeName { at: at },
+    tag_draft: move tag_draft,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

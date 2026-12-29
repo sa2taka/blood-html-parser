@@ -1,0 +1,13 @@
+namespace html_parser.state_machine
+
+pub fn end_tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
+  // TODO: non-ascii
+
+  return StepResult {
+    next: State.TagName { at: pos, is_end_tag: true },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

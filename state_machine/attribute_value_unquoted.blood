@@ -1,0 +1,53 @@
+namespace html_parser.state_machine
+
+pub fn attribute_value_unquoted(
+  str: [u8],
+  pos: u64,
+  at: u64,
+  move tag_draft: Option<html_parser.TagDraft>,
+) -> StepResult
+{
+  let c = str[pos]
+
+  if html_parser.util.is_whitespace(c) {
+    return StepResult {
+      next: State.BeforeAttributeName { at: at },
+      tag_draft: html_parser.state_machine.util.set_current_attr_value(move tag_draft, str[at..pos]),
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      tag_error: html_parser.state_machine.util.end_tag_attrs_error(tag_draft, pos),
+      token: html_parser.state_machine.util.emit_current_tag(
+        html_parser.state_machine.util.set_current_attr_value(move tag_draft, str[at..pos]),
+      ),
+      error: .None,
+    }
+  }
+
+  // The character stays part of the value.
+  if c == '"' || c == '\'' || c == '<' || c == '=' || c == '`' {
+    return StepResult {
+      next: State.AttributeValueUnquoted { at: at },
+      tag_draft: move tag_draft,
+      is_reconsume: false,
+      token: .None,
+      error: .Some(html_parser.ParseError { kind: .UnexpectedCharacterInAttributeValue, at: at }),
+    }
+  }
+
+  return StepResult {
+    next: State.AttributeValueUnquoted { at: at },
+    tag_draft: move tag_draft,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

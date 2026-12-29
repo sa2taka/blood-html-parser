@@ -1,0 +1,73 @@
+namespace html_parser.state_machine.util
+
+// The current attribute is always the last one of the current tag.
+fn set_current_attr_value(
+  move tag_draft: Option<html_parser.TagDraft>,
+  raw_value: [u8],
+) -> Option<html_parser.TagDraft>
+{
+  match move tag_draft {
+    .Some(draft) => {
+      let next_draft = move draft
+      next_draft.attrs[next_draft.attrs.len() - 1].value = std.text.from_utf8_lossy(raw_value)
+      .Some(move next_draft)
+    },
+    .None => .None,
+  }
+}
+
+fn duplicate_attr_error(
+  tag_draft: Option<html_parser.TagDraft>,
+  attr_name: str,
+  at: u64,
+) -> Option<html_parser.ParseError>
+{
+  match tag_draft {
+    .Some(draft) => if draft.attrs.any({ x => x.name == attr_name }) {
+      .Some(html_parser.ParseError { kind: .DuplicateAttribute, at: at })
+    } else {
+      .None
+    },
+    .None => .None,
+  }
+}
+
+// Attributes of an end tag are dropped when it is emitted.
+fn end_tag_attrs_error(
+  tag_draft: Option<html_parser.TagDraft>,
+  at: u64,
+) -> Option<html_parser.ParseError>
+{
+  match tag_draft {
+    .Some(draft) => if draft.is_end_tag && draft.attrs.len() > 0 {
+      .Some(html_parser.ParseError { kind: .EndTagWithAttributes, at: at })
+    } else {
+      .None
+    },
+    .None => .None,
+  }
+}
+
+// The first attribute wins.
+fn remove_duplicate_attrs(move attrs: Vec<html_parser.Attr>) -> Vec<html_parser.Attr> {
+  let unique: Vec<html_parser.Attr> = []
+  for attr in move attrs {
+    if !unique.any({ x => x.name == attr.name }) {
+      unique.push(move attr)
+    }
+  }
+  unique
+}
+
+fn emit_current_tag(move tag_draft: Option<html_parser.TagDraft>) -> Option<html_parser.Token> {
+  match move tag_draft {
+    .Some(html_parser.TagDraft { name, is_end_tag, attrs }) => .Some(
+      if is_end_tag {
+        html_parser.Token.EndTag { name: move name }
+      } else {
+        html_parser.Token.StartTag { name: move name, attrs: remove_duplicate_attrs(move attrs) }
+      },
+    ),
+    .None => .None,
+  }
+}

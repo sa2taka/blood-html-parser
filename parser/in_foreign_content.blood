@@ -4,7 +4,10 @@ namespace html_parser.parser
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
 fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Text(text) => insert_text(mut parser, text),
+    .Text(text) => {
+      if !is_all_whitespace(text) { parser.frameset_ok = false }
+      insert_text(mut parser, text)
+    },
     .Comment(text) => insert_comment(mut parser, text),
     .StartTag { name, attrs, .. } if is_only_html(name, attrs) => return leave_foreign_content(mut parser, token),
     .EndTag { name } if name == "br" || name == "p" => return leave_foreign_content(mut parser, token),

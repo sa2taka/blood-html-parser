@@ -239,6 +239,36 @@ fn is_foreign_limit(name: str) -> bool {
   }
 }
 
+// The elements that show something, or that only a <body> has. After one of them, <frameset> can no longer replace <body>.
+fn rules_out_frameset(name: str) -> bool {
+  match name {
+    "applet"
+    | "area"
+    | "br"
+    | "button"
+    | "dd"
+    | "dt"
+    | "embed"
+    | "hr"
+    | "iframe"
+    | "image"
+    | "img"
+    | "input"
+    | "keygen"
+    | "li"
+    | "listing"
+    | "marquee"
+    | "object"
+    | "pre"
+    | "select"
+    | "table"
+    | "textarea"
+    | "wbr"
+    | "xmp" => true,
+    _ => false,
+  }
+}
+
 // The parts of a table. They mean nothing outside of one.
 fn is_table_part(name: str) -> bool {
   match name {

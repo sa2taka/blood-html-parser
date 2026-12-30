@@ -36,6 +36,7 @@ fn mode_for_content(name: str) -> InsertionMode {
 fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, "template", attrs)
   push_marker(mut parser)
+  parser.frameset_ok = false
   parser.mode = .InTemplate
   parser.template_modes.push(.InTemplate)
 }

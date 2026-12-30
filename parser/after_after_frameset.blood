@@ -1,0 +1,17 @@
+namespace html_parser.parser
+
+// After </html> in a page with <frameset>.
+fn after_after_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Comment(text) => {
+      let root = parser.document.root()
+      insert_comment_into(mut parser, root, text)
+      false
+    },
+    .Text(text) => {
+      let whitespace = keep_whitespace(text)
+      !whitespace.is_empty() && in_body(mut parser, .Text(whitespace))
+    },
+    _ => around_frames(mut parser, token),
+  }
+}

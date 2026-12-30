@@ -9,7 +9,6 @@ fn reset_mode(mut parser: Parser) {
 fn mode_for_open_elements(parser: Parser) -> InsertionMode {
   let len = parser.open_elements.len()
   for i in 0..len {
-    // TODO: <frameset>
     match element_name(parser, parser.open_elements[len - 1 - i]) {
       "td" | "th" => return .InCell,
       "tr" => return .InRow,

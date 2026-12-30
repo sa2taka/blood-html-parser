@@ -30,7 +30,7 @@ struct Parser {
   foster_parenting: bool,
   // Set by <pre> and <textarea>, which drop a newline just after their start tag.
   skip_newline: bool,
-  // Whether a <frameset> can still replace <body>.
+  // Whether a <frameset> can still replace <body>. Not after a written <body>, or after anything that shows.
   frameset_ok: bool,
 }
 

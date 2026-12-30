@@ -1,0 +1,11 @@
+namespace html_parser.parser
+
+// After the outermost </frameset>.
+fn after_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
+  if token is .EndTag { name } && name == "html" {
+    parser.mode = .AfterAfterFrameset
+    return false
+  }
+
+  around_frames(mut parser, token)
+}

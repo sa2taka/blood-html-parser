@@ -552,3 +552,9 @@ test "閉じかけの --! もコメントに含めない" {
   assert_tokens(tokens, [.Comment("a"), .EOF])
   assert errors.len() == 1
 }
+
+test "属性の名前の前の = は名前に入る" {
+  let (tokens, errors) = tokenize("<p =a><p ==b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("=a", "")]), t_start("p", [t_attr("=", "b")]), .EOF])
+  assert errors.len() == 2
+}

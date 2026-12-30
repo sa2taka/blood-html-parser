@@ -28,7 +28,16 @@ pub fn before_attribute_name(
     }
   }
 
-  // TODO: = is a parse error
+  // With no name before it, '=' is the first character of the name.
+  if c == '=' {
+    return StepResult {
+      next: State.AttributeName { at: pos },
+      tag_draft: move tag_draft,
+      is_reconsume: false,
+      token: .None,
+      error: .Some(html_parser.ParseError { kind: .UnexpectedEqualsSignBeforeAttributeName, at: pos }),
+    }
+  }
 
   return StepResult {
     next: State.AttributeName { at: pos },

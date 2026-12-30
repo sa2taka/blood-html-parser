@@ -43,6 +43,7 @@ pub enum ParseErrorKind {
   SurrogateCharacterReference,
   UnexpectedCharacterAfterDoctypeSystemIdentifier,
   UnexpectedCharacterInAttributeValue,
+  UnexpectedEqualsSignBeforeAttributeName,
   UnexpectedNullCharacter,
   UnexpectedSolidusInTag,
   UnknownNamedCharacterReference,

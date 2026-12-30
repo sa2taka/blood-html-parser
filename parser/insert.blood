@@ -13,17 +13,24 @@ fn current_node(parser: Parser) -> html_parser.dom.NodeId {
 // Where a node for `parent` really goes: the parent, and the sibling it goes before. Without one, it goes at the end.
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
+  let target = parent
   if parser.foster_parenting && is_table_structure(element_name(parser, parent)) {
     let len = parser.open_elements.len()
     for i in 0..len {
       let open = parser.open_elements[len - 1 - i]
-      if element_name(parser, open) == "table" && parser.document.parent(open) is .Some(table_parent) {
+      let name = element_name(parser, open)
+      if name == "table" && parser.document.parent(open) is .Some(table_parent) {
         return (table_parent, .Some(open))
+      }
+      // A <template> can have a <tr> without a <table>, so there is nothing to go before.
+      if name == "template" {
+        target = open
+        break
       }
     }
   }
   // The content of a <template> is not its children.
-  (parser.document.template_contents(parent) ?? parent, .None)
+  (parser.document.template_contents(target) ?? target, .None)
 }
 
 fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {

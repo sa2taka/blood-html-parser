@@ -3,7 +3,7 @@ namespace html_parser.parser
 // Just inside <table>, where only parts of the table can come. The modes for its parts also use this for what they do not handle.
 fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Text(_) if is_table_structure(element_name(parser, current_node(parser))) => {
+    .Text(_) if is_table_structure_or_template(element_name(parser, current_node(parser))) => {
       parser.original_mode = .Some(parser.mode)
       parser.mode = .InTableText
       return true
@@ -17,6 +17,7 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
         reset_mode(mut parser)
       }
     },
+    .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => {},
     .EOF => return in_body(mut parser, token),
     _ => return in_body_before_table(mut parser, token),
@@ -66,8 +67,7 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
       reset_mode(mut parser)
       true
     },
-    // TODO: <template>
-    "style" | "script" => in_head(mut parser, token),
+    "style" | "script" | "template" => in_head(mut parser, token),
     // Stays empty, but the parser remembers it until </form>.
     "form" => {
       if parser.form is .None {

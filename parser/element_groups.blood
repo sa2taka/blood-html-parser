@@ -240,6 +240,10 @@ fn is_table_structure(name: str) -> bool {
   }
 }
 
+fn is_table_structure_or_template(name: str) -> bool {
+  name == "template" || is_table_structure(name)
+}
+
 fn is_table_scope_limit(name: str) -> bool {
   name == "html" || name == "table" || name == "template"
 }

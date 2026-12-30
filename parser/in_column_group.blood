@@ -4,6 +4,11 @@ namespace html_parser.parser
 fn in_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) if is_all_whitespace(text) => insert_text(mut parser, text),
+    // In a <template> there may be no <colgroup> to close. Then only the whitespace stays.
+    .Text(text) if element_name(parser, current_node(parser)) != "colgroup" => {
+      let whitespace = keep_whitespace(text)
+      if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
+    },
     .Comment(text) => insert_comment(mut parser, text),
     .Doctype { .. } => {},
     .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
@@ -12,7 +17,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
     .EndTag { name } if name == "colgroup" => {
       leave_column_group(mut parser)
     },
-    // TODO: <template>
+    .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EOF => return in_body(mut parser, token),
     _ => return leave_column_group(mut parser),
   }

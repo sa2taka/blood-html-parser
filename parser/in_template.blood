@@ -25,6 +25,10 @@ fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
 
 fn mode_for_content(name: str) -> InsertionMode {
   match name {
+    "caption" | "colgroup" | "tbody" | "tfoot" | "thead" => .InTable,
+    "col" => .InColumnGroup,
+    "tr" => .InTableBody,
+    "td" | "th" => .InRow,
     _ => .InBody,
   }
 }

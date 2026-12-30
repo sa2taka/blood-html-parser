@@ -1,0 +1,25 @@
+namespace html_parser.state_machine
+
+pub fn doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  // TODO: whitespace ends the name
+
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .Some(html_parser.Token.Doctype { name: .Some(html_parser.util.ascii_lower_name(str[at..pos])), force_quirks: false }),
+      error: .None,
+    }
+  }
+
+  return StepResult {
+    next: State.DoctypeName { at: at },
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

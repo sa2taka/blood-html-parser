@@ -22,6 +22,9 @@ pub enum State {
   Comment { at: u64 },
   CommentEndDash { at: u64 },
   CommentEnd { at: u64 },
+  Doctype { at: u64 },
+  BeforeDoctypeName { at: u64 },
+  DoctypeName { at: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -53,5 +56,8 @@ fn next_state(
     State.Comment { at } => comment(str, pos, at),
     State.CommentEndDash { at } => comment_end_dash(str, pos, at),
     State.CommentEnd { at } => comment_end(str, pos, at),
+    State.Doctype { at } => doctype(str, pos, at),
+    State.BeforeDoctypeName { at } => before_doctype_name(str, pos, at),
+    State.DoctypeName { at } => doctype_name(str, pos, at),
   }
 }

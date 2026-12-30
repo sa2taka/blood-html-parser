@@ -1,21 +1,12 @@
 namespace html_parser.state_machine
 
-// After `<!`. `at` stays right after the '!' until the second hyphen,
-// so a lone '-' is still in the text when this turns out to be a bogus comment.
+// After `<!`. `at` stays right after the '!' until the keyword is complete,
+// so what was read is still in the text when this turns out to be a bogus comment.
 pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
+  // Everything after the '!', including the current character.
+  let keyword = html_parser.util.ascii_lower_name(str[at..pos + 1])
 
-  if c == '-' && pos == at {
-    return StepResult {
-      next: State.MarkupDeclarationOpen { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  if c == '-' {
+  if keyword == "--" {
     return StepResult {
       next: State.CommentStart { at: pos + 1 },
       tag_draft: .None,
@@ -25,7 +16,28 @@ pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
     }
   }
 
-  // TODO: DOCTYPE and CDATA
+  if keyword == "doctype" {
+    return StepResult {
+      next: State.Doctype { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // Not complete yet, but still possible.
+  if "--".starts_with(keyword) || "doctype".starts_with(keyword) {
+    return StepResult {
+      next: State.MarkupDeclarationOpen { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // TODO: CDATA
 
   return StepResult {
     next: State.BogusComment { at: at },

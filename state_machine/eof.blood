@@ -115,6 +115,8 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
     State.CommentStart { at } | State.Comment { at } => eof_in_comment(state, src, at, 0),
     State.CommentStartDash { at } | State.CommentEndDash { at } => eof_in_comment(state, src, at, 1),
     State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
+    State.Doctype { at } | State.BeforeDoctypeName { at } => eof_in_doctype(state, .None, at),
+    State.DoctypeName { at } => eof_in_doctype(state, .Some(html_parser.util.ascii_lower_name(src[at..])), at),
   }
 }
 
@@ -127,5 +129,16 @@ fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepRes
     is_reconsume: false,
     token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..src.len() - closing_len]) }),
     error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInComment, at: at }),
+  }
+}
+
+// An unclosed DOCTYPE is emitted too, but it always forces quirks mode.
+fn eof_in_doctype(state: State, move name: Option<str>, at: u64) -> StepResult {
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(html_parser.Token.Doctype { name: move name, force_quirks: true }),
+    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInDoctype, at: at }),
   }
 }

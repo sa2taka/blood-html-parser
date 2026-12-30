@@ -97,6 +97,13 @@ fn is_void_in_head(name: str) -> bool {
   }
 }
 
+fn is_allowed_in_head_noscript(name: str) -> bool {
+  match name {
+    "basefont" | "bgsound" | "link" | "meta" | "noframes" | "style" => true,
+    _ => false,
+  }
+}
+
 // The elements of <head> whose content is only text.
 fn is_raw_text_in_head(name: str) -> bool {
   match name {

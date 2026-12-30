@@ -1976,3 +1976,60 @@ test "titleの後のplaintextでも文字参照を読まない" {
     ],
   )
 }
+
+test "headの中のnoscriptはheadに入る" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><head><noscript> <link><style>a</style><!--b--></noscript><title>One</title></head><body>Two",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|       \" \"",
+      "|       <link>",
+      "|       <style>",
+      "|         \"a\"",
+      "|       <!-- b -->",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headに入らないものはnoscriptとheadを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><head><noscript><p>One</noscript>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"OneTwo\"",
+    ],
+  )
+}
+
+test "bodyの中のnoscriptの中身も読む" {
+  let (document, _) = parse("<!DOCTYPE html><body><noscript><p>One</noscript>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <noscript>",
+      "|       <p>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}

@@ -20,3 +20,46 @@ test "空の入力でも html と head と body を作る" {
   )
   assert document.quirks_mode == .Quirks
 }
+
+test "DOCTYPE" {
+  let (document, errors) = parse("<!DOCTYPE html>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .NoQuirks
+  assert errors.is_empty()
+}
+
+test "壊れたDOCTYPEはquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE >",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "名前がhtmlでないDOCTYPEもquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE foo>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE foo>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}

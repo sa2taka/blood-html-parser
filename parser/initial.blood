@@ -10,9 +10,9 @@ fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
-  if token is .Doctype { name, force_quirks } {
+  if token is .Doctype { name, public_id, system_id, force_quirks } {
     let doctype_name = name ?? ""
-    let doctype = parser.document.create_doctype(doctype_name)
+    let doctype = parser.document.create_doctype(doctype_name, public_id ?? "", system_id ?? "")
     parser.document.append(parser.document.root(), doctype)
     // TODO: some PUBLIC and SYSTEM identifiers also decide the mode
     if force_quirks || doctype_name != "html" {

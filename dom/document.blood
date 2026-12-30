@@ -25,8 +25,8 @@ pub fn Document.root(document: Document) -> NodeId {
 
 // The create_* functions return a node without a parent. Use append or insert_before to place it.
 
-pub fn Document.create_doctype(mut document: Document, name: str) -> NodeId {
-  document.create(.Doctype { name: name.clone() })
+pub fn Document.create_doctype(mut document: Document, name: str, public_id: str = "", system_id: str = "") -> NodeId {
+  document.create(.Doctype { name: name.clone(), public_id: public_id.clone(), system_id: system_id.clone() })
 }
 
 pub fn Document.create_element(

@@ -12,7 +12,8 @@ pub fn Document.dump(document: Document) -> str {
     let indent = "| ${"  ".repeat(depth)}"
     match document.data(id) {
       .Document => {},
-      .Doctype { name } => lines.push("$indent<!DOCTYPE $name>"),
+      .Doctype { name, public_id, system_id } if public_id.is_empty() && system_id.is_empty() => lines.push("$indent<!DOCTYPE $name>"),
+      .Doctype { name, public_id, system_id } => lines.push("$indent<!DOCTYPE $name \"$public_id\" \"$system_id\">"),
       .Element { name, ns, attrs } => {
         lines.push("$indent<${ns.prefix()}$name>")
 

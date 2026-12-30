@@ -177,3 +177,11 @@ test "属性の名前空間は名前と分けて持つ" {
   document.append(document.root(), a)
   assert document.dump() == "| <svg a>\n|   href=\"2\"\n|   xlink href=\"1\""
 }
+
+test "DOCTYPEの識別子はあるときだけ出す" {
+  let document = Document.new()
+  document.append(document.root(), document.create_doctype("html"))
+  document.append(document.root(), document.create_doctype("html", "a"))
+  document.append(document.root(), document.create_doctype("html", "", "b"))
+  assert document.dump() == "| <!DOCTYPE html>\n| <!DOCTYPE html \"a\" \"\">\n| <!DOCTYPE html \"\" \"b\">"
+}

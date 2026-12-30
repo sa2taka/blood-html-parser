@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: the elements of <head>, such as <title>
+  // TODO: <title>, <style>, <script>, <noscript>, <noframes> and <template>
 
   if token is .Comment(text) {
     insert_comment(mut parser, text)
@@ -10,6 +10,11 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
 
   if token is .Text(text) && is_all_whitespace(text) {
     insert_text(mut parser, text)
+    return false
+  }
+
+  if token is .StartTag { name, attrs, .. } && is_void_in_head(name) {
+    insert_void_element(mut parser, name, attrs)
     return false
   }
 

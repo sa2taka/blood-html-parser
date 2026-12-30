@@ -118,3 +118,12 @@ test "selectedcontentへの写しは shadowrootclonableのあるものだけシ�
     ],
   )
 }
+
+test "シャドウルートの中のselectもselectedcontentに写す" {
+  assert_shadow(
+    "<div><template shadowrootmode=open shadowrootserializable><select><button><selectedcontent></selectedcontent></button><option>One</option></select></template></div>",
+    [
+      "<div><template shadowrootmode=\"open\" shadowrootserializable=\"\"><select><button><selectedcontent>One</selectedcontent></button><option>One</option></select></template></div>",
+    ],
+  )
+}

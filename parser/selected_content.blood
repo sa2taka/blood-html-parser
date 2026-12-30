@@ -328,8 +328,15 @@ priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool
 // The content of a <template> is not in the document.
 priv fn is_in_document(parser: Parser, node: html_parser.dom.NodeId) -> bool {
   let top = node
-  while parser.document.parent(top) is .Some(parent) { top = parent }
-  top == parser.document.root()
+  loop {
+    if parser.document.parent(top) is .Some(parent) {
+      top = parent
+    } else if parser.document.data(top) is .ShadowRoot { host, .. } {
+      top = host
+    } else {
+      return top == parser.document.root()
+    }
+  }
 }
 
 priv fn has_attr(parser: Parser, element: html_parser.dom.NodeId, name: str) -> bool {

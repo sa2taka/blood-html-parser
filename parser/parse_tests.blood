@@ -411,3 +411,35 @@ test "スラッシュではなく名前で決まる" {
     ],
   )
 }
+
+test "imageはimgになる" {
+  let (document, _) = parse("<!DOCTYPE html><image src=a.png>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <img>",
+      "|       src=\"a.png\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "brの終了タグはbrになる" {
+  let (document, _) = parse("<!DOCTYPE html>One</br>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "|     <br>",
+      "|     \"Two\"",
+    ],
+  )
+}

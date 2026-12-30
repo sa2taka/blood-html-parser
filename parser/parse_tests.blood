@@ -227,3 +227,132 @@ test "DOCTYPEの前とheadの中と後のコメント" {
   assert errors.is_empty()
   assert document.quirks_mode == .NoQuirks
 }
+
+test "終了タグの後は親に戻る" {
+  let (document, errors) = parse("<!DOCTYPE html><div>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じ忘れた中の要素も一緒に閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><div><p>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <p>",
+      "|         \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "開いていない要素の終了タグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><p>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"OneTwo\"",
+    ],
+  )
+}
+
+test "内側のulから外側のliは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><ul><li>One<ul></li>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ul>",
+      "|       <li>",
+      "|         \"One\"",
+      "|         <ul>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "spanなどの終了タグも閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><p><span>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <span>",
+      "|         \"One\"",
+      "|       \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "divの外側のspanは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><span><div>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <span>",
+      "|       <div>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "終了タグまで書いてあるページ" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n  <h1>Title</h1>\n  <p>One <b>Two</b></p>\n</body>\n</html>\n",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\n\"",
+      "|   \"\n\"",
+      "|   <body>",
+      "|     \"\n  \"",
+      "|     <h1>",
+      "|       \"Title\"",
+      "|     \"\n  \"",
+      "|     <p>",
+      "|       \"One \"",
+      "|       <b>",
+      "|         \"Two\"",
+      "|     \"\n\n\n\"",
+    ],
+  )
+  assert errors.is_empty()
+}

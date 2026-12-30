@@ -30,7 +30,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: if at < src.len() { .Some(html_parser.Token.Text { value: std.text.from_utf8_lossy(src[at..]) }) } else { .None },
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: html_parser.util.source_text(src[at..]) }) } else { .None },
         error: .Some(html_parser.ParseError { kind: .EofInCdata, at: at }),
       }
     },
@@ -84,7 +84,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..]) }),
+        token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..]) }),
         error: .None,
       }
     },
@@ -94,7 +94,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..]) }),
+        token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..]) }),
         error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.IncorrectlyOpenedComment, at: at }),
       }
     },
@@ -132,7 +132,7 @@ fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepRes
     next: state,
     tag_draft: .None,
     is_reconsume: false,
-    token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..src.len() - closing_len]) }),
+    token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..src.len() - closing_len]) }),
     error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInComment, at: at }),
   }
 }

@@ -17,7 +17,7 @@ fn raw_text_token(
       value: if has_references {
         html_parser.character_reference.decode(raw, at, false, mut errors)
       } else {
-        std.text.from_utf8_lossy(raw)
+        html_parser.util.source_text(raw)
       },
     },
   )

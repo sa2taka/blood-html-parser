@@ -1,0 +1,9 @@
+namespace html_parser.util
+
+// Reads a part of the source as text. Every line break becomes "\n", also the "\r\n" of Windows.
+// The spec does this for the whole source beforehand. Doing it here keeps the positions of the errors right.
+fn source_text(raw: [u8]) -> str {
+  let text = std.text.from_utf8_lossy(raw)
+  if !text.contains("\r") { return text }
+  text.replace("\r\n", "\n").replace("\r", "\n")
+}

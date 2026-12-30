@@ -135,7 +135,7 @@ priv fn read_identifier(
 
   let close = start + 1
   while close < end && str[close] != quote { close += 1 }
-  identifier = .Some(std.text.from_utf8_lossy(str[start + 1..close]))
+  identifier = .Some(html_parser.util.source_text(str[start + 1..close]))
   if close == end { return .TooShort { kind: kinds.abrupt } }
 
   pos = close + 1

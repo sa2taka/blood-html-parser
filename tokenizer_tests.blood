@@ -445,3 +445,28 @@ test "名前のない終了タグは捨てる" {
   assert_tokens(tokens, [.Text("ab"), .EOF])
   assert errors.len() == 1
 }
+
+test "改行はすべてLFになる" {
+  let (tokens, errors) = tokenize("a\r\nb\rc\n\r\n<p\r\na='d\r\ne'\rb=f\r\n>")
+  assert_tokens(
+    tokens,
+    [.Text("a\nb\nc\n\n"), t_start("p", [t_attr("a", "d\ne"), t_attr("b", "f")]), .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "コメントやraw textの改行もLFになる" {
+  let (tokens, _) = tokenize("<!--a\r\nb--><!a\rb><!DOCTYPE html PUBLIC 'a\r\nb'>")
+  assert_tokens(tokens, [.Comment("a\nb"), .Comment("a\nb"), t_doctype_ids(.Some("a\nb"), .None, false), .EOF])
+  assert_tokens(tokenize_raw_text("script", "a\r\nb</script>"), [.Text("a\nb"), .EndTag("script"), .EOF])
+}
+
+test "文字参照で書いたCRはそのまま残る" {
+  let (tokens, _) = tokenize("a&#13;\nb")
+  assert_tokens(tokens, [.Text("a\r\nb"), .EOF])
+}
+
+test "エラーの位置は改行をそろえる前の位置" {
+  let (_, errors) = tokenize("a\r\n</>")
+  assert errors[0].at == 5
+}

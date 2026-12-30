@@ -9,7 +9,7 @@ pub fn bogus_comment(str: [u8], pos: u64, at: u64) -> StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
-      token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(str[at..pos]) }),
+      token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(str[at..pos]) }),
       error: .None,
     }
   }

@@ -2959,3 +2959,23 @@ test "scriptの中に書いたscriptは文字のまま" {
   )
   assert errors.is_empty()
 }
+
+test "ファイルの先頭のBOMを読み飛ばす" {
+  let (document, errors) = parse("\u{feff}<!DOCTYPE html><p>One")
+  assert_tree(document, ["| <!DOCTYPE html>", "| <html>", "|   <head>", "|   <body>", "|     <p>", "|       \"One\""])
+  assert document.quirks_mode == .NoQuirks
+  assert errors.is_empty()
+}
+
+test "先頭の1つだけがBOM" {
+  let (document, _) = parse("\u{feff}\u{feff}One\u{feff}")
+  assert_tree(document, ["| <html>", "|   <head>", "|   <body>", "|     \"\u{feff}One\u{feff}\""])
+}
+
+test "BOMがあってもエラーの位置はファイルの先頭から数える" {
+  let (_, errors) = parse("<p a a>")
+  let (_, errors_after_bom) = parse("\u{feff}<p a a>")
+  assert errors.len() == 1
+  assert errors_after_bom.len() == 1
+  assert errors_after_bom[0].at == errors[0].at + 3
+}

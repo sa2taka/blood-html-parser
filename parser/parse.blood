@@ -2,7 +2,10 @@ namespace html_parser.parser
 
 // srcはUTF-8のバイト列であることを前提とする
 pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  run(Parser.new(), src)
+  let parser = Parser.new()
+  // Only a file has one. In a fragment, it is a character like any other.
+  parser.tokenizer.skip_byte_order_mark(src)
+  run(move parser, src)
 }
 
 fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {

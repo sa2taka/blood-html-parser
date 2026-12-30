@@ -133,3 +133,7 @@ test "framesetの断片は終わらない" {
 test "htmlの断片はhtmlの終了タグの後もhtmlの中" {
   assert_fragment(FragmentContext { name: "html" }, "</body></html><!--a-->", ["| <head>", "| <body>", "| <!-- a -->"])
 }
+
+test "断片の先頭のBOMは文字として残す" {
+  assert_fragment(FragmentContext { name: "div" }, "\u{feff}One", ["| \"\u{feff}One\""])
+}

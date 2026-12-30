@@ -17,6 +17,14 @@ fn Tokenizer.new() -> Tokenizer {
   Tokenizer { state: .Data { at: 0 }, pos: 0, tag_draft: .None, raw_text_name: "", allows_cdata: false, is_finished: false }
 }
 
+// Some editors put a byte order mark at the beginning of a file. It is not part of the page.
+// Call this before the first token. The positions of errors still count from the beginning of the file.
+fn Tokenizer.skip_byte_order_mark(mut tokenizer: Tokenizer, src: [u8]) {
+  if src.len() < 3 || src[0] != 0xEF || src[1] != 0xBB || src[2] != 0xBF { return }
+  tokenizer.state = .Data { at: 3 }
+  tokenizer.pos = 3
+}
+
 // Reads what follows as text, until the end tag of `name`. Call this just after its start tag.
 fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, name: str) {
   tokenizer.state = .RawText { at: tokenizer.pos }

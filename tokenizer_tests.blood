@@ -470,3 +470,9 @@ test "エラーの位置は改行をそろえる前の位置" {
   let (_, errors) = tokenize("a\r\n</>")
   assert errors[0].at == 5
 }
+
+test "改ページ文字も空白" {
+  let (tokens, errors) = tokenize("<p\u{c}a\u{c}=\u{c}b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), .EOF])
+  assert errors.is_empty()
+}

@@ -2853,3 +2853,20 @@ test "準標準モードでは表がpの外に出る" {
   )
   assert errors.is_empty()
 }
+
+test "headより前の改ページ文字も捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\u{c}<head>\u{c}</head>\u{c}<p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\u{c}\"",
+      "|   \"\u{c}\"",
+      "|   <body>",
+      "|     <p>",
+    ],
+  )
+  assert errors.is_empty()
+}

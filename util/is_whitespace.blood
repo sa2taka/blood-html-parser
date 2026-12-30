@@ -1,7 +1,7 @@
 namespace html_parser.util
 
 fn is_whitespace(c: u8) -> bool {
-  c == ' ' || c == '\t' || c == '\n' || c == '\r'
+  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{c}'
 }
 
 fn ascii_lower_name(raw_name: [u8]) -> str {

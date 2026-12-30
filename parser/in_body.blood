@@ -5,6 +5,11 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .Text(text) => insert_text(mut parser, text),
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
+    // </html> may come without </body>, and AfterBody takes it from there.
+    .EndTag { name } if (name == "body" || name == "html") && has_in_scope(parser, "body", []) => {
+      parser.mode = .AfterBody
+      return name == "html"
+    },
     .EndTag { name } => end_tag_in_body(mut parser, name),
     _ => {},
   }
@@ -48,7 +53,7 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     // TODO: </h2> also closes <h1>, and </form> only closes the <form> itself
     _ if is_block(name) => close_in_scope(mut parser, name, []),
     "br" => insert_void_element(mut parser, "br", []),
-    // TODO: switch to AfterBody
+    // <body> is not in scope
     "body" | "html" => {},
     // TODO: </b> and other formatting elements need the adoption agency algorithm
     _ => close_inline(mut parser, name),

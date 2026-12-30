@@ -560,3 +560,55 @@ test "見出しの直下に見出しは入らない" {
     ],
   )
 }
+
+test "bodyとhtmlの終了タグの後のコメント" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One</p></body><!--a--></html><!--b-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|   <!-- a -->",
+      "| <!-- b -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "htmlの終了タグだけでもbodyは終わる" {
+  let (document, errors) = parse("<!DOCTYPE html>One</html><!--a-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "| <!-- a -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "bodyとhtmlの終了タグの後の中身はbodyに戻る" {
+  let (document, _) = parse("<!DOCTYPE html><p>One</p></body>\n</html>\n<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     \"\n\n\"",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+}

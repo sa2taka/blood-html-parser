@@ -42,6 +42,10 @@ fn insert_text(mut parser: Parser, value: str) {
 
 fn insert_comment(mut parser: Parser, value: str) {
   let parent = current_node(parser)
+  insert_comment_into(mut parser, parent, value)
+}
+
+fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, value: str) {
   let comment = parser.document.create_comment(value)
   parser.document.append(parent, comment)
 }

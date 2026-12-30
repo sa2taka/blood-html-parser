@@ -10,11 +10,20 @@ fn current_node(parser: Parser) -> html_parser.dom.NodeId {
   }
 }
 
+// The element that decides whether the rules for SVG and MathML apply. At the top of a fragment, it is the one the fragment is for.
+// https://html.spec.whatwg.org/multipage/parsing.html#adjusted-current-node
+fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
+  if parser.open_elements.len() == 1 && parser.context is .Some(context) { return context }
+  current_node(parser)
+}
+
 // Where a node for `parent` really goes: the parent, and the sibling it goes before. Without one, it goes at the end.
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   let target = parent
   if parser.foster_parenting && is_table_structure(element_name(parser, parent)) {
+    // A fragment can have a <tr> without a <table>.
+    target = parser.open_elements[0]
     let len = parser.open_elements.len()
     for i in 0..len {
       let open = parser.open_elements[len - 1 - i]
@@ -28,6 +37,10 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
         break
       }
     }
+  }
+  // The <html> of a fragment only stands for the place where the nodes go.
+  if parser.context is .Some(_) && target == parser.open_elements[0] {
+    return (parser.document.root(), .None)
   }
   // The content of a <template> is not its children.
   (parser.document.template_contents(target) ?? target, .None)
@@ -104,7 +117,7 @@ fn insert_comment(mut parser: Parser, token: html_parser.Token) {
 }
 
 fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token: html_parser.Token) {
-  if create_comment(mut parser, token) is .Some(comment) { parser.document.append(parent, comment) }
+  if create_comment(mut parser, token) is .Some(comment) { insert_node_into(mut parser, parent, comment) }
 }
 
 // Also for processing instructions, which go to the same places as comments.

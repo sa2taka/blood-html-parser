@@ -8,21 +8,28 @@ fn reset_mode(mut parser: Parser) {
 
 fn mode_for_open_elements(parser: Parser) -> InsertionMode {
   let len = parser.open_elements.len()
-  for i in 0..len {
-    match element_name(parser, parser.open_elements[len - 1 - i]) {
-      "td" | "th" => return .InCell,
-      "tr" => return .InRow,
-      "tbody" | "tfoot" | "thead" => return .InTableBody,
-      "caption" => return .InCaption,
-      "colgroup" => return .InColumnGroup,
-      "table" => return .InTable,
-      "template" => return parser.template_modes[parser.template_modes.len() - 1],
-      "head" => return .InHead,
-      "body" => return .InBody,
-      // <body> is not there yet, so this is after a <template> in <head> or just after it.
-      "html" => return .AfterHead,
-      _ => {},
-    }
+  for i in 0..len - 1 {
+    let name = element_name(parser, parser.open_elements[len - 1 - i])
+    // The content of these two is like <body> when they are only the context of a fragment.
+    if name == "td" || name == "th" { return .InCell }
+    if name == "head" { return .InHead }
+    if mode_inside(parser, name) is .Some(mode) { return mode }
   }
-  .InBody
+  mode_inside(parser, element_name(parser, parser.context ?? parser.open_elements[0])) ?? .InBody
+}
+
+fn mode_inside(parser: Parser, name: str) -> Option<InsertionMode> {
+  match name {
+    "tr" => .Some(.InRow),
+    "tbody" | "tfoot" | "thead" => .Some(.InTableBody),
+    "caption" => .Some(.InCaption),
+    "colgroup" => .Some(.InColumnGroup),
+    "table" => .Some(.InTable),
+    "template" => .Some(parser.template_modes[parser.template_modes.len() - 1]),
+    "body" => .Some(.InBody),
+    "frameset" => .Some(.InFrameset),
+    // <body> is not there yet. This is after a <template> in <head> or just after it, or the beginning of a fragment.
+    "html" => .Some(if parser.head is .None { .BeforeHead } else { .AfterHead }),
+    _ => .None,
+  }
 }

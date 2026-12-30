@@ -11,7 +11,7 @@ fn after_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
     .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
     .EndTag { name } if name == "html" => {
-      parser.mode = .AfterAfterBody
+      if parser.context is .None { parser.mode = .AfterAfterBody }
       false
     },
     .Doctype { .. } | .EOF => false,

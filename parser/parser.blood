@@ -12,6 +12,8 @@ enum FormattingEntry {
 // https://html.spec.whatwg.org/multipage/parsing.html#parse-state
 struct Parser {
   document: html_parser.dom.Document,
+  // The element that the fragment is for. None for a whole page.
+  context: Option<html_parser.dom.NodeId>,
   errors: Vec<html_parser.ParseError>,
   tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
@@ -19,7 +21,7 @@ struct Parser {
   original_mode: Option<InsertionMode>,
   // The last one is the current template insertion mode.
   template_modes: Vec<InsertionMode>,
-  // The first one is <html>, and the last one is the current node.
+  // The first one is <html>, even in a fragment, and the last one is the current node.
   open_elements: Vec<html_parser.dom.NodeId>,
   active_formatting: Vec<FormattingEntry>,
   head: Option<html_parser.dom.NodeId>,
@@ -37,6 +39,7 @@ struct Parser {
 fn Parser.new() -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
+    context: .None,
     errors: [],
     tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,

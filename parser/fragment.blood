@@ -1,0 +1,41 @@
+namespace html_parser.parser
+
+// The element that a fragment is for. The same HTML is not read the same way inside <tr> as inside <div>.
+pub struct FragmentContext {
+  pub name: str,
+  pub ns: html_parser.dom.Namespace = .Html,
+  pub attrs: Vec<html_parser.Attr> = [],
+  // The one of the document that the element is in.
+  pub quirks_mode: html_parser.dom.QuirksMode = .NoQuirks,
+  // Whether the element is inside a <form>, which cannot have another one in it.
+  pub is_in_form: bool = false,
+}
+
+// Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
+// srcはUTF-8のバイト列であることを前提とする
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
+pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new()
+  parser.document.quirks_mode = context.quirks_mode
+
+  // Neither of these is in the document. <html> is there because the rules count on it always being open.
+  let element = parser.document.create_element(context.name, context.ns, context.attrs.clone())
+  let html = parser.document.create_element("html", .Html, [])
+  parser.context = .Some(element)
+  parser.open_elements.push(html)
+  if context.name == "template" && context.ns == .Html { parser.template_modes.push(.InTemplate) }
+  // Any element will do here. It only has to be one that is not open.
+  if context.is_in_form || (context.name == "form" && context.ns == .Html) { parser.form = .Some(element) }
+
+  // The end tag of the element is not in the fragment, so nothing ends the text.
+  if context.ns == .Html && (is_raw_text(context.name) || context.name == "plaintext") {
+    parser.tokenizer.read_plaintext(context.name)
+  }
+
+  reset_mode(mut parser)
+  run(move parser, src)
+}
+
+fn is_fragment_for(parser: Parser, name: str) -> bool {
+  parser.context is .Some(context) && element_name(parser, context) == name
+}

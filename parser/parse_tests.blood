@@ -1755,3 +1755,125 @@ test "見出しは違う大きさの終了タグでも閉じる" {
     ],
   )
 }
+
+test "optionとoptgroupは次のもので閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><select><option>A<option>B<optgroup><option>C<optgroup><option>D</select>E")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|       <option>",
+      "|         \"B\"",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"C\"",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"D\"",
+      "|     \"E\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "hrはoptionとoptgroupを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><select><optgroup><option>A<hr><option>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"A\"",
+      "|       <hr>",
+      "|       <option>",
+      "|         \"B\"",
+    ],
+  )
+}
+
+test "selectの中のselectは終了タグとして働く" {
+  let (document, _) = parse("<!DOCTYPE html><select><option>A<select>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|     \"B\"",
+    ],
+  )
+}
+
+test "inputはselectを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><select><option>A<input>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|     <input>",
+      "|     \"B\"",
+    ],
+  )
+}
+
+test "selectの中には普通の要素も入る" {
+  let (document, _) = parse("<!DOCTYPE html><select><button><div>A</button><option><b>B</b>C</select>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <button>",
+      "|         <div>",
+      "|           \"A\"",
+      "|       <option>",
+      "|         <b>",
+      "|           \"B\"",
+      "|         \"C\"",
+    ],
+  )
+}
+
+test "selectの外のoptionも次のoptionで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><option>A<option>B<p><option>C")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <option>",
+      "|       \"A\"",
+      "|     <option>",
+      "|       \"B\"",
+      "|       <p>",
+      "|         <option>",
+      "|           \"C\"",
+    ],
+  )
+}

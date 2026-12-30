@@ -1,0 +1,38 @@
+namespace html_parser.wpt
+
+test ".datファイルを読む" {
+  let cases = read_cases(
+    "a.dat",
+    "#data\n<p>One\n\nTwo\n#errors\n(1,3): a\n#document\n| <p>\n|   \"One\n\nTwo\"\n\n#data\n#errors\n#document-fragment\nsvg g\n#script-on\n#document\n",
+  )
+  assert cases.len() == 2
+  assert cases[0].line == 1
+  assert cases[0].src == "<p>One\n\nTwo"
+  assert cases[0].context == ""
+  assert !cases[0].needs_script
+  assert cases[0].expected == "| <p>\n|   \"One\n\nTwo\""
+  assert cases[1].line == 13
+  assert cases[1].src == ""
+  assert cases[1].context == "svg g"
+  assert cases[1].needs_script
+  assert cases[1].expected == ""
+}
+
+// When this fails, `blood run html_parser.wpt.main` shows the trees.
+test "共通テストの木が一致する" {
+  let failed: Vec<str> = []
+  let total: u64 = 0
+  provide { std.sys.SystemFs } {
+    for file in data_files()? {
+      for test_case in read_cases(file, std.sys.Fs.read_text("$DATA_DIR/$file")?) {
+        if test_case.needs_script { continue }
+        total += 1
+        if run_case(test_case) is .Some(_) { failed.push("$file:${test_case.line}") }
+      }
+    }
+  }
+  assert total == 1959
+  // These want a copy of the selected <option> in <selectedcontent>, which is not done yet.
+  let known: Vec<str> = ["webkit02.dat:692", "webkit02.dat:706", "webkit02.dat:732", "webkit02.dat:748"]
+  std.test.assert_msg(failed == known, "\nfailed: $failed\nknown:  $known")
+}

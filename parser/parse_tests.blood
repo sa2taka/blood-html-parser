@@ -142,3 +142,34 @@ test "続いた文字は1つにつながる" {
     ],
   )
 }
+
+test "headより前の空白は捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n<html>\n<p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字の前の空白だけを捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n One Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}

@@ -1,0 +1,14 @@
+namespace html_parser.parser
+
+fn is_all_whitespace(text: str) -> bool {
+  leading_whitespace_len(text) == text.len
+}
+
+fn split_leading_whitespace(text: str) -> (str, str) {
+  let len = leading_whitespace_len(text)
+  (text[0..len].clone(), text[len..text.len].clone())
+}
+
+fn leading_whitespace_len(text: str) -> u64 {
+  std.text.find_byte_from(text, 0, { c => !html_parser.util.is_whitespace(c) }) ?? text.len
+}

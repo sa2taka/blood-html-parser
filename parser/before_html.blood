@@ -1,7 +1,11 @@
 namespace html_parser.parser
 
 fn before_html(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: whitespace and comments
+  // TODO: comments
+
+  if token is .Text(text) && is_all_whitespace(text) {
+    return false
+  }
 
   if token is .StartTag { name, attrs, .. } && name == "html" {
     insert_element(mut parser, name, attrs)

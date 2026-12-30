@@ -23,6 +23,6 @@ fn in_head_noscript(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 fn leave_head_noscript(mut parser: Parser) {
-  let _ = parser.open_elements.try_pop()
+  let _ = pop_element(mut parser)
   parser.mode = .InHead
 }

@@ -73,7 +73,7 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
       if can_open_form(parser) {
         let form = insert_element(mut parser, name, attrs)
         remember_form(mut parser, form)
-        let _ = parser.open_elements.try_pop()
+        let _ = pop_element(mut parser)
       }
       false
     },

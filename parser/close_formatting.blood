@@ -6,7 +6,7 @@ fn close_formatting(mut parser: Parser, name: str) {
   // It is already forgotten, because too many of the same were open.
   let current = current_node(parser)
   if element_name(parser, current) == name && !parser.active_formatting.contains(.Element { node: current }) {
-    let _ = parser.open_elements.try_pop()
+    let _ = pop_element(mut parser)
     return
   }
 
@@ -23,7 +23,7 @@ fn close_formatting(mut parser: Parser, name: str) {
     if !is_in_scope(parser, element) { return }
 
     let .Some(block) = outermost_block_inside(parser, element) else {
-      while parser.open_elements.try_pop() is .Some(closed) {
+      while pop_element(mut parser) is .Some(closed) {
         if closed == element { break }
       }
       forget_formatting(mut parser, element)

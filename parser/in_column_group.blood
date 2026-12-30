@@ -26,7 +26,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
 
 fn leave_column_group(mut parser: Parser) -> bool {
   if element_name(parser, current_node(parser)) != "colgroup" { return false }
-  let _ = parser.open_elements.try_pop()
+  let _ = pop_element(mut parser)
   parser.mode = .InTable
   true
 }

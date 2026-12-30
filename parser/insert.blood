@@ -79,7 +79,7 @@ fn copy_element(mut parser: Parser, element: html_parser.dom.NodeId) -> html_par
 // Adds an element that never has content, such as <br>. It is not left open.
 fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
-  let _ = parser.open_elements.try_pop()
+  let _ = pop_element(mut parser)
 }
 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.

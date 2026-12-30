@@ -67,7 +67,7 @@ fn close_previous_option(mut parser: Parser, name: str) {
     // An <option> can be inside an <optgroup>.
     close_implied(mut parser, if name == "option" { "optgroup" } else { "" })
   } else if element_name(parser, current_node(parser)) == "option" {
-    let _ = parser.open_elements.try_pop()
+    let _ = pop_element(mut parser)
   }
 }
 
@@ -92,7 +92,7 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     close_in_scope(mut parser, "p", ["button"])
   }
   if is_heading(name) && is_heading(element_name(parser, current_node(parser))) {
-    let _ = parser.open_elements.try_pop()
+    let _ = pop_element(mut parser)
   }
 
   // <hr> separates options.

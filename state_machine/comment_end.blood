@@ -1,0 +1,37 @@
+namespace html_parser.state_machine
+
+// After two or more hyphens in a comment.
+pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  // Only the last two hyphens belong to the closing `-->`.
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(str[at..pos - 2]) }),
+      error: .None,
+    }
+  }
+
+  if c == '-' {
+    return StepResult {
+      next: State.CommentEnd { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // TODO: --!> also closes a comment
+
+  return StepResult {
+    next: State.Comment { at: at },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

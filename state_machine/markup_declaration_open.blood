@@ -1,0 +1,37 @@
+namespace html_parser.state_machine
+
+// After `<!`. `at` stays right after the '!' until the second hyphen,
+// so a lone '-' is still in the text when this turns out to be a bogus comment.
+pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  if c == '-' && pos == at {
+    return StepResult {
+      next: State.MarkupDeclarationOpen { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  if c == '-' {
+    return StepResult {
+      next: State.CommentStart { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // TODO: DOCTYPE and CDATA
+
+  return StepResult {
+    next: State.BogusComment { at: at },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .Some(html_parser.ParseError { kind: .IncorrectlyOpenedComment, at: at }),
+  }
+}

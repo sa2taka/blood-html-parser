@@ -22,6 +22,16 @@ pub fn tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
     }
   }
 
+  if c == '!' {
+    return StepResult {
+      next: State.MarkupDeclarationOpen { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
   // The '?' is part of the comment.
   if c == '?' {
     return StepResult {
@@ -32,8 +42,6 @@ pub fn tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
       error: .Some(html_parser.ParseError { kind: .UnexpectedQuestionMarkInsteadOfTagName, at: pos }),
     }
   }
-
-  // TODO: !
 
   // Data starts at the '<' so that it stays in the text.
   return StepResult {

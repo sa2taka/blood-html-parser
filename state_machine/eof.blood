@@ -102,5 +102,30 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
         error: .None,
       }
     },
+    // Same as any other bogus comment, but the error is not reported yet.
+    State.MarkupDeclarationOpen { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..]) }),
+        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.IncorrectlyOpenedComment, at: at }),
+      }
+    },
+    State.CommentStart { at } | State.Comment { at } => eof_in_comment(state, src, at, 0),
+    State.CommentStartDash { at } | State.CommentEndDash { at } => eof_in_comment(state, src, at, 1),
+    State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
+  }
+}
+
+// Unlike a tag, an unclosed comment is emitted.
+// `closing_len` is the number of trailing hyphens that were read as part of the closing `-->`.
+fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..src.len() - closing_len]) }),
+    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInComment, at: at }),
   }
 }

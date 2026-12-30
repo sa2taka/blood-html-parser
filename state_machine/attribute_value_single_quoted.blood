@@ -17,7 +17,7 @@ pub fn attribute_value_single_quoted(
       is_reconsume: false,
       token: .None,
       error: .None,
-      reference_errors: move errors,
+      inner_errors: move errors,
     }
   }
 

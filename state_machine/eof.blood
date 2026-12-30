@@ -11,7 +11,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: if at < src.len() { .Some(html_parser.Token.Text { value: move text }) } else { .None },
         error: .None,
-        reference_errors: move errors,
+        inner_errors: move errors,
       }
     },
     State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } | State.Plaintext { at } => {
@@ -22,7 +22,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: html_parser.state_machine.util.raw_text_token(src[at..], at, raw_text_name, mut errors),
         error: .None,
-        reference_errors: move errors,
+        inner_errors: move errors,
       }
     },
     State.CdataSection { at } => {

@@ -25,7 +25,7 @@ pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, raw_text_nam
       is_reconsume: true,
       token: html_parser.state_machine.util.raw_text_token(str[at..text_end], at, raw_text_name, mut errors),
       error: .None,
-      reference_errors: move errors,
+      inner_errors: move errors,
     }
   }
 

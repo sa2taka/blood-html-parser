@@ -38,18 +38,16 @@ fn mode_for_content(name: str) -> InsertionMode {
 }
 
 fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
-  if shadow_root_options(attrs) is .Some(options) && attach_shadow_root(mut parser, options) is .Some(shadow) {
-    // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
-    let template = parser.document.create_element("template", .Html, attrs.clone())
-    parser.open_elements.push(template)
-    parser.redirects.push(Redirect { template: template, target: shadow })
-  } else {
-    insert_element(mut parser, "template", attrs)
+  let is_redirected = match shadow_root_options(attrs) {
+    .Some(options) => start_shadow_root(mut parser, options, attrs),
+    .None => find_attr(attrs, "for") is .Some(name) && start_patch(mut parser, name, attrs),
   }
+  if !is_redirected { insert_element(mut parser, "template", attrs) }
   push_marker(mut parser)
   parser.frameset_ok = false
-  parser.mode = .InTemplate
-  parser.template_modes.push(.InTemplate)
+  // The rules for SVG and MathML need no mode of their own.
+  parser.mode = if parser_namespace(parser, current_node(parser)) == .Html { .InTemplate } else { .InBody }
+  parser.template_modes.push(parser.mode)
 }
 
 // The end tag. Unlike in other places, parts of a table do not need their end tags here.
@@ -64,11 +62,21 @@ fn end_template(mut parser: Parser) {
     let _ = pop_element(mut parser)
   }
   if element_name(parser, current_node(parser)) != "template" { report(mut parser, .UnclosedElement) }
+  remove_markers(mut parser)
   let _ = close_template(mut parser)
 }
 
+fn innermost_template(parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = parser.open_elements[len - 1 - i]
+    if element_name(parser, open) == "template" { return .Some(open) }
+  }
+  .None
+}
+
 fn has_open_template(parser: Parser) -> bool {
-  parser.open_elements.any({ open => element_name(parser, open) == "template" })
+  innermost_template(parser) is .Some(_)
 }
 
 // Returns whether there was one to close.

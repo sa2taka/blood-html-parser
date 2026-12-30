@@ -18,7 +18,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
       return leave_foreign_content(mut parser, token)
     },
     .StartTag { name, attrs, is_self_closing } => {
-      let ns = element_namespace(parser, adjusted_current_node(parser))
+      let ns = parser_namespace(parser, adjusted_current_node(parser))
       let name = if ns == .Svg { svg_element_name(name) } else { name.clone() }
       insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
     },
@@ -32,7 +32,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
 // Whether the rules above apply to the token, instead of the ones of the mode.
 fn is_foreign(parser: Parser, token: html_parser.Token) -> bool {
   let node = adjusted_current_node(parser)
-  if element_namespace(parser, node) == .Html { return false }
+  if parser_namespace(parser, node) == .Html { return false }
   match token {
     .Text(_) => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
     .StartTag { name, .. } => {
@@ -72,12 +72,18 @@ fn is_math_text(parser: Parser, element: html_parser.dom.NodeId) -> bool {
 
 // Someone forgot </svg>. Closes everything up to the nearest place for HTML, and reads the token there.
 fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
-  loop {
-    let node = current_node(parser)
-    if element_namespace(parser, node) == .Html || is_html_integration_point(parser, node) || is_math_text(parser, node) { break }
+  let len = parser.open_elements.len()
+  while !can_contain_html(parser, parser.open_elements[len - 1]) { len -= 1 }
+  // It cannot leave a <template for>, whose content is for the inside of an <svg> or <math>.
+  if parser_namespace(parser, parser.open_elements[len - 1]) != element_namespace(parser, parser.open_elements[len - 1]) { return false }
+  while parser.open_elements.len() > len {
     let _ = pop_element(mut parser)
   }
   step_in_mode(mut parser, token)
+}
+
+priv fn can_contain_html(parser: Parser, node: html_parser.dom.NodeId) -> bool {
+  element_namespace(parser, node) == .Html || is_html_integration_point(parser, node) || is_math_text(parser, node)
 }
 
 // Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
@@ -93,6 +99,10 @@ fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name
     i -= 1
     let open = parser.open_elements[i]
     let ns = element_namespace(parser, open)
+    if element_name(parser, open) == "template" {
+      // Nothing outside of it can be closed from here.
+      return if name == "template" { in_head(mut parser, token) } else { false }
+    }
     if ns == .Html { return step_in_mode(mut parser, token) }
     // Some SVG names have uppercase letters, but the token never does.
     if std.text.ascii_lower_str(element_name(parser, open)) == "${ns.prefix()}$name" {

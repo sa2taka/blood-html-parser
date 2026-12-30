@@ -1,0 +1,135 @@
+namespace html_parser.dom
+
+// Reads `name` from the data of a processing instruction, such as `name="a"` in <?marker name="a">.
+// The data has no attributes at all when any part of it is not written in this way.
+// https://dom.spec.whatwg.org/#processinginstruction-attribute-map
+pub fn Document.instruction_attr(document: Document, id: NodeId, name: str) -> Option<str> {
+  let .ProcessingInstruction { data, .. } = document.data(id) else { return .None }
+  let attrs = read_pseudo_attrs(data)?
+  for (key, value) in attrs {
+    if key == name { return .Some(value.clone()) }
+  }
+  .None
+}
+
+// https://www.w3.org/TR/xml-stylesheet/#dt-pseudo-attribute
+priv fn read_pseudo_attrs(data: str) -> Option<Vec<(str, str)>> {
+  let attrs: Vec<(str, str)> = []
+  let i = skip_xml_space(data, 0)
+  while i < data.len() {
+    let name_end = read_xml_name(data, i)?
+    let name = data[i..name_end].clone()
+
+    i = skip_xml_space(data, name_end)
+    if i == data.len() || data.byte(i) != '=' { return .None }
+    i = skip_xml_space(data, i + 1)
+
+    if i == data.len() || (data.byte(i) != '"' && data.byte(i) != '\'') { return .None }
+    let (value, value_end) = read_xml_value(data, i)?
+
+    if attrs.any({ attr => attr.0 == name }) { return .None }
+    attrs.push((name, value))
+
+    i = skip_xml_space(data, value_end)
+    // They need whitespace between them.
+    if i == value_end && i < data.len() { return .None }
+  }
+  .Some(attrs)
+}
+
+// Unlike in HTML, a form feed is not one.
+priv fn skip_xml_space(data: str, from: u64) -> u64 {
+  let i = from
+  while i < data.len() && (data.byte(i) == ' ' || data.byte(i) == '\t' || data.byte(i) == '\n' || data.byte(i) == '\r') { i += 1 }
+  i
+}
+
+// `from` is where the quote is. Returns the text up to the same quote, and the position after it.
+priv fn read_xml_value(data: str, from: u64) -> Option<(str, u64)> {
+  let quote = data.byte(from)
+  let value = ""
+  let i = from + 1
+  while i < data.len() {
+    let (c, next) = code_point_at(data, i)
+    if c == quote.to_u32() { return .Some((value, next)) }
+    if c == '<' || !is_xml_char(c) { return .None }
+    if c == '&' {
+      let (text, end) = read_xml_reference(data, i)?
+      std.text.push(mut value, text)
+      i = end
+    } else {
+      std.text.push(mut value, data[i..next])
+      i = next
+    }
+  }
+  .None
+}
+
+// XML only knows five names. `from` is where the `&` is.
+priv fn read_xml_reference(data: str, from: u64) -> Option<(str, u64)> {
+  let end = from
+  while end < data.len() && data.byte(end) != ';' { end += 1 }
+  if end == data.len() { return .None }
+  let text = match data[from + 1..end] {
+    "amp" => "&",
+    "lt" => "<",
+    "gt" => ">",
+    "quot" => "\"",
+    "apos" => "'",
+    name => std.text.from_scalar(read_xml_number(name)?),
+  }
+  .Some((text, end + 1))
+}
+
+// `#65` or `#x41`.
+priv fn read_xml_number(name: str) -> Option<u32> {
+  let is_hex = name.starts_with("#x")
+  if !name.starts_with("#") { return .None }
+  let base: u32 = if is_hex { 16 } else { 10 }
+  let digits_at: u64 = if is_hex { 2 } else { 1 }
+  if name.len() == digits_at { return .None }
+
+  let code: u32 = 0
+  for i in digits_at..name.len() {
+    code = code * base + html_parser.character_reference.digit_value(name.byte(i), base)?
+    if code > 0x10FFFF { return .None }
+  }
+  if is_xml_char(code) { .Some(code) } else { .None }
+}
+
+// Returns the position after the name.
+priv fn read_xml_name(data: str, from: u64) -> Option<u64> {
+  let (first, end) = code_point_at(data, from)
+  if !is_xml_name_start(first) { return .None }
+  while end < data.len() {
+    let (c, next) = code_point_at(data, end)
+    if !is_xml_name_char(c) { break }
+    end = next
+  }
+  .Some(end)
+}
+
+// https://www.w3.org/TR/xml/#NT-NameStartChar
+priv fn is_xml_name_start(c: u32) -> bool {
+  c == ':' || c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0x2FF && c != 0xD7 && c != 0xF7)
+    || (c >= 0x370 && c <= 0x1FFF && c != 0x37E) || c == 0x200C || c == 0x200D || (c >= 0x2070 && c <= 0x218F)
+    || (c >= 0x2C00 && c <= 0x2FEF) || (c >= 0x3001 && c <= 0xD7FF) || (c >= 0xF900 && c <= 0xFDCF) || (c >= 0xFDF0 && c <= 0xFFFD)
+    || (c >= 0x10000 && c <= 0xEFFFF)
+}
+
+priv fn is_xml_name_char(c: u32) -> bool {
+  is_xml_name_start(c) || c == '-' || c == '.' || (c >= '0' && c <= '9') || c == 0xB7 || (c >= 0x300 && c <= 0x36F) || c == 0x203F
+    || c == 0x2040
+}
+
+// https://www.w3.org/TR/xml/#NT-Char
+priv fn is_xml_char(c: u32) -> bool {
+  c == '\t' || c == '\n' || c == '\r' || (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD) || (c >= 0x10000 && c <= 0x10FFFF)
+}
+
+// Also returns the position after it.
+priv fn code_point_at(data: str, i: u64) -> (u32, u64) {
+  let c = std.text.scalar_at(data, i)
+  let len: u64 = if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 }
+  (c, i + len)
+}

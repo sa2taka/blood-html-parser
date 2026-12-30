@@ -95,6 +95,13 @@ fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> str {
   }
 }
 
+// How the content of an open element is read. Only different for a <template for> that puts its content into an <svg> or <math>.
+// https://html.spec.whatwg.org/multipage/parsing.html#parser-namespace
+fn parser_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
+  if redirect_of(parser, id) is .Some(redirect) { return redirect.ns }
+  element_namespace(parser, id)
+}
+
 fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
   match parser.document.data(id) {
     .Element { ns, .. } => ns,

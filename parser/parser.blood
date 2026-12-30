@@ -13,6 +13,11 @@ enum FormattingEntry {
 struct Redirect {
   template: html_parser.dom.NodeId,
   target: html_parser.dom.NodeId,
+  // The content goes just before `end`, or at the end of `target`. Both markers are removed with </template>.
+  start: Option<html_parser.dom.NodeId> = .None,
+  end: Option<html_parser.dom.NodeId> = .None,
+  // Inside <svg>, the content is SVG, although a <template> is always HTML.
+  ns: html_parser.dom.Namespace = .Html,
 }
 
 // Everything the parser remembers between tokens.
@@ -37,6 +42,8 @@ struct Parser {
   template_modes: Vec<InsertionMode>,
   // The last one belongs to the innermost <template> that has one.
   redirects: Vec<Redirect>,
+  // The <?marker name> and <?start name> of the page, for <template for>.
+  markers: std.Map<str, Vec<html_parser.dom.NodeId>>,
   // The first one is <html>, even in a fragment, and the last one is the current node.
   open_elements: Vec<html_parser.dom.NodeId>,
   active_formatting: Vec<FormattingEntry>,
@@ -70,6 +77,7 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     original_mode: .None,
     template_modes: [],
     redirects: [],
+    markers: std.Map.new(),
     open_elements: [],
     active_formatting: [],
     head: .None,

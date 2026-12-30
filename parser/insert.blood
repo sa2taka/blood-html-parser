@@ -45,7 +45,11 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
   if parser.context is .Some(_) && target == parser.open_elements[0] {
     return (parser.document.root(), .None)
   }
-  if redirect_of(parser, target) is .Some(redirect) { return (redirect.target, .None) }
+  if redirect_of(parser, target) is .Some(redirect) {
+    // The end may have been removed, along with something around it.
+    let is_there = redirect.end is .Some(end) && parser.document.parent(end) == .Some(redirect.target)
+    return (redirect.target, if is_there { redirect.end } else { .None })
+  }
   // The content of a <template> is not its children.
   (parser.document.template_contents(target) ?? target, .None)
 }
@@ -69,16 +73,20 @@ fn place_node(
 )
 {
   let parts = selection_parts(parser, node)
-  if !parts.is_empty() && parser.document.parent(node) is .Some(_) {
-    parser.document.detach(node)
-    for part in parts { after_removing(mut parser, part) }
-  }
+  if !parts.is_empty() { remove_node(mut parser, node) }
   match sibling {
     .Some(next) => parser.document.insert_before(next, node),
     .None => parser.document.append(parent, node),
   }
   for part in parts { after_inserting(mut parser, part) }
   for part in parts { after_connecting(mut parser, part) }
+}
+
+fn remove_node(mut parser: Parser, node: html_parser.dom.NodeId) {
+  if parser.document.parent(node) is .None { return }
+  let parts = selection_parts(parser, node)
+  parser.document.detach(node)
+  for part in parts { after_removing(mut parser, part) }
 }
 
 // Adds an element to the current node and opens it, so that what follows goes inside it.
@@ -141,7 +149,11 @@ fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token
 fn create_comment(mut parser: Parser, token: html_parser.Token) -> Option<html_parser.dom.NodeId> {
   match token {
     .Comment(text) => .Some(parser.document.create_comment(text)),
-    .ProcessingInstruction { target, data } => .Some(parser.document.create_processing_instruction(target, data)),
+    .ProcessingInstruction { target, data } => {
+      let instruction = parser.document.create_processing_instruction(target, data)
+      remember_marker(mut parser, instruction)
+      .Some(instruction)
+    },
     _ => .None,
   }
 }

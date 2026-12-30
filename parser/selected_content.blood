@@ -136,6 +136,7 @@ priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_
       if !is_in_template && is_never_copied(element_name(parser, child)) { continue }
       let copy = parser.document.copy_node(child)
       parser.document.append(target, copy)
+      remember_marker(mut parser, copy)
       rest.push((child, copy, is_in_template))
       if parser.document.template_contents(child) is .Some(contents) && parser.document.template_contents(copy) is .Some(copied) {
         rest.push((contents, copied, true))

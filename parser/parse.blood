@@ -21,7 +21,7 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
-    parser.tokenizer.allows_cdata = element_namespace(parser, adjusted_current_node(parser)) != .Html
+    parser.tokenizer.allows_cdata = parser_namespace(parser, adjusted_current_node(parser)) != .Html
     let start = parser.tokenizer.position()
     parser.token_errors_from = parser.errors.len()
     let token = parser.tokenizer.next(src, mut parser.errors)

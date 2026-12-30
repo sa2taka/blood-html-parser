@@ -19,9 +19,17 @@ fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -
   element
 }
 
+// Joins the text with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser, value: str) {
-  // TODO: join with the Text node just before
   let parent = current_node(parser)
+  let siblings = parser.document.children(parent)
+  if siblings.len > 0 {
+    let last = siblings[siblings.len - 1]
+    if parser.document.data(last) is .Text(_) {
+      parser.document.push_text(last, value)
+      return
+    }
+  }
   let text = parser.document.create_text(value)
   parser.document.append(parent, text)
 }

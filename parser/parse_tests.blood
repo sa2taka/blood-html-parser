@@ -128,3 +128,17 @@ test "headの終了タグが書いてあってもbodyは1つ" {
   )
   assert errors.is_empty()
 }
+
+test "続いた文字は1つにつながる" {
+  let (document, _) = parse("<!DOCTYPE html>One</x>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"OneTwo\"",
+    ],
+  )
+}

@@ -1,7 +1,13 @@
 namespace html_parser.parser
 
 fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: whitespace, comments and <body>
+  // TODO: whitespace and comments
+
+  if token is .StartTag { name, attrs, .. } && name == "body" {
+    insert_element(mut parser, name, attrs)
+    parser.mode = .InBody
+    return false
+  }
 
   insert_element(mut parser, "body", [])
   parser.mode = .InBody

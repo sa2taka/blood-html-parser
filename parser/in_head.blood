@@ -3,6 +3,12 @@ namespace html_parser.parser
 fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
   // TODO: whitespace, comments and the elements of <head>, such as <title>
 
+  if token is .EndTag { name, .. } && name == "head" {
+    let _ = parser.open_elements.try_pop()
+    parser.mode = .AfterHead
+    return false
+  }
+
   // Closes <head>
   let _ = parser.open_elements.try_pop()
   parser.mode = .AfterHead

@@ -109,6 +109,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
     State.CommentStart { at } | State.Comment { at } => eof_in_comment(state, src, at, 0),
     State.CommentStartDash { at } | State.CommentEndDash { at } => eof_in_comment(state, src, at, 1),
     State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
+    State.CommentEndBang { at } => eof_in_comment(state, src, at, 3),
     State.Doctype { at } | State.BeforeDoctypeName { at } => {
       return StepResult {
         next: state,
@@ -150,7 +151,7 @@ fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
 }
 
 // Unlike a tag, an unclosed comment is emitted.
-// `closing_len` is the number of trailing hyphens that were read as part of the closing `-->`.
+// `closing_len` is the length of what was read as the beginning of the closing `-->` or `--!>`.
 fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
   let errors: Vec<html_parser.ParseError> = []
   let text = html_parser.util.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)

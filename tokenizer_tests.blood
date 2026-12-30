@@ -536,3 +536,19 @@ test "入れ子でなければscriptのコメントの中でも閉じる" {
   assert_tokens(tokenize_raw_text("script", "<!--<script>--></script>"), [.Text("<!--<script>-->"), .EndTag("script"), .EOF])
   assert_tokens(tokenize_raw_text("style", "<!--<script></style>"), [.Text("<!--<script>"), .EndTag("style"), .EOF])
 }
+
+test "コメントは --!> でも閉じる" {
+  let (tokens, errors) = tokenize("<!--a--!>b")
+  assert_tokens(tokens, [.Comment("a"), .Text("b"), .EOF])
+  assert errors.len() == 1
+
+  let (tokens, errors) = tokenize("<!--a--!b--!-->")
+  assert_tokens(tokens, [.Comment("a--!b--!"), .EOF])
+  assert errors.is_empty()
+}
+
+test "閉じかけの --! もコメントに含めない" {
+  let (tokens, errors) = tokenize("<!--a--!")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}

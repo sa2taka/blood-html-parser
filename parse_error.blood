@@ -19,6 +19,7 @@ pub enum ParseErrorKind {
   EofInTag,
   EndBeforeTagName,
   EndTagWithAttributes,
+  IncorrectlyClosedComment,
   IncorrectlyOpenedComment,
   InvalidCharacterSequenceAfterDoctypeName,
   InvalidFirstCharacterOfProcessingInstructionTarget,

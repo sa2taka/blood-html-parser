@@ -1877,3 +1877,50 @@ test "selectの外のoptionも次のoptionで閉じる" {
     ],
   )
 }
+
+test "rtとrpは次のもので閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><ruby>漢<rp>(<rt>かん<rp>)</ruby>字")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ruby>",
+      "|       \"漢\"",
+      "|       <rp>",
+      "|         \"(\"",
+      "|       <rt>",
+      "|         \"かん\"",
+      "|       <rp>",
+      "|         \")\"",
+      "|     \"字\"",
+    ],
+  )
+}
+
+test "rtcの中にはrtが並ぶ" {
+  let (document, _) = parse("<!DOCTYPE html><ruby><rb>a<rtc><rt>b<rt>c<rtc>d<rb>e</ruby>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ruby>",
+      "|       <rb>",
+      "|         \"a\"",
+      "|       <rtc>",
+      "|         <rt>",
+      "|           \"b\"",
+      "|         <rt>",
+      "|           \"c\"",
+      "|       <rtc>",
+      "|         \"d\"",
+      "|       <rb>",
+      "|         \"e\"",
+    ],
+  )
+}

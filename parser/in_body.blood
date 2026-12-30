@@ -51,6 +51,9 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     "button" => close_in_scope(mut parser, name, []),
     "input" => close_in_scope(mut parser, "select", []),
     "option" | "optgroup" => close_previous_option(mut parser, name),
+    "rb" | "rtc" => if has_in_scope(parser, "ruby", []) { close_implied(mut parser) },
+    // <rtc> groups several <rt>.
+    "rp" | "rt" => if has_in_scope(parser, "ruby", []) { close_implied(mut parser, "rtc") },
     "li" => close_previous_item(mut parser, ["li"]),
     "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
     _ => {},

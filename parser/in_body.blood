@@ -34,8 +34,9 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
-  // The end tags of list items and <p> can be left out.
+  // Some start tags close what is open before them.
   match name {
+    "button" => close_in_scope(mut parser, name, []),
     "li" => close_previous_item(mut parser, ["li"]),
     "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
     _ => {},
@@ -106,7 +107,12 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     "form" => close_form(mut parser),
-    // TODO: </h2> also closes <h1>
+    // </h2> also closes <h1>.
+    _ if is_heading(name) => {
+      if find_heading_in_scope(parser) is .Some(heading) {
+        close_element(mut parser, heading)
+      }
+    },
     "applet" | "marquee" | "object" => {
       if has_in_scope(parser, name, []) {
         close_element(mut parser, name)

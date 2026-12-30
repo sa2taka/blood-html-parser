@@ -1716,3 +1716,42 @@ test "nobrは次のnobrで閉じる" {
     ],
   )
 }
+
+test "buttonは次のbuttonで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><button>One<p>Two<button>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <button>",
+      "|       \"One\"",
+      "|       <p>",
+      "|         \"Two\"",
+      "|     <button>",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "見出しは違う大きさの終了タグでも閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><h1>One</h2>Two<h3><div>Three</h1>Four</h2>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <h1>",
+      "|       \"One\"",
+      "|     \"Two\"",
+      "|     <h3>",
+      "|       <div>",
+      "|         \"Three\"",
+      "|     \"Four\"",
+    ],
+  )
+}

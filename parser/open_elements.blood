@@ -13,6 +13,17 @@ fn has_in_scope(parser: Parser, name: str, extra_limits: Vec<str>) -> bool {
   false
 }
 
+// The innermost open heading, with the usual limits.
+fn find_heading_in_scope(parser: Parser) -> Option<str> {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if is_heading(open) { return .Some(open) }
+    if is_scope_limit(open) { return .None }
+  }
+  .None
+}
+
 // Like has_in_scope, but for one element instead of a name.
 fn is_in_scope(parser: Parser, element: html_parser.dom.NodeId) -> bool {
   let len = parser.open_elements.len()

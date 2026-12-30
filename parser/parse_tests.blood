@@ -498,3 +498,65 @@ test "buttonの中から外側のpは閉じない" {
     ],
   )
 }
+
+test "liの終了タグは省けて入れ子のリストは残る" {
+  let (document, errors) = parse("<!DOCTYPE html><ul><li>One<li>Two<ul><li>Three</ul><li>Four</ul>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ul>",
+      "|       <li>",
+      "|         \"One\"",
+      "|       <li>",
+      "|         \"Two\"",
+      "|         <ul>",
+      "|           <li>",
+      "|             \"Three\"",
+      "|       <li>",
+      "|         \"Four\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "dtとddは互いに閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><dl><dt>One<dd>Two<dt>Three</dl>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <dl>",
+      "|       <dt>",
+      "|         \"One\"",
+      "|       <dd>",
+      "|         \"Two\"",
+      "|       <dt>",
+      "|         \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "見出しの直下に見出しは入らない" {
+  let (document, _) = parse("<!DOCTYPE html><h1>One<h2>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <h1>",
+      "|       \"One\"",
+      "|     <h2>",
+      "|       \"Two\"",
+    ],
+  )
+}

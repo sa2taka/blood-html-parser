@@ -57,6 +57,13 @@ fn closes_p(name: str) -> bool {
   }
 }
 
+fn is_heading(name: str) -> bool {
+  match name {
+    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => true,
+    _ => false,
+  }
+}
+
 // Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
 fn is_void(name: str) -> bool {
   match name {

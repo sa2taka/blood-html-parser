@@ -12,9 +12,17 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
-  // The end tag of <p> can be left out.
+  // The end tags of list items and <p> can be left out.
+  match name {
+    "li" => close_previous_item(mut parser, ["li"]),
+    "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
+    _ => {},
+  }
   if closes_p(name) {
     close_in_scope(mut parser, "p", ["button"])
+  }
+  if is_heading(name) && is_heading(element_name(parser, current_node(parser))) {
+    let _ = parser.open_elements.try_pop()
   }
 
   match name {
@@ -64,5 +72,18 @@ fn close_inline(mut parser: Parser, name: str) {
       return
     }
     if is_special(open) { return }
+  }
+}
+
+// Closes the item before a new one. An item outside a nested list stays open, since <ul> and <dl> are special.
+fn close_previous_item(mut parser: Parser, items: Vec<str>) {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if items.contains(open) {
+      close_element(mut parser, open)
+      return
+    }
+    if is_special(open) && open != "address" && open != "div" && open != "p" { return }
   }
 }

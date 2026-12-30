@@ -112,3 +112,19 @@ test "書いてあるタグは二重に作らず属性も残す" {
   )
   assert errors.is_empty()
 }
+
+test "headの終了タグが書いてあってもbodyは1つ" {
+  let (document, errors) = parse("<!DOCTYPE html><html><head></head><body><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

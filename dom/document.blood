@@ -81,6 +81,18 @@ pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: No
   document.nodes.update_at(child) { mut node => node.parent = .Some(parent) }
 }
 
+// Moves all children of `from` to the end of `to`, in the same order.
+pub fn Document.move_children(mut document: Document, from: NodeId, to: NodeId)
+  requires from != to
+{
+  let children = document.children(from).to_vec()
+  document.nodes.update_at(from) { mut node => node.children.clear() }
+  for child in children {
+    document.nodes.update_at(child) { mut node => node.parent = .Some(to) }
+    document.nodes.update_at(to) { mut node => node.children.push(child) }
+  }
+}
+
 // Removes `id` from its parent. Its children stay with it.
 pub fn Document.detach(mut document: Document, id: NodeId) {
   let .Some(parent) = document.parent(id) else { return }

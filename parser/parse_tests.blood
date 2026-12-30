@@ -1525,3 +1525,133 @@ test "表の前に移す文字も書式を開き直す" {
     ],
   )
 }
+
+test "順番の入れ違った終了タグ" {
+  let (document, _) = parse("<!DOCTYPE html><p>1<b>2<i>3</b>4</i>5</p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"1\"",
+      "|       <b>",
+      "|         \"2\"",
+      "|         <i>",
+      "|           \"3\"",
+      "|       <i>",
+      "|         \"4\"",
+      "|       \"5\"",
+    ],
+  )
+}
+
+test "書式の終了タグは中のpを閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><b>1<p>2</b>3</p>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       \"1\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"2\"",
+      "|       \"3\"",
+      "|     \"4\"",
+    ],
+  )
+}
+
+test "間に開いている書式は写しを作って残す" {
+  let (document, _) = parse("<!DOCTYPE html><b><i><p>1</b>2</i>3")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <i>",
+      "|     <i>",
+      "|     <p>",
+      "|       <i>",
+      "|         <b>",
+      "|           \"1\"",
+      "|         \"2\"",
+      "|       \"3\"",
+    ],
+  )
+}
+
+test "ブロックが重なっていれば順に移す" {
+  let (document, _) = parse("<!DOCTYPE html><b><div>1<div>2</b>3")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|     <div>",
+      "|       <b>",
+      "|         \"1\"",
+      "|       <div>",
+      "|         <b>",
+      "|           \"2\"",
+      "|         \"3\"",
+    ],
+  )
+}
+
+test "表の前でも書式の終了タグが働く" {
+  let (document, _) = parse("<!DOCTYPE html><table><b>1<p>2</b>3<tr><td>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       \"1\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"2\"",
+      "|       \"3\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"4\"",
+    ],
+  )
+}
+
+test "セルの中の終了タグは外の書式を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><b><table><td>1</b>2</table>3</b>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <table>",
+      "|         <tbody>",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"12\"",
+      "|       \"3\"",
+      "|     \"4\"",
+    ],
+  )
+}

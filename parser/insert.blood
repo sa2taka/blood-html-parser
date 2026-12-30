@@ -10,10 +10,9 @@ fn current_node(parser: Parser) -> html_parser.dom.NodeId {
   }
 }
 
-// The parent for a new node, and the sibling it goes before. Without one, it goes at the end.
+// Where a node for `parent` really goes: the parent, and the sibling it goes before. Without one, it goes at the end.
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
-fn insertion_place(parser: Parser) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
-  let parent = current_node(parser)
+fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   if parser.foster_parenting && is_table_structure(element_name(parser, parent)) {
     let len = parser.open_elements.len()
     for i in 0..len {
@@ -27,9 +26,14 @@ fn insertion_place(parser: Parser) -> (html_parser.dom.NodeId, Option<html_parse
 }
 
 fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {
-  match insertion_place(parser) {
+  let parent = current_node(parser)
+  insert_node_into(mut parser, parent, node)
+}
+
+fn insert_node_into(mut parser: Parser, parent: html_parser.dom.NodeId, node: html_parser.dom.NodeId) {
+  match insertion_place(parser, parent) {
     (_, .Some(sibling)) => parser.document.insert_before(sibling, node),
-    (parent, .None) => parser.document.append(parent, node),
+    (place, .None) => parser.document.append(place, node),
   }
 }
 
@@ -76,7 +80,7 @@ fn insert_text(mut parser: Parser, value: str) {
 }
 
 fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
-  let (parent, sibling) = insertion_place(parser)
+  let (parent, sibling) = insertion_place(parser, current_node(parser))
   let children = parser.document.children(parent)
   let index = children.len
   if sibling is .Some(sibling) {

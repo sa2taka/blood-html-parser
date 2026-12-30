@@ -3,19 +3,90 @@ namespace html_parser.parser
 // The end tag of a formatting element, such as </b>.
 // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
 fn close_formatting(mut parser: Parser, name: str) {
-  let .Some(element) = find_formatting(parser, name) else {
-    close_inline(mut parser, name)
+  // It is already forgotten, because too many of the same were open.
+  let current = current_node(parser)
+  if element_name(parser, current) == name && !parser.active_formatting.contains(.Element { node: current }) {
+    let _ = parser.open_elements.try_pop()
     return
   }
-  if !parser.open_elements.contains(element) {
-    forget_formatting(mut parser, element)
-    return
-  }
-  if !is_in_scope(parser, element) { return }
 
-  // TODO: a block such as <p> inside the element has to stay open, as in <b><p></b>
-  while parser.open_elements.try_pop() is .Some(closed) {
-    if closed == element { break }
+  // Each round moves the formatting into one block. The limit is from the spec.
+  for _ in 0..8 {
+    let .Some(element) = find_formatting(parser, name) else {
+      close_inline(mut parser, name)
+      return
+    }
+    if !parser.open_elements.contains(element) {
+      forget_formatting(mut parser, element)
+      return
+    }
+    if !is_in_scope(parser, element) { return }
+
+    let .Some(block) = outermost_block_inside(parser, element) else {
+      while parser.open_elements.try_pop() is .Some(closed) {
+        if closed == element { break }
+      }
+      forget_formatting(mut parser, element)
+      return
+    }
+    move_formatting_into(mut parser, element, block)
   }
+}
+
+// The block that is open inside a formatting element, such as the <p> of <b><p>. It has to stay open after </b>.
+fn outermost_block_inside(parser: Parser, element: html_parser.dom.NodeId) -> Option<html_parser.dom.NodeId> {
+  let is_inside = false
+  for open in parser.open_elements {
+    if is_inside && is_special(element_name(parser, open)) { return .Some(open) }
+    if open == element { is_inside = true }
+  }
+  .None
+}
+
+// Turns <b>1<p>2 into <b>1</b><p><b>2, so that </b> can then close the <b> without closing the <p>.
+fn move_formatting_into(mut parser: Parser, element: html_parser.dom.NodeId, block: html_parser.dom.NodeId) {
+  let element_at = parser.open_elements.index_of(element) ?? 0
+  let outside = parser.open_elements[element_at - 1]
+  // The copy of `element` goes after this one in the list of formatting. Without one, it takes the place of `element`.
+  let list_after: Option<html_parser.dom.NodeId> = .None
+
+  // Goes outward from the block to the element. What is open in between, such as the <i> of <b><i><p>,
+  // stays where it is, and the block goes into a copy of it.
+  let moved = block
+  let i = parser.open_elements.index_of(block) ?? 0
+  let count: u64 = 0
+  while i > element_at + 1 {
+    i -= 1
+    count += 1
+    let between = parser.open_elements[i]
+    // The limit of three is from the spec.
+    if count > 3 { forget_formatting(mut parser, between) }
+    if formatting_index(parser, between) is .Some(index) {
+      let copy = copy_element(mut parser, between)
+      parser.active_formatting[index] = .Element { node: copy }
+      parser.open_elements[i] = copy
+      if moved == block { list_after = .Some(copy) }
+      parser.document.append(copy, moved)
+      moved = copy
+    } else {
+      parser.open_elements.retain { open => open != between }
+    }
+  }
+  insert_node_into(mut parser, outside, moved)
+
+  let copy = copy_element(mut parser, element)
+  parser.document.move_children(block, copy)
+  parser.document.append(block, copy)
+
+  let list_at = formatting_index(parser, list_after ?? element) ?? 0
+  parser.active_formatting.insert(list_at + 1, .Element { node: copy }) ?? ()
   forget_formatting(mut parser, element)
+
+  parser.open_elements.retain { open => open != element }
+  let block_at = parser.open_elements.index_of(block) ?? 0
+  parser.open_elements.insert(block_at + 1, copy) ?? ()
+}
+
+fn formatting_index(parser: Parser, element: html_parser.dom.NodeId) -> Option<u64> {
+  parser.active_formatting.find_index({ entry => entry == (FormattingEntry.Element { node: element }) })
 }

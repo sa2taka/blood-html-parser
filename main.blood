@@ -7,7 +7,6 @@ pub fn main()
   fails { std.sys.IoError }
 {
   let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
-  // The parser expects valid UTF-8, but a file can have anything in it.
-  let (document, _) = html_parser.parser.parse(std.text.from_utf8_lossy(input.view_of()))
+  let (document, _) = html_parser.parser.parse_bytes(input.view_of())
   std.sys.Stdio.write_out("${document.dump()}\n")?
 }

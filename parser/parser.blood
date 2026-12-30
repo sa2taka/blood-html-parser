@@ -8,6 +8,18 @@ enum FormattingEntry {
   Element { node: html_parser.dom.NodeId },
 }
 
+// Where the content of an open <template> goes when it is not kept in the <template> itself.
+@derive(Copy)
+struct Redirect {
+  template: html_parser.dom.NodeId,
+  target: html_parser.dom.NodeId,
+  // The content goes just before `end`, or at the end of `target`. Both markers are removed with </template>.
+  start: Option<html_parser.dom.NodeId> = .None,
+  end: Option<html_parser.dom.NodeId> = .None,
+  // Inside <svg>, the content is SVG, although a <template> is always HTML.
+  ns: html_parser.dom.Namespace = .Html,
+}
+
 // Everything the parser remembers between tokens.
 // https://html.spec.whatwg.org/multipage/parsing.html#parse-state
 struct Parser {
@@ -16,13 +28,29 @@ struct Parser {
   context: Option<html_parser.dom.NodeId>,
   // Whether the page is for a browser that runs scripts. The content of <noscript> is then only text.
   scripting: bool,
+  allows_shadow_roots: bool,
+  is_srcdoc: bool,
+  // Whether the page can become a quirks mode one.
+  can_change_mode: bool,
   errors: Vec<html_parser.ParseError>,
+  // What the page was decoded with, while that is only a guess. A <meta charset> can then still change it.
+  tentative_encoding: Option<html_parser.encoding.Encoding>,
+  // Set by such a <meta>. The page then has to be read again from the beginning.
+  declared_encoding: Option<html_parser.encoding.Encoding>,
+  // Where the current token is, for the errors about it.
+  token_at: u64,
+  // How many errors there were before it, including the ones of the tokenizer.
+  token_errors_from: u64,
   tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
   // The last one is the current template insertion mode.
   template_modes: Vec<InsertionMode>,
+  // The last one belongs to the innermost <template> that has one.
+  redirects: Vec<Redirect>,
+  // The <?marker name> and <?start name> of the page, for <template for>.
+  markers: std.Map<str, Vec<html_parser.dom.NodeId>>,
   // The first one is <html>, even in a fragment, and the last one is the current node.
   open_elements: Vec<html_parser.dom.NodeId>,
   active_formatting: Vec<FormattingEntry>,
@@ -30,6 +58,7 @@ struct Parser {
   form: Option<html_parser.dom.NodeId>,
   // Text directly inside a table, collected by InTableText.
   table_text: str,
+  table_text_at: u64,
   // While this is on, what would go directly into a table goes before it instead.
   foster_parenting: bool,
   // Set by <pre> and <textarea>, which drop a newline just after their start tag.
@@ -41,21 +70,31 @@ struct Parser {
   allows_self_closing: bool,
 }
 
-fn Parser.new(scripting: bool) -> Parser {
+fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
     context: .None,
     scripting: scripting,
+    allows_shadow_roots: allows_shadow_roots,
+    is_srcdoc: false,
+    can_change_mode: true,
     errors: [],
+    tentative_encoding: .None,
+    declared_encoding: .None,
+    token_at: 0,
+    token_errors_from: 0,
     tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,
     original_mode: .None,
     template_modes: [],
+    redirects: [],
+    markers: std.Map.new(),
     open_elements: [],
     active_formatting: [],
     head: .None,
     form: .None,
     table_text: "",
+    table_text_at: 0,
     foster_parenting: false,
     skip_newline: false,
     frameset_ok: true,

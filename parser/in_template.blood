@@ -14,9 +14,16 @@ fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
       true
     },
     .EndTag { name } if name == "template" => in_head(mut parser, token),
-    .EndTag { .. } => false,
+    .EndTag { .. } => {
+      report_unexpected(mut parser, token)
+      false
+    },
     // Closes the templates that are still open, one at a time.
-    .EOF => close_template(mut parser),
+    .EOF => {
+      let is_closed = close_template(mut parser)
+      if is_closed { report(mut parser, .EofInElement) }
+      is_closed
+    },
   }
 }
 
@@ -31,17 +38,56 @@ fn mode_for_content(name: str) -> InsertionMode {
 }
 
 fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
-  insert_element(mut parser, "template", attrs)
+  let is_redirected = match shadow_root_options(attrs) {
+    .Some(options) => start_shadow_root(mut parser, options, attrs),
+    .None => find_attr(attrs, "for") is .Some(name) && start_patch(mut parser, name, attrs),
+  }
+  if !is_redirected { insert_element(mut parser, "template", attrs) }
   push_marker(mut parser)
   parser.frameset_ok = false
-  parser.mode = .InTemplate
-  parser.template_modes.push(.InTemplate)
+  // The rules for SVG and MathML need no mode of their own.
+  parser.mode = if parser_namespace(parser, current_node(parser)) == .Html { .InTemplate } else { .InBody }
+  parser.template_modes.push(parser.mode)
+}
+
+// The end tag. Unlike in other places, parts of a table do not need their end tags here.
+fn end_template(mut parser: Parser) {
+  if !has_open_template(parser) {
+    report(mut parser, .UnexpectedEndTag)
+    return
+  }
+  loop {
+    let open = element_name(parser, current_node(parser))
+    if !has_implied_end(open) && !is_table_part(open) { break }
+    let _ = pop_element(mut parser)
+  }
+  if element_name(parser, current_node(parser)) != "template" { report(mut parser, .UnclosedElement) }
+  remove_markers(mut parser)
+  let _ = close_template(mut parser)
+}
+
+fn innermost_template(parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = parser.open_elements[len - 1 - i]
+    if element_name(parser, open) == "template" { return .Some(open) }
+  }
+  .None
+}
+
+fn has_open_template(parser: Parser) -> bool {
+  innermost_template(parser) is .Some(_)
 }
 
 // Returns whether there was one to close.
 fn close_template(mut parser: Parser) -> bool {
-  if !parser.open_elements.any({ open => element_name(parser, open) == "template" }) { return false }
-  close_element(mut parser, "template")
+  if !has_open_template(parser) { return false }
+  while pop_element(mut parser) is .Some(closed) {
+    if element_name(parser, closed) == "template" {
+      parser.redirects.retain { redirect => redirect.template != closed }
+      break
+    }
+  }
   clear_to_marker(mut parser)
   let _ = parser.template_modes.try_pop()
   reset_mode(mut parser)

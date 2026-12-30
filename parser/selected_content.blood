@@ -136,12 +136,32 @@ priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_
       if !is_in_template && is_never_copied(element_name(parser, child)) { continue }
       let copy = parser.document.copy_node(child)
       parser.document.append(target, copy)
+      remember_marker(mut parser, copy)
       rest.push((child, copy, is_in_template))
       if parser.document.template_contents(child) is .Some(contents) && parser.document.template_contents(copy) is .Some(copied) {
         rest.push((contents, copied, true))
       }
+      if copy_shadow_root(mut parser, child, copy) is .Some((shadow, copied)) {
+        rest.push((shadow, copied, is_in_template))
+      }
     }
   }
+}
+
+// Copies only the shadow root itself, and only if it allows that.
+priv fn copy_shadow_root(
+  mut parser: Parser,
+  from: html_parser.dom.NodeId,
+  to: html_parser.dom.NodeId,
+) -> Option<(html_parser.dom.NodeId, html_parser.dom.NodeId)>
+{
+  let shadow = parser.document.shadow_root(from)?
+  let options = match parser.document.data(shadow) {
+    .ShadowRoot { options, .. } if options.is_clonable => options,
+    _ => return .None,
+  }
+  let copied = parser.document.attach_shadow_root(to, options)?
+  .Some((shadow, copied))
 }
 
 // These would run or load something a second time. The content of a <template> does neither.
@@ -293,7 +313,7 @@ priv fn is_disabled_option(parser: Parser, option: html_parser.dom.NodeId) -> bo
 // Whether the size of the <select> is 1, which it also is without a valid `size`. Only then is an <option> always selected.
 // https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size
 priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool {
-  let .Some(size) = attr_value(parser, select, "size") else { return true }
+  let .Some(size) = parser.document.attr(select, "size") else { return true }
   let at: u64 = 0
   while at < size.len && html_parser.util.is_whitespace(size.byte(at)) { at += 1 }
   let is_negative = at < size.len && size.byte(at) == '-'
@@ -309,18 +329,17 @@ priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool
 // The content of a <template> is not in the document.
 priv fn is_in_document(parser: Parser, node: html_parser.dom.NodeId) -> bool {
   let top = node
-  while parser.document.parent(top) is .Some(parent) { top = parent }
-  top == parser.document.root()
+  loop {
+    if parser.document.parent(top) is .Some(parent) {
+      top = parent
+    } else if parser.document.data(top) is .ShadowRoot { host, .. } {
+      top = host
+    } else {
+      return top == parser.document.root()
+    }
+  }
 }
 
 priv fn has_attr(parser: Parser, element: html_parser.dom.NodeId, name: str) -> bool {
-  attr_value(parser, element, name).is_some()
-}
-
-priv fn attr_value(parser: Parser, element: html_parser.dom.NodeId, name: str) -> Option<str> {
-  let .Element { attrs, .. } = parser.document.data(element) else { return .None }
-  for attr in attrs {
-    if attr.name == name { return .Some(attr.value.clone()) }
-  }
-  .None
+  parser.document.attr(element, name).is_some()
 }

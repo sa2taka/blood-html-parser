@@ -11,18 +11,22 @@ fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 
   if token is .Doctype { name, public_id, system_id, force_quirks } {
+    let is_obsolete = public_id.is_some() || (system_id is .Some(id) && id != "about:legacy-compat")
+    if name != .Some("html") || is_obsolete { report(mut parser, .ObsoleteDoctype) }
     let doctype_name = name ?? ""
     let public_id = public_id ?? ""
     let system_id = system_id ?? ""
     let doctype = parser.document.create_doctype(doctype_name, public_id, system_id)
     parser.document.append(parser.document.root(), doctype)
-    parser.document.quirks_mode = quirks_mode_of(doctype_name, public_id, system_id, force_quirks)
+    if parser.can_change_mode {
+      parser.document.quirks_mode = quirks_mode_of(doctype_name, public_id, system_id, force_quirks)
+    }
     parser.mode = .BeforeHtml
     return false
   }
 
-  // No DOCTYPE
-  parser.document.quirks_mode = .Quirks
+  if !parser.is_srcdoc { report(mut parser, .MissingDoctype) }
+  if parser.can_change_mode { parser.document.quirks_mode = .Quirks }
   parser.mode = .BeforeHtml
   true
 }

@@ -1,0 +1,28 @@
+namespace html_parser.encoding
+
+// Turns the bytes of a page into text. Bytes that mean nothing become U+FFFD.
+// A byte order mark stays, because only the caller knows whether it is one.
+// https://encoding.spec.whatwg.org/#the-encoding
+pub fn decode(bytes: [u8], encoding: Encoding) -> str {
+  match encoding {
+    .Utf8 => std.text.from_utf8_lossy(bytes),
+    .Gbk | .Gb18030 => decode_gb18030(bytes),
+    .Big5 => decode_big5(bytes),
+    .EucJp => decode_euc_jp(bytes),
+    .Iso2022Jp => decode_iso_2022_jp(bytes),
+    .ShiftJis => decode_shift_jis(bytes),
+    .EucKr => decode_euc_kr(bytes),
+    // For encodings that were removed because they are not safe.
+    .Replacement => if bytes.is_empty() { "" } else { "\u{fffd}" },
+    .Utf16Be => decode_utf16(bytes, true),
+    .Utf16Le => decode_utf16(bytes, false),
+    .UserDefined => decode_each(
+      bytes,
+      { i, mut out =>
+        push_code_point(mut out, .Some(0xF700 + bytes[i].to_u32()))
+        1
+      },
+    ),
+    _ => decode_single_byte(bytes, encoding),
+  }
+}

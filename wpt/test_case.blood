@@ -10,6 +10,8 @@ struct TestCase {
   context: str,
   // Whether it is for a browser that runs scripts. None when it does not matter.
   scripting: Option<bool>,
+  // Whether the page has mistakes. Some files do not list them, so false says nothing.
+  has_errors: bool,
   // The tree, in the format of Document.dump.
   expected: str,
 }
@@ -30,7 +32,7 @@ fn read_cases(file: str, text: str) -> Vec<TestCase> {
     end_section(mut cases, section, std.mem.take(mut content))
     section = line.clone()
     if line == "#data" {
-      cases.push(TestCase { file: file.clone(), line: number, src: "", context: "", scripting: .None, expected: "" })
+      cases.push(TestCase { file: file.clone(), line: number, src: "", context: "", scripting: .None, has_errors: false, expected: "" })
     }
     if line == "#script-on" { cases[cases.len() - 1].scripting = .Some(true) }
     if line == "#script-off" { cases[cases.len() - 1].scripting = .Some(false) }
@@ -52,6 +54,7 @@ fn end_section(mut cases: Vec<TestCase>, section: str, content: Vec<str>) {
   let text = std.text.join(content, "\n")
   match section {
     "#data" => cases[last].src = text,
+    "#errors" => cases[last].has_errors = !text.trim().is_empty(),
     "#document-fragment" => cases[last].context = text,
     // An empty line separates the tests. The tree itself never ends with one.
     "#document" => cases[last].expected = text.trim_end().clone(),

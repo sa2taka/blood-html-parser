@@ -73,6 +73,13 @@ fn close_implied(mut parser: Parser, kept: str = "") {
   }
 }
 
+// Closes the innermost element named `name`. Only the elements whose end tags can be left out may still be open inside it.
+fn close_with_implied(mut parser: Parser, name: str) {
+  close_implied(mut parser, name)
+  if element_name(parser, current_node(parser)) != name { report(mut parser, .UnclosedElement) }
+  close_element(mut parser, name)
+}
+
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: str) {
   while pop_element(mut parser) is .Some(closed) {
@@ -86,6 +93,13 @@ fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> str {
     .Element { name, ns, .. } => "${ns.prefix()}$name",
     _ => "",
   }
+}
+
+// How the content of an open element is read. Only different for a <template for> that puts its content into an <svg> or <math>.
+// https://html.spec.whatwg.org/multipage/parsing.html#parser-namespace
+fn parser_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
+  if redirect_of(parser, id) is .Some(redirect) { return redirect.ns }
+  element_namespace(parser, id)
 }
 
 fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {

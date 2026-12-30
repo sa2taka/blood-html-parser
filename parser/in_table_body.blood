@@ -12,6 +12,7 @@ fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
     },
     // <tr> can be left out.
     .StartTag { name, .. } if name == "td" || name == "th" => {
+      report_unexpected(mut parser, token)
       close_until(mut parser, bodies)
       insert_element(mut parser, "tr", [])
       parser.mode = .InRow
@@ -21,18 +22,23 @@ fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
       if has_in_table_scope(parser, name) {
         close_element(mut parser, name)
         parser.mode = .InTable
+      } else {
+        report_unexpected(mut parser, token)
       }
       false
     },
     // The next part, or the end of the table, closes this one.
-    .StartTag { name, .. } if is_table_part(name) => leave_table_body(mut parser),
-    .EndTag { name } if name == "table" => leave_table_body(mut parser),
-    .EndTag { name } if is_table_part(name) => false,
+    .StartTag { name, .. } if is_table_part(name) => leave_table_body(mut parser, token),
+    .EndTag { name } if name == "table" => leave_table_body(mut parser, token),
+    .EndTag { name } if is_table_part(name) => {
+      report_unexpected(mut parser, token)
+      false
+    },
     _ => in_table(mut parser, token),
   }
 }
 
-fn leave_table_body(mut parser: Parser) -> bool {
+fn leave_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
   for name in ["tbody", "tfoot", "thead"] {
     if has_in_table_scope(parser, name) {
       close_element(mut parser, name)
@@ -40,5 +46,6 @@ fn leave_table_body(mut parser: Parser) -> bool {
       return true
     }
   }
+  report_unexpected(mut parser, token)
   false
 }

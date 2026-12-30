@@ -42,3 +42,17 @@ test "トークナイザの共通テストが一致する" {
   for input in inputs { known.push("test3.test: <?$input") }
   std.test.assert_msg(failed == known, "\nfailed: $failed\nknown:  $known")
 }
+
+test "文字コードの共通テストが一致する" {
+  let total: u64 = 0
+  provide { std.sys.SystemFs } {
+    for file in encoding_files()? {
+      for test_case in read_encoding_cases(std.sys.Fs.read("$DATA_DIR/$file")?.view_of()) {
+        let name = detected_name(test_case)
+        std.test.assert_msg(name == test_case.encoding, "$file: expected ${test_case.encoding}, got $name")
+        total += 1
+      }
+    }
+  }
+  assert total == 82
+}

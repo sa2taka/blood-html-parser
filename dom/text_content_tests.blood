@@ -1,0 +1,37 @@
+namespace html_parser.dom
+
+priv fn t_text(src: [u8]) -> str {
+  let (document, _) = html_parser.parser.parse_fragment(src, html_parser.parser.FragmentContext { name: "div" })
+  document.text_content(document.root())
+}
+
+test "中の文字をつなげる" {
+  assert t_text("<p>One<b>Two</b></p>Three") == "OneTwoThree"
+  assert t_text("1 &lt; 2 &amp; 3") == "1 < 2 & 3"
+  assert t_text("") == ""
+}
+
+test "コメントとtemplateの中身は入らない" {
+  assert t_text("One<!--Two--><?a b?><template>Three</template>") == "One"
+}
+
+test "scriptの中身は入り、改行は補わない" {
+  assert t_text("One<br>Two<script>a<b</script>") == "OneTwoa<b"
+}
+
+test "文字やコメントは自分の中身を返す" {
+  let document = Document.new()
+  assert document.text_content(document.create_text("One")) == "One"
+  assert document.text_content(document.create_comment("Two")) == "Two"
+  assert document.text_content(document.create_processing_instruction("a", "Three")) == "Three"
+}
+
+test "ページからリンクの一覧を取り出す" {
+  let src = "<!DOCTYPE html><title>One</title><p><a href=/a>Two <b>Three</b></a><a>Four</a><p><a href='/b?x=1&amp;y=2'>Five</a>"
+  let (document, _) = html_parser.parser.parse(src)
+  let links: Vec<str> = []
+  for link in document.find_all(document.root(), "a") {
+    if document.attr(link, "href") is .Some(href) { links.push("$href ${document.text_content(link)}") }
+  }
+  assert links == ["/a Two Three", "/b?x=1&y=2 Five"]
+}

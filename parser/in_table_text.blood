@@ -3,6 +3,7 @@ namespace html_parser.parser
 // Text directly inside a table. It is collected first, because one other character moves the whitespace around it as well.
 fn in_table_text(mut parser: Parser, token: html_parser.Token) -> bool {
   if token is .Text(text) {
+    if is_all_whitespace(parser.table_text) { parser.table_text_at = parser.token_at }
     parser.table_text.push(html_parser.util.remove_nul(text))
     return false
   }
@@ -12,6 +13,7 @@ fn in_table_text(mut parser: Parser, token: html_parser.Token) -> bool {
   if is_all_whitespace(text) {
     if !text.is_empty() { insert_text(mut parser, text) }
   } else {
+    report_at(mut parser, .UnexpectedText, parser.table_text_at)
     in_body_before_table(mut parser, .Text(text))
   }
   true

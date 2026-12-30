@@ -4,20 +4,26 @@ namespace html_parser.parser
 fn in_caption(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .EndTag { name } if name == "caption" => {
-      leave_caption(mut parser)
+      leave_caption(mut parser, token)
       false
     },
     // The next part, or the end of the table, closes the caption.
-    .StartTag { name, .. } if is_table_part(name) => leave_caption(mut parser),
-    .EndTag { name } if name == "table" => leave_caption(mut parser),
-    .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => false,
+    .StartTag { name, .. } if is_table_part(name) => leave_caption(mut parser, token),
+    .EndTag { name } if name == "table" => leave_caption(mut parser, token),
+    .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => {
+      report_unexpected(mut parser, token)
+      false
+    },
     _ => in_body(mut parser, token),
   }
 }
 
-fn leave_caption(mut parser: Parser) -> bool {
-  if !has_in_table_scope(parser, "caption") { return false }
-  close_element(mut parser, "caption")
+fn leave_caption(mut parser: Parser, token: html_parser.Token) -> bool {
+  if !has_in_table_scope(parser, "caption") {
+    report_unexpected(mut parser, token)
+    return false
+  }
+  close_with_implied(mut parser, "caption")
   clear_to_marker(mut parser)
   parser.mode = .InTable
   true

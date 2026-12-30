@@ -1,0 +1,201 @@
+namespace html_parser.parser
+
+// Compares what is inside <body>.
+priv fn assert_body(src: str, expected: str)
+  needs { std.test.Asserts }
+{
+  let (document, _) = parse("<!DOCTYPE html><body>$src")
+  let body = document.children(document.children(document.root())[1])[1]
+  let html = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
+  std.test.assert_msg(html == expected, "\nleft:\n$html\nright:\n$expected")
+}
+
+test "template forの中身は同じ名前の印の場所に入る" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><p>One<?marker name=\"a\">Three</p><template for=a><b>Two</b></template>Four",
+  )
+  assert errors.is_empty()
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <b>",
+      "|         \"Two\"",
+      "|       \"Three\"",
+      "|     \"Four\"",
+    ],
+  )
+}
+
+test "startからendまでは新しい中身に置き換わる" {
+  assert_body(
+    "<p>One<?start name='a'>Wait<i>...</i><?end>Three</p><template for=a>Two</template>",
+    "<p>OneTwoThree</p>",
+  )
+}
+
+test "endがないときは親の終わりまで置き換わる" {
+  assert_body("<div><p>One<?start name='a'>Wait<i>...</i></p>Three</div><template for=a>Two</template>", "<div><p>OneTwo</p>Three</div>")
+}
+
+test "startとendは入れ子にできる" {
+  assert_body(
+    "<p><?start name='a'>1<?start name='b'>2<?end>3<?end>4</p><template for=a>One</template>",
+    "<p>One4</p>",
+  )
+  assert_body(
+    "<p><?start name='a'>1<?start name='b'>2<?end>3<?end>4</p><template for=b>One</template>",
+    "<p><?start name='a'?>1One3<?end ?>4</p>",
+  )
+}
+
+test "1つの印は1回だけ使える" {
+  assert_body(
+    "<p><?marker name='a'></p><template for=a>One</template><template for=a>Two</template>",
+    "<p>One</p><template for=\"a\">Two</template>",
+  )
+}
+
+test "中身に新しい印を書くと続きを後から送れる" {
+  assert_body(
+    "<ul><?marker name='a'></ul><template for=a><li>One</li><?marker name='a'></template><template for=a><li>Two</li></template>",
+    "<ul><li>One</li><li>Two</li></ul>",
+  )
+}
+
+test "同じ名前の印は上から使う" {
+  assert_body(
+    "<p><?marker name='a'></p><i><?marker name='a'></i><template for=a>One</template>",
+    "<p>One</p><i><?marker name='a'?></i>",
+  )
+}
+
+test "印がないときは普通のtemplateになる" {
+  assert_body("<template for=a>One</template>", "<template for=\"a\">One</template>")
+  assert_body("<?marker name=''><template for>One</template>", "<?marker name=''?><template for=\"\">One</template>")
+}
+
+test "印は同じ親の中からだけ探す" {
+  assert_body(
+    "<p><?marker name='a'></p><div><template for=a>One</template></div>",
+    "<p><?marker name='a'?></p><div><template for=\"a\">One</template></div>",
+  )
+}
+
+test "bodyの直下からはheadの中も書き換えられる" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><head><title>One</title><?marker name='a'></head><body><template for=a><meta charset=utf-8></template>",
+  )
+  assert document.inner_html(document.root())
+    == "<!DOCTYPE html><html><head><title>One</title><meta charset=\"utf-8\"></head><body></body></html>"
+}
+
+test "印の名前の書き方が正しくないと使えない" {
+  for data in [
+    "name=a",
+    "name='a",
+    "name='a'x='b'",
+    "x name='a'",
+    "name='a' name='a'",
+    "name='<a'",
+    "Name='a'",
+    "name='&a;'",
+    "name='a' 1='b'",
+  ]
+  {
+    assert_body("<p><?marker $data></p><template for=a>One</template>", "<p><?marker $data?></p><template for=\"a\">One</template>")
+  }
+  for data in ["name='a'", "name=\"a\"", "x=\"1\" name = 'a'", "name\n=\n'a' ", "name='&#97;'", "name='&#x61;'", "é='1' name='a'"] {
+    assert_body("<p><?marker $data></p><template for=a>One</template>", "<p>One</p>")
+  }
+}
+
+test "印の種類は大文字と小文字を区別する" {
+  assert_body("<p><?Marker name='a'></p><template for=a>One</template>", "<p><?Marker name='a'?></p><template for=\"a\">One</template>")
+}
+
+test "svgの中へ入れる中身はsvgとして読む" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><svg><?marker name='a'></svg><template for=a><circle viewbox=1 /><![CDATA[<x>]]></template><p>One",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg circle>",
+      "|         viewBox=\"1\"",
+      "|       \"<x>\"",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+}
+
+test "svgへ入れる中身からHTMLには戻れない" {
+  assert_body(
+    "<svg><?marker name='a'></svg><template for=a><g><p>One</p></div><rect/></template>Two",
+    "<svg><g>One<rect></rect></g></svg>Two",
+  )
+}
+
+test "svgの中でもHTMLを書ける場所へはHTMLとして入る" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><?marker name='a'></desc></svg><template for=a><a>One</a></template>")
+  assert document.dump().contains("|       <svg desc>\n|         <a>\n|           \"One\"")
+}
+
+test "HTMLとMathMLが混ざる場所には入れない" {
+  assert_body(
+    "<math><mi><?marker name='a'></mi></math><template for=a>One</template>",
+    "<math><mi><?marker name='a'?></mi></math><template for=\"a\">One</template>",
+  )
+  let context = FragmentContext { name: "mi", ns: .MathMl }
+  let (document, _) = parse_fragment("<?marker name='a'><template for=a>One</template>", context)
+  assert document.inner_html(document.root()) == "<?marker name='a'?><template for=\"a\">One</template>"
+}
+
+test "templateの中の印も同じtemplateの中から使える" {
+  assert_body(
+    "<template><p><?marker name='a'></p><template for=a>One</template></template>",
+    "<template><p>One</p></template>",
+  )
+}
+
+test "シャドウルートの中の印も中から使える" {
+  assert_body(
+    "<div><template shadowrootmode=open shadowrootserializable><p><?marker name='a'></p><template for=a>One</template></template></div>",
+    "<div><template shadowrootmode=\"open\" shadowrootserializable=\"\"><p>One</p></template></div>",
+  )
+}
+
+test "shadowrootmodeがあるtemplateはforを見ない" {
+  assert_body(
+    "<a><?marker name='a'><template shadowrootmode=open for=a>One</template></a>",
+    "<a><?marker name='a'?><template shadowrootmode=\"open\" for=\"a\">One</template></a>",
+  )
+  assert_body("<p><?marker name='a'><template shadowrootmode=x for=a>One</template></p>", "<p>One</p>")
+}
+
+test "閉じないtemplate forは印を残す" {
+  assert_body("<p><?start name='a'>One<?end></p><template for=a>Two", "<p><?start name='a'?>Two<?end ?></p>")
+}
+
+test "断片でも使える" {
+  let (document, _) = parse_fragment("<?marker name='a'><i>One</i><template for=a>Two</template>", FragmentContext { name: "div" })
+  assert document.inner_html(document.root()) == "Two<i>One</i>"
+}
+
+test "置き換えで消えたoptionはselectedcontentからも消える" {
+  assert_body(
+    "<select><button><selectedcontent></selectedcontent></button><?start name='a'><option selected>One</option><?end><option>Two</option></select><template for=a></template>",
+    "<select><button><selectedcontent>Two</selectedcontent></button><option>Two</option></select>",
+  )
+}

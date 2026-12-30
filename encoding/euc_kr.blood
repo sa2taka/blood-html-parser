@@ -1,0 +1,18 @@
+namespace html_parser.encoding
+
+// https://encoding.spec.whatwg.org/#euc-kr-decoder
+fn decode_euc_kr(bytes: [u8]) -> str {
+  let table = load_table(EUC_KR, 190)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      if !is_in(bytes[i], 0x81, 0xFE) {
+        push_code_point(mut out, .None)
+        return 1
+      }
+      let second = byte_at(bytes, i + 1)
+      if !is_in(second, 0x41, 0xFE) { return push_pair(mut out, .None, second) }
+      push_pair(mut out, find_in_table(table, (bytes[i].to_u64() - 0x81) * 190 + second.to_u64() - 0x41), second)
+    },
+  )
+}

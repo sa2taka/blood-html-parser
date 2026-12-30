@@ -2,3 +2,4 @@
 # These have CR and NUL characters on purpose, so Git must not change the newlines.
 wpt/data/*.dat -text
 html5lib/data/*.test -text
+html5lib/data/encoding/*.dat -text

@@ -1,0 +1,168 @@
+namespace html_parser.encoding
+
+// The bytes end before anything is found.
+priv struct OutOfBytes {}
+
+// Looks for <meta charset> without really parsing the page, because that needs the encoding first.
+// https://html.spec.whatwg.org/multipage/parsing.html#prescan-a-byte-stream-to-determine-its-encoding
+fn prescan(bytes: [u8]) -> Option<Encoding> {
+  // `<?x` in UTF-16
+  if starts_with(bytes, 0, "<\0?\0x\0") { return .Some(.Utf16Le) }
+  if starts_with(bytes, 0, "\0<\0?\0x") { return .Some(.Utf16Be) }
+  let encoding = scan_tags(bytes) catch { OutOfBytes {} => return xml_encoding(bytes) }
+  .Some(encoding)
+}
+
+priv fn scan_tags(bytes: [u8]) -> Encoding
+  fails { OutOfBytes }
+{
+  let i: u64 = 0
+  loop {
+    if starts_with(bytes, i, "<!--") {
+      // <!--> is a whole comment.
+      i += 2
+      while !starts_with(bytes, i, "-->") {
+        let _ = read_byte(bytes, i)?
+        i += 1
+      }
+      i += 2
+    } else if is_meta_tag(bytes, i) {
+      i += 5
+      if read_meta(bytes, mut i)? is .Some(encoding) { return encoding }
+    } else if is_tag(bytes, i) {
+      while !is_space(read_byte(bytes, i)?) && bytes[i] != '>' { i += 1 }
+      while read_attribute(bytes, mut i)? is .Some(_) {}
+    } else if starts_with(bytes, i, "<!") || starts_with(bytes, i, "</") || starts_with(bytes, i, "<?") {
+      while read_byte(bytes, i)? != '>' { i += 1 }
+    }
+    let _ = read_byte(bytes, i)?
+    i += 1
+  }
+}
+
+priv fn read_meta(bytes: [u8], mut i: u64) -> Option<Encoding>
+  fails { OutOfBytes }
+{
+  let seen: Vec<str> = []
+  let has_pragma = false
+  let needs_pragma = false
+  // A charset that nobody knows also counts as one.
+  let has_charset = false
+  let charset: Option<Encoding> = .None
+
+  while read_attribute(bytes, mut i)? is .Some((name, value)) {
+    if seen.contains(name) { continue }
+    seen.push(name.clone())
+    if name == "http-equiv" && value == "content-type" { has_pragma = true }
+    if name == "content" && !has_charset && encoding_in_content(value) is .Some(encoding) {
+      charset = .Some(encoding)
+      has_charset = true
+      needs_pragma = true
+    }
+    if name == "charset" {
+      charset = Encoding.from_label(value)
+      has_charset = true
+      needs_pragma = false
+    }
+  }
+
+  if needs_pragma && !has_pragma { return .None }
+  let .Some(encoding) = charset else { return .None }
+  .Some(correct_declared(encoding))
+}
+
+// Returns the name and the value in lowercase. None at the end of the tag, where `i` is then at the `>`.
+priv fn read_attribute(bytes: [u8], mut i: u64) -> Option<(str, str)>
+  fails { OutOfBytes }
+{
+  while is_space(read_byte(bytes, i)?) || bytes[i] == '/' { i += 1 }
+  if bytes[i] == '>' { return .None }
+
+  let start = i
+  while (read_byte(bytes, i)? != '=' || i == start) && !is_space(bytes[i]) && bytes[i] != '/' && bytes[i] != '>' { i += 1 }
+  let name = lower_ascii(bytes[start..i])
+  while is_space(read_byte(bytes, i)?) { i += 1 }
+  if bytes[i] != '=' { return .Some((name, "")) }
+
+  i += 1
+  while is_space(read_byte(bytes, i)?) { i += 1 }
+  let quote = bytes[i]
+  if quote == '"' || quote == '\'' {
+    i += 1
+    let from = i
+    while read_byte(bytes, i)? != quote { i += 1 }
+    i += 1
+    return .Some((name, lower_ascii(bytes[from..i - 1])))
+  }
+  let from = i
+  while !is_space(read_byte(bytes, i)?) && bytes[i] != '>' { i += 1 }
+  .Some((name, lower_ascii(bytes[from..i])))
+}
+
+// Reads <?xml version="1.0" encoding="utf-8"?>, which some HTML pages also have.
+// https://html.spec.whatwg.org/multipage/parsing.html#concept-get-xml-encoding-when-sniffing
+priv fn xml_encoding(bytes: [u8]) -> Option<Encoding> {
+  if !starts_with(bytes, 0, "<?xml") { return .None }
+  let end = find_byte(bytes, '>', 0)?
+  let i: u64 = 0
+  while !starts_with(bytes, i, "encoding") {
+    i += 1
+    if i + 8 > end { return .None }
+  }
+  i += 8
+  while byte_at(bytes, i) <= ' ' && i < end { i += 1 }
+  if byte_at(bytes, i) != '=' { return .None }
+  i += 1
+  while byte_at(bytes, i) <= ' ' && i < bytes.len { i += 1 }
+
+  let quote = byte_at(bytes, i)
+  if quote != '"' && quote != '\'' { return .None }
+  let close = find_byte(bytes, quote, i + 1)?
+  for byte in bytes[i + 1..close] {
+    if byte <= ' ' { return .None }
+  }
+  let encoding = Encoding.from_label(lower_ascii(bytes[i + 1..close]))?
+  .Some(if encoding == .Utf16Be || encoding == .Utf16Le { .Utf8 } else { encoding })
+}
+
+priv fn is_meta_tag(bytes: [u8], i: u64) -> bool {
+  if i + 6 > bytes.len || lower_ascii(bytes[i..i + 5]) != "<meta" { return false }
+  is_space(bytes[i + 5]) || bytes[i + 5] == '/'
+}
+
+priv fn is_tag(bytes: [u8], i: u64) -> bool {
+  if byte_at(bytes, i) != '<' { return false }
+  let first = byte_at(bytes, if byte_at(bytes, i + 1) == '/' { i + 2 } else { i + 1 })
+  is_in(first, 'a', 'z') || is_in(first, 'A', 'Z')
+}
+
+priv fn is_space(byte: u8) -> bool {
+  html_parser.util.is_whitespace(byte)
+}
+
+priv fn read_byte(bytes: [u8], i: u64) -> u8
+  fails { OutOfBytes }
+{
+  if i >= bytes.len { fail OutOfBytes {} }
+  bytes[i]
+}
+
+priv fn find_byte(bytes: [u8], byte: u8, from: u64) -> Option<u64> {
+  for i in from..bytes.len {
+    if bytes[i] == byte { return .Some(i) }
+  }
+  .None
+}
+
+priv fn starts_with(bytes: [u8], i: u64, text: str) -> bool {
+  if i + text.len() > bytes.len { return false }
+  for at in 0..text.len() {
+    if bytes[i + at] != text.byte(at) { return false }
+  }
+  true
+}
+
+// The bytes above ASCII do not matter here.
+priv fn lower_ascii(bytes: [u8]) -> str {
+  std.text.ascii_lower_str(std.text.from_utf8_lossy(bytes))
+}

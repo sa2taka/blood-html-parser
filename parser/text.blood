@@ -7,6 +7,7 @@ fn text(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
+  if token is .EOF { report(mut parser, .EofInElement) }
   let _ = pop_element(mut parser)
   parser.mode = parser.original_mode.take() ?? .InBody
   // Without an end tag, the mode before still has to see the end.

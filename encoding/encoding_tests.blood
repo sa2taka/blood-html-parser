@@ -1,0 +1,73 @@
+namespace html_parser.encoding
+
+test "名前から文字コードを探す" {
+  assert Encoding.from_label("utf-8") == .Some(.Utf8)
+  assert Encoding.from_label(" SJIS\n") == .Some(.ShiftJis)
+  assert Encoding.from_label("x-sjis") == .Some(.ShiftJis)
+  assert Encoding.from_label("utf-7") == .None
+  assert Encoding.ShiftJis.name() == "Shift_JIS"
+}
+
+test "latin1やASCIIはwindows-1252として読む" {
+  assert Encoding.from_label("iso-8859-1") == .Some(.Windows1252)
+  assert Encoding.from_label("us-ascii") == .Some(.Windows1252)
+  assert decode([0x93, 0x61, 0x94, 0x80, 0xE9], .Windows1252) == "“a”€é"
+}
+
+test "Shift_JISを読む" {
+  assert decode([0x82, 0xA0, 0xB1, 0x5C, 0x8A, 0xBF, 0x87, 0x40], .ShiftJis) == "あｱ\\漢①"
+  // Windows leaves these to its users.
+  assert decode([0xF0, 0x40], .ShiftJis) == "\u{e000}"
+}
+
+test "EUC-JPを読む" {
+  assert decode([0xA4, 0xA2, 0x8E, 0xB1, 0xB4, 0xC1, 0x8F, 0xB0, 0xA1], .EucJp) == "あｱ漢丂"
+}
+
+test "ISO-2022-JPを読む" {
+  let jis: Vec<u8> = [0x61, 0x1B, '$', 'B', 0x24, 0x22, 0x34, 0x41, 0x1B, '(', 'J', 0x5C, 0x7E, 0x1B, '(', 'I', 0x31, 0x1B, '(', 'B', 0x5C]
+  assert decode(jis.view_of(), .Iso2022Jp) == "aあ漢¥‾ｱ\\"
+  // Two escape sequences with nothing between them.
+  assert decode([0x1B, '(', 'B', 0x1B, '(', 'B', 'P'], .Iso2022Jp) == "\u{fffd}P"
+  assert decode([0x1B, '$', 0x50], .Iso2022Jp) == "\u{fffd}$$P"
+  assert decode([0x1B, '$', '@', 0x50, 0x1B, '$', '@', 0x50, 0x50], .Iso2022Jp) == "\u{fffd}佩"
+}
+
+test "中国語と韓国語の文字コードを読む" {
+  assert decode([0xD6, 0xD0, 0x80], .Gbk) == "中€"
+  assert decode([0x81, 0x30, 0x81, 0x30, 0x94, 0x39, 0xDA, 0x33], .Gb18030) == "\u{80}💩"
+  assert decode([0xA4, 0xA4, 0x88, 0x62], .Big5) == "中\u{ca}\u{304}"
+  assert decode([0xC7, 0xD1], .EucKr) == "한"
+}
+
+test "UTF-16を読む" {
+  assert decode([0x42, 0x30, 0x3D, 0xD8, 0x00, 0xDE], .Utf16Le) == "あ😀"
+  assert decode([0x30, 0x42, 0xD8, 0x3D, 0xDE, 0x00], .Utf16Be) == "あ😀"
+  // Half of a character
+  assert decode([0xD8, 0x3D, 0x30, 0x42, 0xDE, 0x00, 0x30], .Utf16Be) == "\u{fffd}あ\u{fffd}\u{fffd}"
+}
+
+test "読めないバイトはU+FFFDになる" {
+  assert decode([0x61, 0xFF, 0xE3, 0x81, 0x62], .Utf8) == "a\u{fffd}\u{fffd}b"
+  assert decode([0x81], .Windows1252) == "\u{81}"
+  assert decode([0xFF], .ShiftJis) == "\u{fffd}"
+  assert decode([0x81], .ShiftJis) == "\u{fffd}"
+}
+
+test "壊れた文字の後のタグは飲み込まない" {
+  // Otherwise, a page could hide the `<` from whoever checks it.
+  assert decode([0x82, '<', 'p', '>'], .ShiftJis) == "\u{fffd}<p>"
+  assert decode([0x81, 0x30, '<', 'p', '>'], .Gb18030) == "\u{fffd}0<p>"
+  assert decode([0x8F, 0xA1, '<'], .EucJp) == "\u{fffd}<"
+}
+
+test "途中で終わる4バイトの文字は1つのU+FFFDになる" {
+  assert decode([0x81, 0x30], .Gb18030) == "\u{fffd}"
+  assert decode([0x81, 0x30, 0x81], .Gb18030) == "\u{fffd}"
+}
+
+test "危険な文字コードの中身は読まない" {
+  assert Encoding.from_label("iso-2022-kr") == .Some(.Replacement)
+  assert decode(['<', 'p', '>'], .Replacement) == "\u{fffd}"
+  assert decode([], .Replacement) == ""
+}

@@ -65,6 +65,14 @@ fn has_implied_end(name: str) -> bool {
   }
 }
 
+// Elements that may still be open at the end of the page. Parts of a table are here too, but <table> is not.
+fn can_stay_open(name: str) -> bool {
+  match name {
+    "body" | "html" | "tbody" | "td" | "tfoot" | "th" | "thead" | "tr" => true,
+    _ => has_implied_end(name),
+  }
+}
+
 fn is_heading(name: str) -> bool {
   match name {
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => true,

@@ -1,0 +1,16 @@
+namespace html_parser.encoding
+
+// The tables are written as rows of text, one for each first byte. This is one long list, to look up a character by its position.
+// 0 is where there is no character.
+fn load_table(rows: [str], width: u64) -> Vec<u32> {
+  let table: Vec<u32> = []
+  for i in 0..rows.len {
+    for c in rows[i].chars() { table.push(if c == 0xFFFD { 0 } else { c }) }
+    while table.len() < (i + 1) * width { table.push(0) }
+  }
+  table
+}
+
+fn find_in_table(table: Vec<u32>, at: u64) -> Option<u32> {
+  if at < table.len() && table[at] != 0 { .Some(table[at]) } else { .None }
+}

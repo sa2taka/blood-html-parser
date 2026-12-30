@@ -1,0 +1,35 @@
+namespace html_parser.encoding
+
+// Reads a page in an encoding where the bytes below 0x80 are ASCII.
+// `read` gets where another byte is, adds its character, and returns how many bytes that took.
+fn decode_each(bytes: [u8], read: (u64, mut str) -> u64) -> str {
+  let out = ""
+  let i: u64 = 0
+  while i < bytes.len {
+    let start = i
+    while i < bytes.len && bytes[i] < 0x80 { i += 1 }
+    std.text.push(mut out, std.text.from_utf8_lossy(bytes[start..i]))
+    if i < bytes.len { i += read(i, mut out) }
+  }
+  out
+}
+
+// For the encodings that use two bytes for one character. Returns how many of them were used.
+fn push_pair(mut out: str, c: Option<u32>, second: u8) -> u64 {
+  push_code_point(mut out, c)
+  // The second byte can also be the start of something else, such as the `<` of a tag.
+  if c is .None && second < 0x80 { 1 } else { 2 }
+}
+
+fn push_code_point(mut out: str, c: Option<u32>) {
+  std.text.push_scalar(mut out, c ?? 0xFFFD)
+}
+
+// After the last byte, this is 0, which is never the second byte of a character.
+fn byte_at(bytes: [u8], i: u64) -> u8 {
+  if i < bytes.len { bytes[i] } else { 0 }
+}
+
+fn is_in(byte: u8, first: u8, last: u8) -> bool {
+  byte >= first && byte <= last
+}

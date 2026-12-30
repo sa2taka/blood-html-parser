@@ -1,0 +1,61 @@
+namespace html_parser.encoding
+
+priv fn t_detect(page: str, hints: EncodingHints = EncodingHints { fallback: .Windows1252 }) -> str {
+  let found = detect(page, hints)
+  if found.is_certain { "${found.encoding.name()}!" } else { found.encoding.name() }
+}
+
+test "metaから文字コードを読む" {
+  assert t_detect("<!DOCTYPE html><html><head><meta charset=shift_jis>") == "Shift_JIS"
+  assert t_detect("<META CharSet = 'EUC-JP' >") == "EUC-JP"
+  assert t_detect("<meta http-equiv=Content-Type content='text/html; charset=euc-jp'>") == "EUC-JP"
+  assert t_detect("<meta content='text/html; charset=euc-jp'>") == "windows-1252"
+}
+
+test "コメントやほかの属性の中のmetaは見ない" {
+  assert t_detect("<!-- <meta charset=euc-jp> --><meta charset=big5>") == "Big5"
+  assert t_detect("<!--><meta charset=euc-jp>") == "EUC-JP"
+  assert t_detect("<a title='<meta charset=euc-jp>'><meta charset=big5>") == "Big5"
+  assert t_detect("<!x <meta charset=euc-jp>") == "windows-1252"
+}
+
+test "閉じていないmetaは見ない" {
+  assert t_detect("<meta charset=euc-jp") == "windows-1252"
+}
+
+test "metaは最初の1024バイトだけを探す" {
+  let space = std.text.repeat(" ", 1000)
+  assert t_detect("$space<meta charset=big5>") == "Big5"
+  assert t_detect("$space$space<meta charset=big5>") == "windows-1252"
+}
+
+test "ASCIIで書いてあればUTF-16ではない" {
+  assert t_detect("<meta charset=utf-16>") == "UTF-8"
+  assert t_detect("<meta charset=x-user-defined>") == "windows-1252"
+}
+
+test "知らない文字コードのmetaは飛ばす" {
+  assert t_detect("<meta charset=x><meta charset=big5>") == "Big5"
+}
+
+test "XML宣言からも読む" {
+  assert t_detect("<?xml version='1.0' encoding='euc-jp'?><p>") == "EUC-JP"
+  assert t_detect("<?xml version='1.0' encoding='euc-jp'?><meta charset=big5>") == "Big5"
+  assert t_detect("<\0?\0x\0") == "UTF-16LE"
+}
+
+test "BOM 通信の情報 meta 既定の順に決める" {
+  let hints = EncodingHints { charset: .Some("euc-kr"), fallback: .Windows1252 }
+  assert t_detect("\u{feff}<meta charset=big5>", hints) == "UTF-8!"
+  assert t_detect("<meta charset=big5>", hints) == "EUC-KR!"
+  assert t_detect("<meta charset=big5>", EncodingHints { charset: .Some("x") }) == "Big5"
+  assert t_detect("<p>", EncodingHints {}) == "UTF-8"
+}
+
+test "metaのcontentから文字コードを取り出す" {
+  assert encoding_in_content("text/html; charset=utf-8; x") == .Some(.Utf8)
+  assert encoding_in_content("charset charset = \"big5\"x") == .Some(.Big5)
+  assert encoding_in_content("charset='big5") == .None
+  assert encoding_in_content("charset=") == .None
+  assert encoding_in_content("text/html") == .None
+}

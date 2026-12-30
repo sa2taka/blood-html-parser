@@ -1,0 +1,51 @@
+namespace html_parser.parser
+
+// Adds an error about the current token.
+fn report(mut parser: Parser, kind: html_parser.ParseErrorKind) {
+  report_at(mut parser, kind, parser.token_at)
+}
+
+fn report_at(mut parser: Parser, kind: html_parser.ParseErrorKind, at: u64) {
+  // One token can close several elements, but that is still one mistake.
+  for i in parser.token_errors_from..parser.errors.len() {
+    if parser.errors[i].kind == kind && parser.errors[i].at == at { return }
+  }
+  parser.errors.push(html_parser.ParseError { kind: kind, at: at })
+}
+
+// The token cannot come here.
+fn report_unexpected(mut parser: Parser, token: html_parser.Token) {
+  match token {
+    .Doctype { .. } => report(mut parser, .UnexpectedDoctype),
+    .StartTag { .. } => report(mut parser, .UnexpectedStartTag),
+    .EndTag { .. } => report(mut parser, .UnexpectedEndTag),
+    .Text(_) => report(mut parser, .UnexpectedText),
+    .EOF => report(mut parser, .EofInElement),
+    .Comment(_) | .ProcessingInstruction { .. } => {},
+  }
+}
+
+// The tokenizer reports NUL everywhere but in CDATA sections, which the spec leaves to the parser.
+fn report_nul(mut parser: Parser, text: str, src: [u8], start: u64) {
+  if !text.contains("\0") { return }
+  for i in parser.token_errors_from..parser.errors.len() {
+    if parser.errors[i].kind == .UnexpectedNullCharacter { return }
+  }
+  let at = start
+  while src[at] != 0 { at += 1 }
+  report_at(mut parser, .UnexpectedNullCharacter, at)
+}
+
+// Where to point at for an error about a token: the end of a tag, but the first letter of a text.
+// `start` is where the tokenizer was before it, and `end` where it is now.
+fn token_position(token: html_parser.Token, src: [u8], start: u64, end: u64) -> u64 {
+  match token {
+    .Text(text) => {
+      let at = start
+      while !is_all_whitespace(text) && at + 1 < src.len() && html_parser.util.is_whitespace(src[at]) { at += 1 }
+      at
+    },
+    .EOF => src.len(),
+    _ => end - 1,
+  }
+}

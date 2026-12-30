@@ -1,6 +1,6 @@
 namespace html_parser.html5lib
 
-// Runs the shared tests of HTML tokenizers, and prints how many pass in each file. Start it from the root of the repository.
+// Runs the shared tests of HTML tokenizers and of encodings, and prints how many pass in each file. Start it from the root of the repository.
 //   blood run html_parser.html5lib.main
 pub fn main()
   needs { std.sys.Fs, std.sys.Stdio }
@@ -33,6 +33,19 @@ pub fn main()
     out.push("$file: $file_passed / $file_total")
     passed += file_passed
     total += file_total
+  }
+
+  for file in encoding_files()? {
+    let cases = read_encoding_cases(std.sys.Fs.read("$DATA_DIR/$file")?.view_of())
+    let failed = cases.filter({ test_case => detected_name(test_case) != test_case.encoding })
+    for test_case in failed {
+      failures.push(
+        "$DATA_DIR/$file: expected ${test_case.encoding}, got ${detected_name(test_case)}\n${std.text.from_utf8_lossy(test_case.page)}",
+      )
+    }
+    out.push("$file: ${cases.len() - failed.len()} / ${cases.len()}")
+    passed += cases.len() - failed.len()
+    total += cases.len()
   }
 
   for failure in failures { out.push("\n$failure") }

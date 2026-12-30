@@ -140,7 +140,7 @@ test "断片の先頭のBOMは文字として残す" {
 
 test "scriptが動くならnoscriptに入れる断片は文字" {
   let context = FragmentContext { name: "noscript" }
-  let (document, _) = parse_fragment("<b>One</noscript>", context, true)
+  let (document, _) = parse_fragment("<b>One</noscript>", FragmentContext { name: "noscript", scripting: true })
   assert document.dump() == "| \"<b>One</noscript>\""
   assert_fragment(context, "<b>One</noscript>", ["| <b>", "|   \"One\""])
 }

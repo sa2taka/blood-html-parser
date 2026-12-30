@@ -23,3 +23,19 @@ test "XHTML 1.0 Transitionalは準標準モードになる" {
   assert quirks_mode_of("html", "-//W3C//DTD XHTML 1.0 Transitional//EN", "", false) == .LimitedQuirks
   assert quirks_mode_of("html", "-//W3C//DTD XHTML 1.0 Strict//EN", "", false) == .NoQuirks
 }
+
+test "srcdocにはDOCTYPEが要らず いつも標準モードになる" {
+  let (document, errors) = parse("<p>One<table>", ParseOptions { is_srcdoc: true })
+  assert document.quirks_mode == .NoQuirks
+  assert document.inner_html(document.root()) == "<html><head></head><body><p>One</p><table></table></body></html>"
+  assert !errors.any({ error => error.kind == .MissingDoctype })
+
+  let (old, _) = parse("<!DOCTYPE html PUBLIC \"HTML\">", ParseOptions { is_srcdoc: true })
+  assert old.quirks_mode == .NoQuirks
+}
+
+test "モードを変えられないページは DOCTYPEがなくても標準モードになる" {
+  let (document, errors) = parse("<p>One", ParseOptions { can_change_mode: false })
+  assert document.quirks_mode == .NoQuirks
+  assert errors[0].kind == .MissingDoctype
+}

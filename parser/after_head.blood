@@ -2,6 +2,7 @@ namespace html_parser.parser
 
 fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
   if is_ignored_before_body(token) || is_head_tag(token) {
+    report_unexpected(mut parser, token)
     return false
   }
 
@@ -21,6 +22,7 @@ fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
 
   // Too late for <head>, but it still goes there. Opens <head> again only for this token.
   if token is .StartTag { name, .. } && is_allowed_in_head(name) && parser.head is .Some(head) {
+    report_unexpected(mut parser, token)
     parser.open_elements.push(head)
     let again = in_head(mut parser, token)
     parser.open_elements.retain { open => open != head }

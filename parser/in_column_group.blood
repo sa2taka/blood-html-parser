@@ -6,26 +6,30 @@ fn in_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
     .Text(text) if is_all_whitespace(text) => insert_text(mut parser, text),
     // In a <template> there may be no <colgroup> to close. Then only the whitespace stays.
     .Text(text) if element_name(parser, current_node(parser)) != "colgroup" => {
+      report_unexpected(mut parser, token)
       let whitespace = keep_whitespace(text)
       if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .Doctype { .. } => {},
+    .Doctype { .. } => report_unexpected(mut parser, token),
     .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
     .StartTag { name, attrs, .. } if name == "col" => insert_void_element(mut parser, name, attrs),
-    .EndTag { name } if name == "col" => {},
+    .EndTag { name } if name == "col" => report_unexpected(mut parser, token),
     .EndTag { name } if name == "colgroup" => {
-      leave_column_group(mut parser)
+      leave_column_group(mut parser, token)
     },
     .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EOF => return in_body(mut parser, token),
-    _ => return leave_column_group(mut parser),
+    _ => return leave_column_group(mut parser, token),
   }
   false
 }
 
-fn leave_column_group(mut parser: Parser) -> bool {
-  if element_name(parser, current_node(parser)) != "colgroup" { return false }
+fn leave_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
+  if element_name(parser, current_node(parser)) != "colgroup" {
+    report_unexpected(mut parser, token)
+    return false
+  }
   let _ = pop_element(mut parser)
   parser.mode = .InTable
   true

@@ -1,0 +1,78 @@
+namespace html_parser.dom
+
+// The <form> that a control such as <input> is sent with. Most of the time, it is the one around it.
+// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-owner
+pub fn Document.form_owner(document: Document, id: NodeId) -> Option<NodeId> {
+  let .Element { name, ns: .Html, .. } = document.data(id) else { return .None }
+  if !is_form_associated(name) { return .None }
+  let path = document.path(id)
+  if is_listed(name) && document.attr(id, "form") is .Some(wanted) {
+    let tree = path[path.len() - 1]
+    if document.is_connected(tree) {
+      let owner = document.find_by_id(tree, wanted)?
+      return if document.is_form(owner) { .Some(owner) } else { .None }
+    }
+  } else if document.parsed_form(id) is .Some((form, placed_at)) && document.were_together(path, document.path(form), placed_at) {
+    return .Some(form)
+  }
+  for node in path[1..path.len()] {
+    if document.is_form(node) { return .Some(node) }
+  }
+  .None
+}
+
+// Whether two nodes have been in the same tree all the time since then. `one` and `other` are the paths to its root.
+priv fn Document.were_together(document: Document, one: Vec<NodeId>, other: Vec<NodeId>, since: u64) -> bool {
+  let one_len = one.len()
+  let other_len = other.len()
+  let common: u64 = 0
+  while common < one_len && common < other_len && one[one_len - 1 - common] == other[other_len - 1 - common] { common += 1 }
+  if common == 0 { return false }
+  for node in one[0..one_len - common] {
+    if document.placed_at(node) > since { return false }
+  }
+  for node in other[0..other_len - common] {
+    if document.placed_at(node) > since { return false }
+  }
+  true
+}
+
+// The node, its parent, and so on up to the root of its tree.
+priv fn Document.path(document: Document, id: NodeId) -> Vec<NodeId> {
+  let path: Vec<NodeId> = [id]
+  let node = id
+  while document.parent(node) is .Some(parent) {
+    path.push(parent)
+    node = parent
+  }
+  path
+}
+
+// The root of the tree that a node is in.
+priv fn Document.tree_of(document: Document, id: NodeId) -> NodeId {
+  let path = document.path(id)
+  path[path.len() - 1]
+}
+
+priv fn Document.is_connected(document: Document, tree: NodeId) -> bool {
+  let root = tree
+  while document.data(root) is .ShadowRoot { host, .. } { root = document.tree_of(host) }
+  root == document.root()
+}
+
+priv fn Document.is_form(document: Document, id: NodeId) -> bool {
+  document.data(id) is .Element { name: "form", ns: .Html, .. }
+}
+
+// The elements that belong to a <form>.
+fn is_form_associated(name: str) -> bool {
+  is_listed(name) || name == "img"
+}
+
+// The ones that can choose another <form> with their `form` attribute.
+fn is_listed(name: str) -> bool {
+  match name {
+    "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea" => true,
+    _ => false,
+  }
+}

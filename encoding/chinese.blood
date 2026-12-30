@@ -1,0 +1,72 @@
+namespace html_parser.encoding
+
+// https://encoding.spec.whatwg.org/#big5-decoder
+fn decode_big5(bytes: [u8]) -> str {
+  let table = load_table(BIG5, 157)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      if !is_in(bytes[i], 0x81, 0xFE) {
+        push_code_point(mut out, .None)
+        return 1
+      }
+      let second = byte_at(bytes, i + 1)
+      if !is_in(second, 0x40, 0x7E) && !is_in(second, 0xA1, 0xFE) { return push_pair(mut out, .None, second) }
+      let at = (bytes[i].to_u64() - 0x81) * 157 + second.to_u64() - (if second < 0x7F { 0x40 } else { 0x62 })
+      // Unicode has no single character for these four.
+      if at == 1133 || at == 1135 || at == 1164 || at == 1166 {
+        push_code_point(mut out, .Some(if at < 1164 { 0xCA } else { 0xEA }))
+        push_code_point(mut out, .Some(if at == 1133 || at == 1164 { 0x304 } else { 0x30C }))
+        return 2
+      }
+      push_pair(mut out, find_in_table(table, at), second)
+    },
+  )
+}
+
+// GBK is a part of it.
+// https://encoding.spec.whatwg.org/#gb18030-decoder
+fn decode_gb18030(bytes: [u8]) -> str {
+  let table = load_table(GB18030, 190)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      if !is_in(bytes[i], 0x81, 0xFE) {
+        push_code_point(mut out, if bytes[i] == 0x80 { .Some(0x20AC) } else { .None })
+        return 1
+      }
+      let second = byte_at(bytes, i + 1)
+      if is_in(second, '0', '9') { return push_four_bytes(mut out, bytes, i) }
+      if !is_in(second, 0x40, 0x7E) && !is_in(second, 0x80, 0xFE) { return push_pair(mut out, .None, second) }
+      let at = (bytes[i].to_u64() - 0x81) * 190 + second.to_u64() - (if second < 0x7F { 0x40 } else { 0x41 })
+      push_pair(mut out, find_in_table(table, at), second)
+    },
+  )
+}
+
+priv fn push_four_bytes(mut out: str, bytes: [u8], i: u64) -> u64 {
+  let third = byte_at(bytes, i + 2)
+  let fourth = byte_at(bytes, i + 3)
+  if is_in(third, 0x81, 0xFE) && is_in(fourth, '0', '9') {
+    let high = (bytes[i].to_u32() - 0x81) * 10 + bytes[i + 1].to_u32() - '0'
+    let low = (third.to_u32() - 0x81) * 10 + fourth.to_u32() - '0'
+    push_code_point(mut out, gb18030_code_point(high * 1260 + low))
+    return 4
+  }
+  push_code_point(mut out, .None)
+  // When the page ends in the middle of a character, nothing is left to read again.
+  let is_cut = i + 2 == bytes.len || (i + 3 == bytes.len && is_in(third, 0x81, 0xFE))
+  if is_cut { bytes.len - i } else { 1 }
+}
+
+// https://encoding.spec.whatwg.org/#index-gb18030-ranges-code-point
+priv fn gb18030_code_point(at: u32) -> Option<u32> {
+  if (at > 39419 && at < 189000) || at > 1237575 { return .None }
+  if at == 7457 { return .Some(0xE7C7) }
+  let code: u32 = 0
+  for (start, first) in GB18030_RANGES {
+    if start > at { break }
+    code = first + at - start
+  }
+  .Some(code)
+}

@@ -1,0 +1,49 @@
+namespace html_parser.parser
+
+// Reads the attributes of <template shadowrootmode>. None for an ordinary <template>.
+// https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootmode
+fn shadow_root_options(attrs: Vec<html_parser.Attr>) -> Option<html_parser.dom.ShadowRootOptions> {
+  let mode: html_parser.dom.ShadowRootMode = match std.text.ascii_lower_str(find_attr(attrs, "shadowrootmode")?) {
+    "open" => .Open,
+    "closed" => .Closed,
+    _ => return .None,
+  }
+  let slots = std.text.ascii_lower_str(find_attr(attrs, "shadowrootslotassignment") ?? "")
+  .Some(
+    html_parser.dom.ShadowRootOptions {
+      mode: mode,
+      delegates_focus: find_attr(attrs, "shadowrootdelegatesfocus") is .Some(_),
+      is_serializable: find_attr(attrs, "shadowrootserializable") is .Some(_),
+      has_manual_slots: slots == "manual",
+      is_clonable: find_attr(attrs, "shadowrootclonable") is .Some(_),
+      has_own_registry: find_attr(attrs, "shadowrootcustomelementregistry") is .Some(_),
+    },
+  )
+}
+
+// Gives one to the current node. Returns whether that was possible. Otherwise, it is an ordinary <template>.
+fn start_shadow_root(mut parser: Parser, options: html_parser.dom.ShadowRootOptions, attrs: Vec<html_parser.Attr>) -> bool {
+  // At the top of a fragment, the current node is not the element that the fragment is for.
+  if !parser.allows_shadow_roots || parser.open_elements.len() < 2 { return false }
+  let .Some(shadow) = parser.document.attach_shadow_root(current_node(parser), options) else { return false }
+
+  // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
+  let template = parser.document.create_element("template", .Html, attrs.clone())
+  parser.open_elements.push(template)
+  parser.redirects.push(Redirect { template: template, target: shadow })
+  true
+}
+
+fn find_attr(attrs: Vec<html_parser.Attr>, name: str) -> Option<str> {
+  for attr in attrs {
+    if attr.name == name { return .Some(attr.value.clone()) }
+  }
+  .None
+}
+
+fn redirect_of(parser: Parser, template: html_parser.dom.NodeId) -> Option<Redirect> {
+  for redirect in parser.redirects {
+    if redirect.template == template { return .Some(redirect) }
+  }
+  .None
+}

@@ -1,0 +1,125 @@
+namespace html_parser.parser
+
+// <template for="a"> puts its content somewhere else, where the page has a <?marker name="a">.
+// With <?start name="a"> and <?end>, it replaces what is between them. This lets a server send the parts of a page in any order.
+// https://html.spec.whatwg.org/multipage/scripting.html#prepare-content-patching
+
+// Returns whether there is a place for it. Otherwise, it is an ordinary <template>.
+fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> bool {
+  if name.is_empty() { return false }
+  let (scope, _) = insertion_place(parser, current_node(parser))
+  // From <body>, it can also reach <head>.
+  if is_open_body(parser, scope) { scope = parser.open_elements[0] }
+  let .Some(start) = find_marker(parser, scope, name) else { return false }
+  let .Some(target) = parser.document.parent(start) else { return false }
+  let .Some(ns) = content_namespace(parser, target) else { return false }
+
+  // <?marker> is both the start and the end.
+  let end: Option<html_parser.dom.NodeId> = if is_instruction(parser, start, "marker") {
+    .Some(start)
+  } else {
+    remove_old_content(mut parser, target, start)
+  }
+
+  // The <template> itself is not in the tree.
+  let template = parser.document.create_element("template", .Html, attrs.clone())
+  parser.open_elements.push(template)
+  parser.redirects.push(Redirect { template: template, target: target, start: .Some(start), end: end, ns: ns })
+  true
+}
+
+// At </template>. When the page ends without it, the markers stay.
+fn remove_markers(mut parser: Parser) {
+  let .Some(template) = innermost_template(parser) else { return }
+  let .Some(redirect) = redirect_of(parser, template) else { return }
+  if redirect.end is .Some(end) { parser.document.detach(end) }
+  let .Some(start) = redirect.start else { return }
+  parser.document.detach(start)
+  forget_marker(mut parser, start)
+}
+
+// Remembers where the page has markers, so that a <template for> does not have to look through all of it.
+fn remember_marker(mut parser: Parser, node: html_parser.dom.NodeId) {
+  if !is_instruction(parser, node, "marker") && !is_instruction(parser, node, "start") { return }
+  let .Some(name) = parser.document.instruction_attr(node, "name") else { return }
+  let nodes: Vec<html_parser.dom.NodeId> = parser.markers.get_cloned(name) ?? []
+  nodes.push(node)
+  let _ = parser.markers.put(name, move nodes)
+}
+
+priv fn forget_marker(mut parser: Parser, node: html_parser.dom.NodeId) {
+  let .Some(name) = parser.document.instruction_attr(node, "name") else { return }
+  let nodes: Vec<html_parser.dom.NodeId> = parser.markers.get_cloned(name) ?? []
+  nodes.retain { other => other != node }
+  let _ = parser.markers.put(name, move nodes)
+}
+
+// The first one inside `scope`.
+priv fn find_marker(parser: Parser, scope: html_parser.dom.NodeId, name: str) -> Option<html_parser.dom.NodeId> {
+  let nodes: Vec<html_parser.dom.NodeId> = parser.markers.get_cloned(name) ?? []
+  nodes.retain { node => is_inside(parser, node, scope) }
+  if nodes.len() < 2 { return nodes.get_cloned(0) }
+  // The parser can put a later marker before an earlier one.
+  for node in parser.document.descendants(scope) {
+    if nodes.contains(node) { return .Some(node) }
+  }
+  .None
+}
+
+priv fn is_inside(parser: Parser, node: html_parser.dom.NodeId, scope: html_parser.dom.NodeId) -> bool {
+  let outer = node
+  while parser.document.parent(outer) is .Some(parent) {
+    if parent == scope { return true }
+    outer = parent
+  }
+  false
+}
+
+// Removes what the page has between the markers. Returns the matching <?end>.
+// Without one, everything up to the end of the parent is replaced.
+priv fn remove_old_content(
+  mut parser: Parser,
+  parent: html_parser.dom.NodeId,
+  start: html_parser.dom.NodeId,
+) -> Option<html_parser.dom.NodeId>
+{
+  let end: Option<html_parser.dom.NodeId> = .None
+  let old: Vec<html_parser.dom.NodeId> = []
+  let is_after_start = false
+  let depth: u64 = 0
+  for node in parser.document.children(parent) {
+    if is_after_start {
+      if is_instruction(parser, node, "end") {
+        if depth == 0 {
+          end = .Some(node)
+          break
+        }
+        depth -= 1
+      }
+      if is_instruction(parser, node, "start") { depth += 1 }
+      old.push(node)
+    }
+    if node == start { is_after_start = true }
+  }
+  for node in old { remove_node(mut parser, node) }
+  end
+}
+
+priv fn is_instruction(parser: Parser, node: html_parser.dom.NodeId, name: str) -> bool {
+  parser.document.data(node) is .ProcessingInstruction { target, .. } && target == name
+}
+
+priv fn is_open_body(parser: Parser, node: html_parser.dom.NodeId) -> bool {
+  parser.context is .None && element_name(parser, node) == "body" && parser.open_elements.contains(node)
+    && parser.document.parent(node) == .Some(parser.open_elements[0])
+}
+
+// How to read the content for `target`. None for the elements of MathML that would mix it up with HTML.
+// https://html.spec.whatwg.org/multipage/parsing.html#resolve-a-parser-context-namespace
+priv fn content_namespace(parser: Parser, target: html_parser.dom.NodeId) -> Option<html_parser.dom.Namespace> {
+  // The root of a fragment stands for the element that the fragment is for.
+  let element = if target == parser.document.root() { parser.context ?? target } else { target }
+  if element_name(parser, element) == "math annotation-xml" || is_math_text(parser, element) { return .None }
+  if is_html_integration_point(parser, element) { return .Some(.Html) }
+  .Some(element_namespace(parser, element))
+}

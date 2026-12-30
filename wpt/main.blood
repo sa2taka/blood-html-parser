@@ -1,0 +1,36 @@
+namespace html_parser.wpt
+
+// Runs the shared tests of HTML parsers, and prints how many pass in each file. Start it from the root of the repository.
+//   blood run html_parser.wpt.main
+pub fn main()
+  needs { std.sys.Fs, std.sys.Stdio }
+  fails { std.sys.IoError, std.Malformed }
+{
+  let out: Vec<str> = []
+  let failures: Vec<str> = []
+  let passed: u64 = 0
+  let total: u64 = 0
+
+  for file in data_files()? {
+    let file_passed: u64 = 0
+    let file_total: u64 = 0
+    for test_case in read_cases(file, std.sys.Fs.read_text("$DATA_DIR/$file")?) {
+      for scripting in scripting_modes(test_case) {
+        file_total += 1
+        match run_case(test_case, scripting) {
+          .None => file_passed += 1,
+          .Some(tree) => failures.push(
+            "$DATA_DIR/$file:${test_case.line} (scripting: $scripting)\n${test_case.src}\n\nexpected:\n${test_case.expected}\n\ngot:\n$tree\n",
+          ),
+        }
+      }
+    }
+    out.push("$file: $file_passed / $file_total")
+    passed += file_passed
+    total += file_total
+  }
+
+  for failure in failures { out.push("\n$failure") }
+  out.push("passed $passed / $total\n")
+  std.sys.Stdio.write_out(std.text.join(out, "\n"))?
+}

@@ -10,7 +10,7 @@ fn in_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
     .EndTag { name } if name == "frameset" => {
       // The outermost one of a fragment is not closed, because it is not in the fragment.
       if element_name(parser, current_node(parser)) != "frameset" { return false }
-      let _ = parser.open_elements.try_pop()
+      let _ = pop_element(mut parser)
       if parser.context is .None && element_name(parser, current_node(parser)) != "frameset" { parser.mode = .AfterFrameset }
     },
     _ => return around_frames(mut parser, token),

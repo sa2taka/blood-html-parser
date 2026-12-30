@@ -5,8 +5,9 @@ namespace html_parser.dom
 priv enum Part { Node(NodeId), EndTag(NodeId) }
 
 // Writes the content of a node as HTML, like reading innerHTML does. For the whole page, pass the root.
+// Use the same `scripting` as when the page was read.
 // https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
-pub fn Document.inner_html(document: Document, id: NodeId) -> str {
+pub fn Document.inner_html(document: Document, id: NodeId, scripting: bool = false) -> str {
   let html = ""
   if is_written_without_end_tag(document, id) { return html }
 
@@ -17,7 +18,7 @@ pub fn Document.inner_html(document: Document, id: NodeId) -> str {
   while rest.try_pop() is .Some(part) {
     match part {
       .Node(node) => {
-        push_node(mut html, document, node)
+        push_node(mut html, document, node, scripting)
         if document.data(node) is .Element { .. } && !is_written_without_end_tag(document, node) {
           rest.push(.EndTag(node))
           push_content(mut rest, document, node)
@@ -39,7 +40,7 @@ priv fn push_content(mut rest: Vec<Part>, document: Document, id: NodeId) {
 }
 
 // For an element, only the start tag.
-priv fn push_node(mut html: str, document: Document, id: NodeId) {
+priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool) {
   match document.data(id) {
     .Element { name, attrs, .. } => {
       std.text.push(mut html, "<$name")
@@ -48,7 +49,7 @@ priv fn push_node(mut html: str, document: Document, id: NodeId) {
       }
       std.text.push(mut html, ">")
     },
-    .Text { value } => if document.parent(id) is .Some(parent) && is_written_as_is(document, parent) {
+    .Text { value } => if document.parent(id) is .Some(parent) && is_written_as_is(document, parent, scripting) {
       std.text.push(mut html, value)
     } else {
       push_text(mut html, value)
@@ -114,10 +115,11 @@ priv fn is_written_without_end_tag(document: Document, id: NodeId) -> bool {
 }
 
 // The parser does not read character references in these, so writing them would change the text.
-priv fn is_written_as_is(document: Document, id: NodeId) -> bool {
+priv fn is_written_as_is(document: Document, id: NodeId, scripting: bool) -> bool {
   match document.data(id) {
     .Element { name, ns: .Html, .. } => match name {
       "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext" => true,
+      "noscript" => scripting,
       _ => false,
     },
     _ => false,

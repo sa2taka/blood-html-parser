@@ -37,7 +37,7 @@ fn doctype_token(
       errors.push(html_parser.ParseError { kind: kind, at: problem_at })
       html_parser.util.report_nul(str[problem_at..end], problem_at, mut errors)
     },
-    _ if is_eof => errors.push(html_parser.ParseError { kind: .EofInDoctype, at: at }),
+    _ if is_eof => errors.push(html_parser.ParseError { kind: .EofInDoctype, at: end }),
     .TooShort { kind } => errors.push(html_parser.ParseError { kind: kind, at: end }),
     .None => {},
   }

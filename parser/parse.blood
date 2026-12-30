@@ -1,12 +1,17 @@
 namespace html_parser.parser
 
+// Scripts are never run. With `scripting`, the page is only read like a browser that runs them does.
 // srcはUTF-8のバイト列であることを前提とする
-pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  run(Parser.new(), src)
+pub fn parse(src: [u8], scripting: bool = false) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new(scripting)
+  // Only a file has one. In a fragment, it is a character like any other.
+  parser.tokenizer.skip_byte_order_mark(src)
+  run(move parser, src)
 }
 
 fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
   let parser = move initial
+  parser.errors = html_parser.util.input_stream_errors(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
@@ -25,13 +30,21 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
     }
     if token is .EOF { break }
   }
+  while pop_element(mut parser) is .Some(_) {}
+  update_all_outdated(mut parser)
 
   let Parser { document, errors, .. } = move parser
+  html_parser.sort_errors(mut errors)
   (move document, move errors)
 }
 
 fn process(mut parser: Parser, token: html_parser.Token) {
+  parser.allows_self_closing = false
   while step(mut parser, token) {}
+  if token is .StartTag { is_self_closing: true, .. } && !parser.allows_self_closing {
+    // The tokenizer is just past the `>`.
+    parser.errors.push(html_parser.ParseError { kind: .NonVoidElementWithTrailingSolidus, at: parser.tokenizer.position() - 1 })
+  }
 }
 
 // Each mode returns true to have the same token processed again, usually after switching the mode.

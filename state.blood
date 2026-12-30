@@ -31,7 +31,6 @@ pub enum State {
   RawText { at: u64, escape: ScriptEscape = .None },
   RawTextLessThan { at: u64, escape: ScriptEscape },
   RawTextEndTag { at: u64, name_at: u64, escape: ScriptEscape },
-  Plaintext { at: u64 },
   CdataSection { at: u64 },
 }
 
@@ -41,7 +40,7 @@ fn next_state(
   str: [u8],
   pos: u64,
   move tag_draft: Option<html_parser.TagDraft>,
-  raw_text_name: str,
+  raw_text_element: RawTextElement,
   allows_cdata: bool,
 ) -> StepResult
 {
@@ -72,10 +71,9 @@ fn next_state(
     State.BeforeDoctypeName { at } => before_doctype_name(str, pos, at),
     State.DoctypeName { at } => doctype_name(str, pos, at),
     State.AfterDoctypeName { at, name_end } => after_doctype_name(str, pos, at, name_end),
-    State.RawText { at, escape } => raw_text(str, pos, at, escape, raw_text_name),
+    State.RawText { at, escape } => raw_text(str, pos, at, escape, raw_text_element),
     State.RawTextLessThan { at, escape } => raw_text_less_than(str, pos, at, escape),
-    State.RawTextEndTag { at, name_at, escape } => raw_text_end_tag(str, pos, at, name_at, escape, raw_text_name),
-    State.Plaintext { at } => plaintext(at),
+    State.RawTextEndTag { at, name_at, escape } => raw_text_end_tag(str, pos, at, name_at, escape, raw_text_element),
     State.CdataSection { at } => cdata_section(str, pos, at),
   }
 }

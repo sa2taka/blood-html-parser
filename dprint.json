@@ -8,7 +8,9 @@
     "indentWidth": 2,
   },
   "excludes": [
-    "**/*-lock.json"
+    "**/*-lock.json",
+    "wpt/data/**",
+    "html5lib/data/**"
   ],
   "plugins": [
     "npm:@dprint/json@0.28.3",

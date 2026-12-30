@@ -34,7 +34,7 @@ pub fn markup_declaration_open(str: [u8], pos: u64, at: u64, allows_cdata: bool)
       tag_draft: .None,
       is_reconsume: false,
       token: .None,
-      error: if allows_cdata { .None } else { .Some(html_parser.ParseError { kind: .CdataInHtmlContent, at: at }) },
+      error: if allows_cdata { .None } else { .Some(html_parser.ParseError { kind: .CdataInHtmlContent, at: pos }) },
     }
   }
 

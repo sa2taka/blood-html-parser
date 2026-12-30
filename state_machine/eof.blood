@@ -1,6 +1,6 @@
 namespace html_parser.state_machine
 
-pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw_text_name: str) -> StepResult {
+pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, element: RawTextElement) -> StepResult {
   match state {
     State.Data { at } => {
       let errors: Vec<html_parser.ParseError> = []
@@ -15,16 +15,15 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
       }
     },
     State.RawText { at, escape } | State.RawTextLessThan { at, escape } | State.RawTextEndTag { at, escape, .. } => {
-      eof_in_raw_text(state, src, at, escape, raw_text_name)
+      eof_in_raw_text(state, src, at, escape, element.kind)
     },
-    State.Plaintext { at } => eof_in_raw_text(state, src, at, .None, raw_text_name),
     State.CdataSection { at } => {
       return StepResult {
         next: state,
         tag_draft: .None,
         is_reconsume: false,
         token: if at < src.len() { .Some(html_parser.Token.Text { value: html_parser.util.source_text(src[at..]) }) } else { .None },
-        error: .Some(html_parser.ParseError { kind: .EofInCdata, at: at }),
+        error: .Some(html_parser.ParseError { kind: .EofInCdata, at: src.len() }),
       }
     },
     // Leaving the attribute name state checks for a duplicate, even at EOF.
@@ -36,9 +35,9 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: .None,
         error: .Some(
-          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at },
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() },
         ),
-        tag_error: html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at),
+        tag_error: html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, src.len()),
       }
     },
     State.TagName { at, .. }
@@ -55,20 +54,20 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: .None,
         error: .Some(
-          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at },
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() },
         ),
       }
     },
     // No tag comes after all, so `<` and `</` are just text.
-    State.TagOpen { at } => eof_before_tag_name(state, "<", at),
-    State.EndTagOpen { at } => eof_before_tag_name(state, "</", at),
+    State.TagOpen { at } => eof_before_tag_name(state, "<", src.len()),
+    State.EndTagOpen { at } => eof_before_tag_name(state, "</", src.len()),
     State.SelfClosingStartTag { at } => {
       return StepResult {
         next: state,
         tag_draft: .None,
         is_reconsume: false,
         token: .None,
-        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at }),
+        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() }),
       }
     },
     // The error was already reported when the bogus comment was opened.
@@ -116,7 +115,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         tag_draft: .None,
         is_reconsume: false,
         token: .Some(html_parser.Token.Doctype { name: .None, force_quirks: true }),
-        error: .Some(html_parser.ParseError { kind: .EofInDoctype, at: at }),
+        error: .Some(html_parser.ParseError { kind: .EofInDoctype, at: src.len() }),
       }
     },
     State.DoctypeName { at } => eof_in_doctype(state, src, at, src.len()),
@@ -124,11 +123,11 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
   }
 }
 
-fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
+fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, kind: RawTextKind) -> StepResult {
   let errors: Vec<html_parser.ParseError> = []
-  let token = util.raw_text_token(src[at..], at, raw_text_name, mut errors)
+  let token = util.raw_text_token(src[at..], at, kind, mut errors)
   if escape != .None {
-    errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: at })
+    errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: src.len() })
   }
   StepResult {
     next: state,
@@ -146,7 +145,7 @@ fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
     tag_draft: .None,
     is_reconsume: false,
     token: .Some(html_parser.Token.Text { value: text.clone() }),
-    error: .Some(html_parser.ParseError { kind: .EndBeforeTagName, at: at }),
+    error: .Some(html_parser.ParseError { kind: .EofBeforeTagName, at: at }),
   }
 }
 
@@ -155,7 +154,7 @@ fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
 fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
   let errors: Vec<html_parser.ParseError> = []
   let text = html_parser.util.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)
-  errors.push(html_parser.ParseError { kind: .EofInComment, at: at })
+  errors.push(html_parser.ParseError { kind: .EofInComment, at: src.len() })
   StepResult {
     next: state,
     tag_draft: .None,

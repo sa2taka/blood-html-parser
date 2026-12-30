@@ -44,7 +44,7 @@ pub fn attribute_value_unquoted(
       tag_draft: move tag_draft,
       is_reconsume: false,
       token: .None,
-      error: .Some(html_parser.ParseError { kind: .UnexpectedCharacterInAttributeValue, at: at }),
+      error: .Some(html_parser.ParseError { kind: .UnexpectedCharacterInUnquotedAttributeValue, at: pos }),
     }
   }
 

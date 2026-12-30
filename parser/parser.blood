@@ -14,6 +14,8 @@ struct Parser {
   document: html_parser.dom.Document,
   // The element that the fragment is for. None for a whole page.
   context: Option<html_parser.dom.NodeId>,
+  // Whether the page is for a browser that runs scripts. The content of <noscript> is then only text.
+  scripting: bool,
   errors: Vec<html_parser.ParseError>,
   tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
@@ -34,12 +36,16 @@ struct Parser {
   skip_newline: bool,
   // Whether a <frameset> can still replace <body>. Not after a written <body>, or after anything that shows.
   frameset_ok: bool,
+  selection: Selection,
+  // Whether the `/` of the current start tag has a meaning, like in <br/> and in SVG, but not in <div/>.
+  allows_self_closing: bool,
 }
 
-fn Parser.new() -> Parser {
+fn Parser.new(scripting: bool) -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
     context: .None,
+    scripting: scripting,
     errors: [],
     tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,
@@ -53,5 +59,7 @@ fn Parser.new() -> Parser {
     foster_parenting: false,
     skip_newline: false,
     frameset_ok: true,
+    selection: Selection.new(),
+    allows_self_closing: false,
   }
 }

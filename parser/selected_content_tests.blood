@@ -1,0 +1,74 @@
+namespace html_parser.parser
+
+priv fn t_html(src: [u8]) -> str {
+  let (document, _) = parse_fragment(src, FragmentContext { name: "div" })
+  document.inner_html(document.root())
+}
+
+// The content of the <selectedcontent> in the button.
+priv fn t_selected(options: str, attrs: str = "") -> str {
+  let html = t_html("<select $attrs><button><selectedcontent></selectedcontent></button>$options</select>")
+  let start = "<selectedcontent>"
+  let from = html.find(start) ?? 0
+  let to = html.find("</selectedcontent></button>") ?? 0
+  html[from + start.len..to].clone()
+}
+
+test "選ばれたoptionの中身をselectedcontentに写す" {
+  assert t_selected("<option>One<option>Two") == "One"
+  assert t_selected("<option>One<option selected>Two") == "Two"
+  assert t_selected("<option selected>One<option selected><i>Two</i>") == "<i>Two</i>"
+  assert t_selected("") == ""
+}
+
+test "無効なoptionは自動では選ばれない" {
+  assert t_selected("<option disabled>One<option>Two") == "Two"
+  assert t_selected("<optgroup disabled><option>One</optgroup><option>Two") == "Two"
+  assert t_selected("<option disabled selected>One<option>Two") == "One"
+}
+
+test "何行も見えるselectではoptionは自動では選ばれない" {
+  assert t_selected("<option>One<option>Two", "size=2") == ""
+  assert t_selected("<option>One<option selected>Two", "size=2") == "Two"
+  for size in ["1", " +01a", "", "a", "-1"] {
+    assert t_selected("<option>One", "size='$size'") == "One"
+  }
+  for size in ["0", "-0", "10", "11"] {
+    assert t_selected("<option>One", "size='$size'") == ""
+  }
+}
+
+test "selectedcontentが後にあってもoptionを写す" {
+  assert t_html("<select><option>One</option><button><selectedcontent>Two</selectedcontent></button></select>")
+    == "<select><option>One</option><button><selectedcontent>OneTwo</selectedcontent></button></select>"
+}
+
+test "multipleなら全部のoptionを写す" {
+  assert t_selected("<option>One<option selected>Two", "multiple") == "<option>One</option><option selected=\"\">Two</option>"
+}
+
+test "scriptなどは写さない" {
+  assert t_selected("<option>a<script>b</script><iframe></iframe><b><embed>c</b><svg><script></script><g/></svg>")
+    == "a<b>c</b><svg><g></g></svg>"
+  assert t_selected("<option><template><script>a</script></template>") == "<template><script>a</script></template>"
+}
+
+test "optionの中のselectedcontentには写さない" {
+  assert t_html("<select><option>One<selectedcontent></selectedcontent></option></select>")
+    == "<select><option>One<selectedcontent></selectedcontent></option></select>"
+}
+
+test "selectedcontentの中のoptionは選ばれない" {
+  assert t_html("<select><selectedcontent><option>One</option></selectedcontent></select>")
+    == "<select><selectedcontent><option>One</option></selectedcontent></select>"
+}
+
+test "書式の入れ違いで移したoptionは選び直す" {
+  // Two is selected while One is away, and then comes after One.
+  assert t_selected("<b><div><option>One</option><option>Two</option></b></div>") == "Two"
+}
+
+test "templateの中のselectにも写す" {
+  let select = "<select><button><selectedcontent>One</selectedcontent></button><option>One</option></select>"
+  assert t_html("<template><select><button><selectedcontent></button><option>One</template>") == "<template>$select</template>"
+}

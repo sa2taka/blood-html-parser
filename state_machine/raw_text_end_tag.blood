@@ -1,7 +1,7 @@
 namespace html_parser.state_machine
 
-// After `</` in raw text. Only the end tag named `raw_text_name` ends the text.
-pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
+// After `</` in raw text. Only the end tag of `element` ends the text.
+pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: ScriptEscape, element: RawTextElement) -> StepResult {
   let c = str[pos]
 
   if is_ascii_alpha(c) {
@@ -15,7 +15,7 @@ pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: Scri
   }
 
   let is_name_end = html_parser.util.is_whitespace(c) || c == '/' || c == '>'
-  if is_name_end && html_parser.util.ascii_lower_name(str[name_at..pos]) == raw_text_name {
+  if is_name_end && name_at < pos && html_parser.util.ascii_lower_name(str[name_at..pos]) == element.name {
     // Emits the text before `</`. The tag name state then finishes the tag as usual.
     let text_end = name_at - 2
     let errors: Vec<html_parser.ParseError> = []
@@ -23,7 +23,7 @@ pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: Scri
       next: State.TagName { at: name_at, is_end_tag: true },
       tag_draft: .None,
       is_reconsume: true,
-      token: html_parser.state_machine.util.raw_text_token(str[at..text_end], at, raw_text_name, mut errors),
+      token: html_parser.state_machine.util.raw_text_token(str[at..text_end], at, element.kind, mut errors),
       error: .None,
       inner_errors: move errors,
     }

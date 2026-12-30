@@ -4,6 +4,14 @@ namespace html_parser.state_machine
 pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
 
+  // `<!--` inside a comment does not nest, and only `<!-->` closes the comment without an error.
+  let is_nested = c != '>' && follows(str, pos, at, "<!--")
+  let nested_error: Option<html_parser.ParseError> = if is_nested {
+    .Some(html_parser.ParseError { kind: .NestedComment, at: pos })
+  } else {
+    .None
+  }
+
   // Only the last two hyphens belong to the closing `-->`.
   if c == '>' {
     let errors: Vec<html_parser.ParseError> = []
@@ -24,7 +32,7 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
       tag_draft: .None,
       is_reconsume: false,
       token: .None,
-      error: .None,
+      error: nested_error,
     }
   }
 
@@ -34,7 +42,7 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
       tag_draft: .None,
       is_reconsume: false,
       token: .None,
-      error: .None,
+      error: nested_error,
     }
   }
 
@@ -43,6 +51,6 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
     tag_draft: .None,
     is_reconsume: true,
     token: .None,
-    error: .None,
+    error: nested_error,
   }
 }

@@ -11,7 +11,7 @@ fn reopen_formatting(mut parser: Parser) {
   while first > 0 && is_closed_formatting(parser, parser.active_formatting[first - 1]) { first -= 1 }
   for i in first..len {
     if parser.active_formatting[i] is .Element { node } {
-      let element = copy_element(mut parser, node)
+      let element = parser.document.copy_node(node)
       insert_node(mut parser, element)
       parser.open_elements.push(element)
       parser.active_formatting[i] = .Element { node: element }

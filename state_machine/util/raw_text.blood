@@ -1,20 +1,18 @@
 namespace html_parser.state_machine.util
 
-// The text inside the element `name`. Empty text gives no token.
+// Empty text gives no token.
 fn raw_text_token(
   raw: [u8],
   at: u64,
-  name: str,
+  kind: html_parser.state_machine.RawTextKind,
   mut errors: Vec<html_parser.ParseError>,
 ) -> Option<html_parser.Token>
 {
   if raw.len() == 0 { return .None }
 
-  // The spec calls these two RCDATA. In the others, such as <script>, `&amp;` stays as it is.
-  let has_references = name == "title" || name == "textarea"
   .Some(
     html_parser.Token.Text {
-      value: if has_references {
+      value: if kind == .Rcdata {
         html_parser.util.replace_nul(html_parser.character_reference.decode(raw, at, false, mut errors))
       } else {
         html_parser.util.source_text_without_nul(raw, at, mut errors)

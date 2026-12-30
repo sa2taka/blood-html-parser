@@ -11,7 +11,7 @@ pub fn attribute_name(
   if html_parser.util.is_whitespace(c) || c == '/' || c == '>' || c == '=' {
     let errors: Vec<html_parser.ParseError> = []
     let attr_name = html_parser.util.read_name(str[at..pos], at, mut errors)
-    let duplicate_error = html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at)
+    let duplicate_error = html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, pos)
     return StepResult {
       next: if c == '=' {
         State.BeforeAttributeValue { at: pos + 1 }
@@ -33,11 +33,18 @@ pub fn attribute_name(
     }
   }
 
+  // The character stays part of the name.
+  let is_unexpected = c == '"' || c == '\'' || c == '<'
+
   return StepResult {
     next: State.AttributeName { at: at },
     tag_draft: move tag_draft,
     is_reconsume: false,
     token: .None,
-    error: .None,
+    error: if is_unexpected {
+      .Some(html_parser.ParseError { kind: .UnexpectedCharacterInAttributeName, at: pos })
+    } else {
+      .None
+    },
   }
 }

@@ -47,12 +47,19 @@ fn has_in_table_scope(parser: Parser, name: str) -> bool {
   false
 }
 
+// Closes the current node, and returns it.
+fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let popped = parser.open_elements.try_pop()
+  if popped is .Some(element) { after_closing(mut parser, element) }
+  popped
+}
+
 // Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".
 fn close_until(mut parser: Parser, names: Vec<str>) {
   loop {
     let open = element_name(parser, current_node(parser))
     if names.contains(open) || open == "template" || open == "html" { return }
-    if parser.open_elements.try_pop() is .None { return }
+    if pop_element(mut parser) is .None { return }
   }
 }
 
@@ -62,13 +69,13 @@ fn close_implied(mut parser: Parser, kept: str = "") {
   loop {
     let open = element_name(parser, current_node(parser))
     if !has_implied_end(open) || open == kept { return }
-    let _ = parser.open_elements.try_pop()
+    let _ = pop_element(mut parser)
   }
 }
 
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: str) {
-  while parser.open_elements.try_pop() is .Some(closed) {
+  while pop_element(mut parser) is .Some(closed) {
     if element_name(parser, closed) == name { return }
   }
 }

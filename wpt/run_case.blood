@@ -1,0 +1,31 @@
+namespace html_parser.wpt
+
+// The settings of `scripting` to run the test with. The ones for either are run with both.
+fn scripting_modes(test_case: TestCase) -> Vec<bool> {
+  match test_case.scripting {
+    .Some(scripting) => [scripting],
+    .None => [false, true],
+  }
+}
+
+// Returns the tree of the parser when it is not the expected one.
+fn run_case(test_case: TestCase, scripting: bool) -> Option<str> {
+  let tree = read_tree(test_case, scripting)
+  if tree == test_case.expected { .None } else { .Some(tree) }
+}
+
+fn read_tree(test_case: TestCase, scripting: bool) -> str {
+  if test_case.context.is_empty() {
+    let (document, _) = html_parser.parser.parse(test_case.src, scripting)
+    return document.dump()
+  }
+
+  let (document, _) = html_parser.parser.parse_fragment(test_case.src, fragment_context(test_case.context), scripting)
+  document.dump()
+}
+
+fn fragment_context(name: str) -> html_parser.parser.FragmentContext {
+  if name.starts_with("svg ") { return html_parser.parser.FragmentContext { name: name[4..name.len].clone(), ns: .Svg } }
+  if name.starts_with("math ") { return html_parser.parser.FragmentContext { name: name[5..name.len].clone(), ns: .MathMl } }
+  html_parser.parser.FragmentContext { name: name.clone() }
+}

@@ -28,8 +28,11 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
     for i in 0..len {
       let open = parser.open_elements[len - 1 - i]
       let name = element_name(parser, open)
-      if name == "table" && parser.document.parent(open) is .Some(table_parent) {
-        return (table_parent, .Some(open))
+      if name == "table" {
+        if parser.document.parent(open) is .Some(table_parent) { return (table_parent, .Some(open)) }
+        // An update of <selectedcontent> has thrown the table away.
+        target = parser.open_elements[len - 2 - i]
+        break
       }
       // A <template> can have a <tr> without a <table>, so there is nothing to go before.
       if name == "template" {
@@ -52,40 +55,53 @@ fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {
 }
 
 fn insert_node_into(mut parser: Parser, parent: html_parser.dom.NodeId, node: html_parser.dom.NodeId) {
-  match insertion_place(parser, parent) {
-    (_, .Some(sibling)) => parser.document.insert_before(sibling, node),
-    (place, .None) => parser.document.append(place, node),
+  let (place, sibling) = insertion_place(parser, parent)
+  place_node(mut parser, place, sibling, node)
+}
+
+// Moves a node to the end of `parent`, or to just before `sibling`, wherever it was before.
+fn place_node(
+  mut parser: Parser,
+  parent: html_parser.dom.NodeId,
+  sibling: Option<html_parser.dom.NodeId>,
+  node: html_parser.dom.NodeId,
+)
+{
+  let parts = selection_parts(parser, node)
+  if !parts.is_empty() && parser.document.parent(node) is .Some(_) {
+    parser.document.detach(node)
+    for part in parts { after_removing(mut parser, part) }
   }
+  match sibling {
+    .Some(next) => parser.document.insert_before(next, node),
+    .None => parser.document.append(parent, node),
+  }
+  for part in parts { after_inserting(mut parser, part) }
+  for part in parts { after_connecting(mut parser, part) }
 }
 
 // Adds an element to the current node and opens it, so that what follows goes inside it.
 fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
   let element = parser.document.create_element(name, .Html, attrs.clone())
+  if name == "option" && attrs.any({ attr => attr.name == "selected" }) {
+    let _ = parser.selection.selected.insert(element)
+  }
   insert_node(mut parser, element)
   parser.open_elements.push(element)
   element
 }
 
-// A new element with the same name and attributes. It is not in the document yet.
-fn copy_element(mut parser: Parser, element: html_parser.dom.NodeId) -> html_parser.dom.NodeId {
-  let name = element_name(parser, element)
-  let attrs: Vec<html_parser.Attr> = match parser.document.data(element) {
-    .Element { attrs, .. } => attrs.clone(),
-    _ => [],
-  }
-  parser.document.create_element(name, .Html, move attrs)
-}
-
 // Adds an element that never has content, such as <br>. It is not left open.
 fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
-  let _ = parser.open_elements.try_pop()
+  let _ = pop_element(mut parser)
+  parser.allows_self_closing = true
 }
 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
 fn insert_raw_text_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
-  parser.tokenizer.read_raw_text(name)
+  parser.tokenizer.read_raw_text(raw_text_kind(name) ?? .RawText, name)
   parser.original_mode = .Some(parser.mode)
   parser.mode = .Text
 }

@@ -14,7 +14,7 @@ fn processing_instruction_token(
 
   // Like an unclosed tag, it is dropped.
   if is_eof && len == raw.len() {
-    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at })
+    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at + raw.len() })
     return .None
   }
 
@@ -33,7 +33,7 @@ fn processing_instruction_token(
   }
 
   if is_eof {
-    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at })
+    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at + raw.len() })
     return .None
   }
 

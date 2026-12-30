@@ -25,8 +25,8 @@ fn update_script_escape(str: [u8], pos: u64, at: u64, escape: ScriptEscape) -> S
   }
 }
 
-// Whether `text` is just before `pos`, in any case.
-priv fn follows(str: [u8], pos: u64, at: u64, text: str) -> bool {
+// Whether `text` is just before `pos`, in any case, and not before `at`.
+fn follows(str: [u8], pos: u64, at: u64, text: str) -> bool {
   if pos < at + text.len { return false }
   let start = pos - text.len
   // The first character is enough to skip nearly every other place.

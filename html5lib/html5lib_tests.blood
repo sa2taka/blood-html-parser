@@ -1,0 +1,44 @@
+namespace html_parser.html5lib
+
+test "行と桁を数える" {
+  assert line_and_column("ab", 1) == (1, 2)
+  assert line_and_column("a\r\nb\rc\nd", 8) == (4, 2)
+  // あ is one column, and an emoji is two.
+  assert line_and_column("あ\u{1f600}b", 7) == (1, 4)
+}
+
+test "\\uXXXXを文字に戻す" {
+  assert unescape("a\\u0042\\u00e9c") == .Some("aBéc")
+  assert unescape("\\uD800") == .None
+}
+
+// When this fails, `blood run html_parser.html5lib.main` shows the tokens.
+test "トークナイザの共通テストが一致する" {
+  let failed: Vec<str> = []
+  let total: u64 = 0
+  let skipped: u64 = 0
+  provide { std.sys.SystemFs } {
+    for file in data_files()? {
+      for test_case in read_test_file(file)?.tests {
+        for state in test_case.initial_states {
+          match run_case(test_case, state) {
+            .Skipped => skipped += 1,
+            .Passed => total += 1,
+            .Failed { .. } => {
+              total += 1
+              failed.push("$file: ${test_case.input}")
+            },
+          }
+        }
+      }
+    }
+  }
+  assert total == 7042
+  assert skipped == 4
+
+  // These say that the end of the file is at column 4, though the files are longer. Everything else in them is right.
+  let inputs: Vec<str> = ["a a", "b b", "y y", "z z", "A A", "B B", "Y Y", "Z Z?", "a a", "b b", "y y", "z z", "A A", "B B", "Y Y", "Z Z"]
+  let known: Vec<str> = []
+  for input in inputs { known.push("test3.test: <?$input") }
+  std.test.assert_msg(failed == known, "\nfailed: $failed\nknown:  $known")
+}

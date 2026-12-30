@@ -1,0 +1,60 @@
+namespace html_parser.wpt
+
+// One test of a .dat file.
+struct TestCase {
+  file: str,
+  // Where its `#data` is.
+  line: u64,
+  src: str,
+  // The element that the fragment is for, such as `td` or `svg path`. Empty for a whole page.
+  context: str,
+  // Whether it is for a browser that runs scripts. None when it does not matter.
+  scripting: Option<bool>,
+  // The tree, in the format of Document.dump.
+  expected: str,
+}
+
+// https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md
+fn read_cases(file: str, text: str) -> Vec<TestCase> {
+  let cases: Vec<TestCase> = []
+  let section = ""
+  let content: Vec<str> = []
+  let number: u64 = 0
+
+  for line in text.split("\n") {
+    number += 1
+    if !is_header(line) {
+      content.push(line.clone())
+      continue
+    }
+    end_section(mut cases, section, std.mem.take(mut content))
+    section = line.clone()
+    if line == "#data" {
+      cases.push(TestCase { file: file.clone(), line: number, src: "", context: "", scripting: .None, expected: "" })
+    }
+    if line == "#script-on" { cases[cases.len() - 1].scripting = .Some(true) }
+    if line == "#script-off" { cases[cases.len() - 1].scripting = .Some(false) }
+  }
+  end_section(mut cases, section, content)
+  cases
+}
+
+fn is_header(line: str) -> bool {
+  match line {
+    "#description" | "#data" | "#errors" | "#new-errors" | "#document-fragment" | "#script-off" | "#script-on" | "#document" => true,
+    _ => false,
+  }
+}
+
+fn end_section(mut cases: Vec<TestCase>, section: str, content: Vec<str>) {
+  if cases.is_empty() { return }
+  let last = cases.len() - 1
+  let text = std.text.join(content, "\n")
+  match section {
+    "#data" => cases[last].src = text,
+    "#document-fragment" => cases[last].context = text,
+    // An empty line separates the tests. The tree itself never ends with one.
+    "#document" => cases[last].expected = text.trim_end().clone(),
+    _ => {},
+  }
+}

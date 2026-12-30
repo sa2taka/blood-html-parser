@@ -68,7 +68,7 @@ fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
   loop {
     let node = current_node(parser)
     if element_namespace(parser, node) == .Html || is_html_integration_point(parser, node) || is_math_text(parser, node) { break }
-    let _ = parser.open_elements.try_pop()
+    let _ = pop_element(mut parser)
   }
   step_in_mode(mut parser, token)
 }
@@ -86,7 +86,7 @@ fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name
     // Some SVG names have uppercase letters, but the token never does.
     if std.text.ascii_lower_str(element_name(parser, open)) == "${ns.prefix()}$name" {
       while parser.open_elements.len() > i {
-        let _ = parser.open_elements.try_pop()
+        let _ = pop_element(mut parser)
       }
       return false
     }
@@ -105,7 +105,7 @@ fn insert_foreign_element(
 {
   let element = parser.document.create_element(name, ns, foreign_attrs(ns, attrs))
   insert_node(mut parser, element)
-  if !is_self_closing { parser.open_elements.push(element) }
+  if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element) }
 }
 
 // The tags that nobody would write inside <svg> or <math>.

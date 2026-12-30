@@ -191,3 +191,26 @@ test "処理命令を出す" {
   document.append(document.root(), document.create_processing_instruction("a", "b c"))
   assert document.dump() == "| <?a b c?>"
 }
+
+test "ノードだけを写す" {
+  let document = Document.new()
+  let template = document.create_element("template", .Html, [html_parser.Attr { name: "id", value: "a" }])
+  document.append(document.root(), template)
+  document.append(template, document.create_text("One"))
+  let copy = document.copy_node(template)
+  assert document.data(copy) == document.data(template)
+  assert document.parent(copy) == .None
+  assert document.children(copy).is_empty()
+  assert document.template_contents(copy).is_some()
+  assert document.template_contents(copy) != document.template_contents(template)
+}
+
+test "子をすべて外す" {
+  let document = Document.new()
+  let p = document.create_element("p", .Html, [])
+  let text = document.create_text("One")
+  document.append(p, text)
+  document.remove_children(p)
+  assert document.children(p).is_empty()
+  assert document.parent(text) == .None
+}

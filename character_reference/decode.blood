@@ -1,6 +1,6 @@
 namespace html_parser.character_reference
 
-// Replaces the character references in `raw`, such as &#38;, with the characters they stand for.
+// Replaces the character references in `raw`, such as &amp; and &#38;, with the characters they stand for.
 // `at` is where `raw` begins in the source, for the errors.
 fn decode(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
   let decoded = ""
@@ -24,6 +24,5 @@ fn decode(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
 // `raw` starts after the `&`. Returns the characters and how many bytes the reference took.
 // None means that the `&` is just a character.
 fn read_reference(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<(str, u64)> {
-  // TODO: named references such as &amp;
-  if raw.len() > 0 && raw[0] == '#' { read_numeric(raw, at, mut errors) } else { .None }
+  if raw.len() > 0 && raw[0] == '#' { read_numeric(raw, at, mut errors) } else { read_named(raw, at, mut errors) }
 }

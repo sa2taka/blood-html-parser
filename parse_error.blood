@@ -24,6 +24,7 @@ pub enum ParseErrorKind {
   UnexpectedCharacterInAttributeValue,
   UnexpectedQuestionMarkInsteadOfTagName,
   UnexpectedSolidusInTag,
+  UnknownNamedCharacterReference,
   Unexpected,
 }
 

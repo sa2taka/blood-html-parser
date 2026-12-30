@@ -1,0 +1,49 @@
+namespace html_parser.character_reference
+
+// The longest name is `CounterClockwiseContourIntegral;`.
+priv const MAX_NAME_LEN: u64 = 32
+
+// `raw` starts at the name.
+fn read_named(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<(str, u64)> {
+  // Letters and digits, then maybe a `;`.
+  let end: u64 = 0
+  while end < raw.len() && is_ascii_alphanumeric(raw[end]) { end += 1 }
+  let has_semicolon = end < raw.len() && raw[end] == ';'
+
+  // The longest match wins: `&notin;` is one reference, but `&notit;` is `&not` and "it;".
+  let len = std.num.min(if has_semicolon { end + 1 } else { end }, MAX_NAME_LEN)
+  let name = std.text.from_utf8_lossy(raw[0..len])
+  while len > 0 {
+    if find_name(name[0..len]) is .Some(index) {
+      if raw[len - 1] != ';' {
+        errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at })
+      }
+      return .Some((NAMES[index].1.clone(), len))
+    }
+    len -= 1
+  }
+
+  if end > 0 && has_semicolon {
+    errors.push(html_parser.ParseError { kind: .UnknownNamedCharacterReference, at: at })
+  }
+  .None
+}
+
+// The index in NAMES.
+fn find_name(name: str) -> Option<u64> {
+  let low: u64 = 0
+  let high = NAMES.len()
+  while low < high {
+    let middle = (low + high) / 2
+    match std.text.cmp(NAMES[middle].0, name) {
+      .Equal => return .Some(middle),
+      .Less => low = middle + 1,
+      .Greater => high = middle,
+    }
+  }
+  .None
+}
+
+fn is_ascii_alphanumeric(c: u8) -> bool {
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+}

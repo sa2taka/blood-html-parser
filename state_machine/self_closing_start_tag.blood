@@ -10,7 +10,7 @@ pub fn self_closing_start_tag(str: [u8], pos: u64, at: u64, move tag_draft: Opti
       is_reconsume: false,
       // The slash means nothing in an end tag, such as </br/>.
       error: if tag_draft is .Some(draft) && draft.is_end_tag {
-        .Some(html_parser.ParseError { kind: .EndTagWithTrailingSolidus, at: at })
+        .Some(html_parser.ParseError { kind: .EndTagWithTrailingSolidus, at: pos })
       } else {
         .None
       },
@@ -24,6 +24,6 @@ pub fn self_closing_start_tag(str: [u8], pos: u64, at: u64, move tag_draft: Opti
     tag_draft: tag_draft,
     is_reconsume: true,
     token: .None,
-    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.UnexpectedSolidusInTag, at: at }),
+    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.UnexpectedSolidusInTag, at: pos }),
   }
 }

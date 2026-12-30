@@ -26,7 +26,7 @@ pub fn before_attribute_value(
       is_reconsume: false,
       tag_error: html_parser.state_machine.util.end_tag_attrs_error(tag_draft, pos),
       token: html_parser.state_machine.util.emit_current_tag(move tag_draft, false),
-      error: .Some(html_parser.ParseError { kind: .MissingAttributeValue, at: at }),
+      error: .Some(html_parser.ParseError { kind: .MissingAttributeValue, at: pos }),
     }
   }
 

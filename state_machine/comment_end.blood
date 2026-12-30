@@ -7,7 +7,7 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
   // `<!--` inside a comment does not nest, and only `<!-->` closes the comment without an error.
   let is_nested = c != '>' && follows(str, pos, at, "<!--")
   let nested_error: Option<html_parser.ParseError> = if is_nested {
-    .Some(html_parser.ParseError { kind: .NestedComment, at: pos - 4 })
+    .Some(html_parser.ParseError { kind: .NestedComment, at: pos })
   } else {
     .None
   }

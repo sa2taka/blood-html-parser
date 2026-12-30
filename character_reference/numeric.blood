@@ -3,7 +3,7 @@ namespace html_parser.character_reference
 priv const REPLACEMENT_CHARACTER: u32 = 0xFFFD
 priv const MAX_CODE_POINT: u32 = 0x10FFFF
 
-// `raw` starts at the `#`.
+// `raw` starts at the `#`, and `at` is where that is in the source.
 fn read_numeric(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<(str, u64)> {
   let is_hex = raw.len() > 1 && (raw[1] == 'x' || raw[1] == 'X')
   let base: u32 = if is_hex { 16 } else { 10 }
@@ -18,17 +18,17 @@ fn read_numeric(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> 
   }
 
   if end == digits_at {
-    errors.push(html_parser.ParseError { kind: .AbsenceOfDigitsInNumericCharacterReference, at: at })
+    errors.push(html_parser.ParseError { kind: .AbsenceOfDigitsInNumericCharacterReference, at: at + end })
     return .None
   }
 
   if end < raw.len() && raw[end] == ';' {
     end += 1
   } else {
-    errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at })
+    errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at + end })
   }
 
-  .Some((std.text.from_scalar(check_code(code, at, mut errors)), end))
+  .Some((std.text.from_scalar(check_code(code, at + end, mut errors)), end))
 }
 
 fn digit_value(c: u8, base: u32) -> Option<u32> {
@@ -38,7 +38,7 @@ fn digit_value(c: u8, base: u32) -> Option<u32> {
   .None
 }
 
-// Some numbers are not characters, or stand for another one for historical reasons.
+// Some numbers are not characters, or stand for another one for historical reasons. `at` is just after the reference.
 fn check_code(code: u32, at: u64, mut errors: Vec<html_parser.ParseError>) -> u32 {
   if code == 0 {
     errors.push(html_parser.ParseError { kind: .NullCharacterReference, at: at })

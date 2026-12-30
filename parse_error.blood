@@ -8,16 +8,17 @@ pub enum ParseErrorKind {
   AbsenceOfDigitsInNumericCharacterReference,
   CdataInHtmlContent,
   CharacterReferenceOutsideUnicodeRange,
+  ControlCharacterInInputStream,
   ControlCharacterReference,
   DisallowedProcessingInstructionTarget,
   DuplicateAttribute,
+  EofBeforeTagName,
   EofInCdata,
   EofInComment,
   EofInDoctype,
   EofInProcessingInstruction,
   EofInScriptHtmlCommentLikeText,
   EofInTag,
-  EndBeforeTagName,
   EndTagWithAttributes,
   EndTagWithTrailingSolidus,
   IncorrectlyClosedComment,
@@ -41,6 +42,7 @@ pub enum ParseErrorKind {
   MissingWhiteSpaceBetweenDoctypePublicAndSystemIdentifiers,
   NestedComment,
   NoncharacterCharacterReference,
+  NoncharacterInInputStream,
   NullCharacterReference,
   SurrogateCharacterReference,
   UnexpectedCharacterAfterDoctypeSystemIdentifier,
@@ -53,4 +55,8 @@ pub enum ParseErrorKind {
   Unexpected,
 }
 
-pub struct ParseError { kind: ParseErrorKind, at: u64 }
+pub struct ParseError {
+  kind: ParseErrorKind,
+  // Where the problem became clear, in bytes from the beginning of the source. The length of the source for the end of the file.
+  at: u64,
+}

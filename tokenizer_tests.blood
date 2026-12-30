@@ -408,10 +408,10 @@ test "テキストの中の文字参照" {
   assert errors.is_empty()
 }
 
-test "文字参照のエラーの位置は&の位置" {
+test "文字参照のエラーの位置は文字参照のすぐ後" {
   let (_, errors) = tokenize("a&#60 &#x;<p>&#0;")
   assert errors.len() == 3
-  assert errors[0].at == 1 && errors[1].at == 6 && errors[2].at == 13
+  assert errors[0].at == 5 && errors[1].at == 9 && errors[2].at == 17
 }
 
 test "属性値の中の文字参照" {
@@ -580,7 +580,7 @@ test "コメントは入れ子にならない" {
   assert_tokens(tokens, [.Comment("a<!--b"), .EOF])
   assert errors.len() == 1
   assert errors[0].kind == .NestedComment
-  assert errors[0].at == 5
+  assert errors[0].at == 9
 
   let (tokens, errors) = tokenize("<!--a<!-->")
   assert_tokens(tokens, [.Comment("a<!"), .EOF])
@@ -602,4 +602,31 @@ test "raw textの読み方は要素の名前では決まらない" {
 
 test "名前のないraw textは最後まで文字" {
   assert_tokens(tokenize_raw_text(.RawText, "", "</a></></title>"), [.Text("</a></></title>"), .EOF])
+}
+
+test "ページにあるべきでない文字を報告する" {
+  let (tokens, errors) = tokenize("a\u{1}\u{7f}\u{85}\u{fdd0}\u{ffff}\u{1fffe}")
+  assert_tokens(tokens, [.Text("a\u{1}\u{7f}\u{85}\u{fdd0}\u{ffff}\u{1fffe}"), .EOF])
+  assert errors.len() == 6
+  assert errors[0].kind == .ControlCharacterInInputStream
+  assert errors[2].at == 3
+  assert errors[3].kind == .NoncharacterInInputStream
+  assert errors[5].at == 11
+
+  let (_, errors) = tokenize("\t\n\r \u{a0}\u{fffd}\u{1f600}あ")
+  assert errors.is_empty()
+}
+
+test "エラーは位置の順に並べる" {
+  let (_, errors) = tokenize("&#0; \u{1}</>")
+  assert errors.len() == 3
+  assert errors[0].kind == .NullCharacterReference
+  assert errors[1].kind == .ControlCharacterInInputStream
+  assert errors[2].kind == .MissingEndTagName
+}
+
+test "途中で終わったエラーの位置はファイルの最後" {
+  let (_, errors) = tokenize("a<p b='c")
+  assert errors.len() == 1
+  assert errors[0].at == 8
 }

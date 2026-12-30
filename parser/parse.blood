@@ -10,6 +10,7 @@ pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError
 
 fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
   let parser = move initial
+  parser.errors = html_parser.util.input_stream_errors(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
@@ -30,6 +31,7 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
   }
 
   let Parser { document, errors, .. } = move parser
+  html_parser.sort_errors(mut errors)
   (move document, move errors)
 }
 

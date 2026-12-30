@@ -106,9 +106,13 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
 
 // srcはUTF-8のバイト列であることを前提とする
 pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
-  let tokenizer = Tokenizer.new()
+  read_tokens(Tokenizer.new(), src)
+}
+
+fn read_tokens(move initial: Tokenizer, src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
+  let tokenizer = move initial
   let tokens: Vec<Token> = []
-  let errors: Vec<ParseError> = []
+  let errors = util.input_stream_errors(src)
 
   loop {
     let token = tokenizer.next(src, mut errors)
@@ -117,7 +121,13 @@ pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
     if is_eof { break }
   }
 
+  sort_errors(mut errors)
   return (tokens, errors)
+}
+
+// The errors inside a text or a DOCTYPE are only found at its end, after those of what follows them.
+fn sort_errors(mut errors: Vec<ParseError>) {
+  errors.sort_by({ a, b => a.at.cmp(b.at) })
 }
 
 // Consecutive Text tokens are joined into one.

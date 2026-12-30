@@ -3,7 +3,7 @@ namespace html_parser.character_reference
 // The longest name is `CounterClockwiseContourIntegral;`.
 priv const MAX_NAME_LEN: u64 = 32
 
-// `raw` starts at the name.
+// `raw` starts at the name, and `at` is where that is in the source.
 fn read_named(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parser.ParseError>) -> Option<(str, u64)> {
   // Letters and digits, then maybe a `;`.
   let end: u64 = 0
@@ -20,7 +20,7 @@ fn read_named(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parse
         if is_attribute && len < raw.len() && (raw[len] == '=' || is_ascii_alphanumeric(raw[len])) {
           return .None
         }
-        errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at })
+        errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at + len })
       }
       return .Some((NAMES[index].1.clone(), len))
     }
@@ -28,7 +28,7 @@ fn read_named(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parse
   }
 
   if end > 0 && has_semicolon {
-    errors.push(html_parser.ParseError { kind: .UnknownNamedCharacterReference, at: at })
+    errors.push(html_parser.ParseError { kind: .UnknownNamedCharacterReference, at: at + end })
   }
   .None
 }

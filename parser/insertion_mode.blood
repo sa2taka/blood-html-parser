@@ -1,0 +1,27 @@
+namespace html_parser.parser
+
+// https://html.spec.whatwg.org/multipage/parsing.html#the-insertion-mode
+@derive(Copy, Eq, Show)
+enum InsertionMode {
+  Initial,
+  BeforeHtml,
+  BeforeHead,
+  InHead,
+  InHeadNoscript,
+  AfterHead,
+  InBody,
+  Text,
+  InTable,
+  InTableText,
+  InCaption,
+  InColumnGroup,
+  InTableBody,
+  InRow,
+  InCell,
+  InTemplate,
+  AfterBody,
+  InFrameset,
+  AfterFrameset,
+  AfterAfterBody,
+  AfterAfterFrameset,
+}

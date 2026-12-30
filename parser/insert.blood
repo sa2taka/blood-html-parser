@@ -25,6 +25,14 @@ fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Att
   let _ = parser.open_elements.try_pop()
 }
 
+// Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
+fn insert_raw_text_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+  insert_element(mut parser, name, attrs)
+  parser.tokenizer.read_raw_text(name)
+  parser.original_mode = .Some(parser.mode)
+  parser.mode = .Text
+}
+
 // Joins the text with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser, value: str) {
   let parent = current_node(parser)

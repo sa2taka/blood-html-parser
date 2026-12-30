@@ -31,11 +31,15 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
       token,
       error,
       tag_error,
+      reference_errors,
     } = state_machine.next_state(tokenizer.state, src, tokenizer.pos, tokenizer.tag_draft.take(), tokenizer.raw_text_name)
     tokenizer.state = next
     tokenizer.tag_draft = move tag_draft
     if !is_reconsume {
       tokenizer.pos += 1
+    }
+    for reference_error in move reference_errors {
+      errors.push(reference_error)
     }
     if error is .Some(error) {
       errors.push(error)
@@ -53,7 +57,15 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
   }
   tokenizer.is_finished = true
 
-  let html_parser.state_machine.StepResult { token, error, tag_error } = state_machine.eof(tokenizer.state, src, tokenizer.tag_draft)
+  let html_parser.state_machine.StepResult { token, error, tag_error, reference_errors } = state_machine.eof(
+    tokenizer.state,
+    src,
+    tokenizer.tag_draft,
+    tokenizer.raw_text_name,
+  )
+  for reference_error in move reference_errors {
+    errors.push(reference_error)
+  }
   if tag_error is .Some(tag_error) {
     errors.push(tag_error)
   }

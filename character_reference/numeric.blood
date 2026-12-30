@@ -1,0 +1,106 @@
+namespace html_parser.character_reference
+
+priv const REPLACEMENT_CHARACTER: u32 = 0xFFFD
+priv const MAX_CODE_POINT: u32 = 0x10FFFF
+
+// `raw` starts at the `#`.
+fn read_numeric(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<(str, u64)> {
+  let is_hex = raw.len() > 1 && (raw[1] == 'x' || raw[1] == 'X')
+  let base: u32 = if is_hex { 16 } else { 10 }
+  let digits_at: u64 = if is_hex { 2 } else { 1 }
+
+  let code: u32 = 0
+  let end = digits_at
+  while end < raw.len() && digit_value(raw[end], base) is .Some(digit) {
+    // Stops growing once it is out of range, so that a long number does not overflow.
+    if code <= MAX_CODE_POINT { code = code * base + digit }
+    end += 1
+  }
+
+  if end == digits_at {
+    errors.push(html_parser.ParseError { kind: .AbsenceOfDigitsInNumericCharacterReference, at: at })
+    return .None
+  }
+
+  if end < raw.len() && raw[end] == ';' {
+    end += 1
+  } else {
+    errors.push(html_parser.ParseError { kind: .MissingSemicolonAfterCharacterReference, at: at })
+  }
+
+  .Some((std.text.from_scalar(check_code(code, at, mut errors)), end))
+}
+
+fn digit_value(c: u8, base: u32) -> Option<u32> {
+  if c >= '0' && c <= '9' { return .Some((c - '0').to_u32()) }
+  if base == 16 && c >= 'a' && c <= 'f' { return .Some((c - 'a').to_u32() + 10) }
+  if base == 16 && c >= 'A' && c <= 'F' { return .Some((c - 'A').to_u32() + 10) }
+  .None
+}
+
+// Some numbers are not characters, or stand for another one for historical reasons.
+fn check_code(code: u32, at: u64, mut errors: Vec<html_parser.ParseError>) -> u32 {
+  if code == 0 {
+    errors.push(html_parser.ParseError { kind: .NullCharacterReference, at: at })
+    return REPLACEMENT_CHARACTER
+  }
+  if code > MAX_CODE_POINT {
+    errors.push(html_parser.ParseError { kind: .CharacterReferenceOutsideUnicodeRange, at: at })
+    return REPLACEMENT_CHARACTER
+  }
+  if code >= 0xD800 && code <= 0xDFFF {
+    errors.push(html_parser.ParseError { kind: .SurrogateCharacterReference, at: at })
+    return REPLACEMENT_CHARACTER
+  }
+  if (code >= 0xFDD0 && code <= 0xFDEF) || code % 0x10000 >= 0xFFFE {
+    errors.push(html_parser.ParseError { kind: .NoncharacterCharacterReference, at: at })
+    return code
+  }
+
+  let is_allowed_control = code == '\t' || code == '\n' || code == 0x0C
+  let is_control = code < 0x20 || (code >= 0x7F && code <= 0x9F)
+  if is_control && !is_allowed_control {
+    errors.push(html_parser.ParseError { kind: .ControlCharacterReference, at: at })
+    if code >= 0x80 && WINDOWS_1252[(code - 0x80).to_u64()] != 0 {
+      return WINDOWS_1252[(code - 0x80).to_u64()]
+    }
+  }
+  code
+}
+
+// 0x80 to 0x9F are control characters in Unicode, but old pages mean the characters of Windows-1252.
+// 0 has no counterpart there.
+priv const WINDOWS_1252: [u32; 32] = [
+  0x20AC,
+  0,
+  0x201A,
+  0x0192,
+  0x201E,
+  0x2026,
+  0x2020,
+  0x2021,
+  0x02C6,
+  0x2030,
+  0x0160,
+  0x2039,
+  0x0152,
+  0,
+  0x017D,
+  0,
+  0,
+  0x2018,
+  0x2019,
+  0x201C,
+  0x201D,
+  0x2022,
+  0x2013,
+  0x2014,
+  0x02DC,
+  0x2122,
+  0x0161,
+  0x203A,
+  0x0153,
+  0,
+  0x017E,
+  0x0178,
+]

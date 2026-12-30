@@ -1,26 +1,28 @@
 namespace html_parser.state_machine
 
-pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> StepResult {
+pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw_text_name: str) -> StepResult {
   match state {
-    State.Data { at } | State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } => {
-      if at != src.len() {
-        return StepResult {
-          next: state,
-          tag_draft: .None,
-          is_reconsume: false,
-          token: .Some(
-            html_parser.Token.Text { value: std.text.from_utf8_lossy(src[at..]) },
-          ),
-          error: .None,
-        }
-      } else {
-        return StepResult {
-          next: state,
-          tag_draft: .None,
-          is_reconsume: false,
-          token: .None,
-          error: .None,
-        }
+    State.Data { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let text = html_parser.character_reference.decode(src[at..], at, false, mut errors)
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: move text }) } else { .None },
+        error: .None,
+        reference_errors: move errors,
+      }
+    },
+    State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } => {
+      let errors: Vec<html_parser.ParseError> = []
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: html_parser.state_machine.util.raw_text_token(src[at..], at, raw_text_name, mut errors),
+        error: .None,
+        reference_errors: move errors,
       }
     },
     // Leaving the attribute name state checks for a duplicate, even at EOF.

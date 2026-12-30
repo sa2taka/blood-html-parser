@@ -843,3 +843,59 @@ test "preのタグの後の改行は捨てない" {
     ],
   )
 }
+
+test "titleとtextareaの中の文字参照だけを読む" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><title>A &amp; B</title><style>&lt;</style><script>a &amp;&amp; b</script><textarea>&lt;b></textarea>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"A & B\"",
+      "|     <style>",
+      "|       \"&lt;\"",
+      "|     <script>",
+      "|       \"a &amp;&amp; b\"",
+      "|   <body>",
+      "|     <textarea>",
+      "|       \"<b>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字参照で書いた空白も空白" {
+  let (document, errors) = parse("<!DOCTYPE html>&#32;<p title=\"&quot;\">&lt;p&gt;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       title=\"\"\"",
+      "|       \"<p>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じていないtitleの文字参照も読む" {
+  let (document, _) = parse("<!DOCTYPE html><title>&amp;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"&\"",
+      "|   <body>",
+    ],
+  )
+}

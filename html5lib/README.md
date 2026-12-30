@@ -1,6 +1,6 @@
-# トークナイザの共通テスト
+# トークナイザと文字コードの共通テスト
 
-いろいろな HTML パーサーが使っている [html5lib-tests](https://github.com/html5lib/html5lib-tests) のうち、トークナイザのテストを流します。木を組み立てる側のテストは [`wpt`](../wpt/README.md) にあります。
+いろいろな HTML パーサーが使っている [html5lib-tests](https://github.com/html5lib/html5lib-tests) のうち、トークナイザと、文字コードの判定のテストを流します。木を組み立てる側のテストは [`wpt`](../wpt/README.md) にあります。
 
 ## 実行する
 
@@ -16,10 +16,11 @@ blood run html_parser.html5lib.main
 
 - トークンの列と、エラーの名前、順番、行と桁が一致するか。
 - 一致しない16件は、テストデータの誤りです。`<?a a` のように5文字ある入力なのに、「ファイルの終わりは4桁目」と書かれています。ほかのテストでは、ファイルの終わりは最後の文字の次です。
+- 文字コードの82件は、ページのバイト列から正しい文字コードを選べるか。書かれていないページは windows-1252 とします。
 - サロゲートを含む4件は飛ばします。UTF-8 では表せず、ページの中には現れません。
 
 ## テストデータ
 
-`data/*.test` は、html5lib-tests のコミット `c5495c539ca8a79c3c5107f5f14010bcff9a35d5` の `tokenizer/` をそのまま写したものです。ライセンスは `data/LICENSE`（MIT）です。`xmlViolation.test` は、木を XML に直すときのテストなので入れていません。
+`data/*.test` は、html5lib-tests のコミット `c5495c539ca8a79c3c5107f5f14010bcff9a35d5` の `tokenizer/` をそのまま写したものです。ライセンスは `data/LICENSE`（MIT）です。`data/encoding/*.dat` は、同じコミットの `encoding/` です。`xmlViolation.test` は、木を XML に直すときのテストなので入れていません。
 
 更新するときは、ファイルを差し替えてから、上のコミットと `html5lib_tests.blood` の件数を直します。

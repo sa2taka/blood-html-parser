@@ -72,6 +72,23 @@ fn is_heading(name: str) -> bool {
   }
 }
 
+// Elements that only change how their text looks.
+fn is_formatting(name: str) -> bool {
+  match name {
+    "a" | "b" | "big" | "code" | "em" | "font" | "i" | "nobr" | "s" | "small" | "strike" | "strong" | "tt" | "u" => true,
+    _ => false,
+  }
+}
+
+// Elements that do not open closed formatting again around them. The text inside them does, so it ends up inside them.
+fn leaves_formatting_closed(name: str) -> bool {
+  match name {
+    "xmp" => false,
+    "table" | "textarea" | "iframe" | "noembed" | "param" | "source" | "track" | "rb" | "rp" | "rt" | "rtc" => true,
+    _ => closes_p(name) || is_void_in_head(name) || is_raw_text_in_head(name),
+  }
+}
+
 // The elements of <head> that never have content.
 fn is_void_in_head(name: str) -> bool {
   match name {

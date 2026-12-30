@@ -6,6 +6,7 @@ fn in_row(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, attrs, .. } if name == "td" || name == "th" => {
       close_until(mut parser, ["tr"])
       insert_element(mut parser, name, attrs)
+      push_marker(mut parser)
       parser.mode = .InCell
       false
     },

@@ -1,0 +1,21 @@
+namespace html_parser.parser
+
+// The end tag of a formatting element, such as </b>.
+// https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
+fn close_formatting(mut parser: Parser, name: str) {
+  let .Some(element) = find_formatting(parser, name) else {
+    close_inline(mut parser, name)
+    return
+  }
+  if !parser.open_elements.contains(element) {
+    forget_formatting(mut parser, element)
+    return
+  }
+  if !is_in_scope(parser, element) { return }
+
+  // TODO: a block such as <p> inside the element has to stay open, as in <b><p></b>
+  while parser.open_elements.try_pop() is .Some(closed) {
+    if closed == element { break }
+  }
+  forget_formatting(mut parser, element)
+}

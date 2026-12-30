@@ -1364,3 +1364,164 @@ test "表の中のformは空のまま表に残る" {
     ],
   )
 }
+
+test "閉じられた書式を次の段落で開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b class=a>One<p>Two</b>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         class=\"a\"",
+      "|         \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         class=\"a\"",
+      "|         \"Two\"",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "書式は外側から順に開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><i>One</p>Two<p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <i>",
+      "|           \"One\"",
+      "|     <b>",
+      "|       <i>",
+      "|         \"Two\"",
+      "|         <p>",
+      "|           \"Three\"",
+    ],
+  )
+}
+
+test "終了タグの来た書式は開き直さない" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><i>One</i><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <i>",
+      "|           \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"Two\"",
+    ],
+  )
+}
+
+test "書式はセルの中に入らず外にも出ない" {
+  let (document, _) = parse("<!DOCTYPE html><b><table><td>One<i>Two<td>Three</table>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <table>",
+      "|         <tbody>",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"One\"",
+      "|               <i>",
+      "|                 \"Two\"",
+      "|             <td>",
+      "|               \"Three\"",
+      "|       \"Four\"",
+    ],
+  )
+}
+
+test "同じ書式は3つまで開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><b><b><b>One<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             <b>",
+      "|               \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "属性の違う書式は別に数える" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><b><b id=a><b>One<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             id=\"a\"",
+      "|             <b>",
+      "|               \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             id=\"a\"",
+      "|             <b>",
+      "|               \"Two\"",
+    ],
+  )
+}
+
+test "表の前に移す文字も書式を開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b></p><table>One<tr><td>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|     <b>",
+      "|       \"One\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Two\"",
+    ],
+  )
+}

@@ -41,6 +41,16 @@ fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -
   element
 }
 
+// A new element with the same name and attributes. It is not in the document yet.
+fn copy_element(mut parser: Parser, element: html_parser.dom.NodeId) -> html_parser.dom.NodeId {
+  let name = element_name(parser, element)
+  let attrs: Vec<html_parser.Attr> = match parser.document.data(element) {
+    .Element { attrs, .. } => attrs.clone(),
+    _ => [],
+  }
+  parser.document.create_element(name, .Html, move attrs)
+}
+
 // Adds an element that never has content, such as <br>. It is not left open.
 fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)

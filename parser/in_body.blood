@@ -99,6 +99,10 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       push_marker(mut parser)
     },
     "form" => parser.form = .Some(insert_element(mut parser, name, attrs)),
+    "plaintext" => {
+      insert_element(mut parser, name, attrs)
+      parser.tokenizer.read_plaintext()
+    },
     "image" => insert_void_element(mut parser, "img", attrs),
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
     _ if is_raw_text(name) => insert_raw_text_element(mut parser, name, attrs),

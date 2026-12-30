@@ -106,7 +106,6 @@ fn is_raw_text_in_head(name: str) -> bool {
 }
 
 // Elements whose content is only text.
-// TODO: <plaintext>, which has no end tag
 fn is_raw_text(name: str) -> bool {
   match name {
     "textarea" | "xmp" | "iframe" | "noembed" => true,

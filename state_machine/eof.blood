@@ -14,7 +14,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         reference_errors: move errors,
       }
     },
-    State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } => {
+    State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } | State.Plaintext { at } => {
       let errors: Vec<html_parser.ParseError> = []
       return StepResult {
         next: state,

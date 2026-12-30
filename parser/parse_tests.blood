@@ -1924,3 +1924,55 @@ test "rtcの中にはrtが並ぶ" {
     ],
   )
 }
+
+test "plaintextの後はすべて文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><p>One<plaintext></plaintext>&amp;<b>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <plaintext>",
+      "|       \"</plaintext>&amp;<b>\"",
+    ],
+  )
+}
+
+test "表の中のplaintextは表の前に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table><tr><plaintext><td>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <plaintext>",
+      "|       \"<td>\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "titleの後のplaintextでも文字参照を読まない" {
+  let (document, _) = parse("<!DOCTYPE html><title>&amp;</title><plaintext>&amp;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"&\"",
+      "|   <body>",
+      "|     <plaintext>",
+      "|       \"&amp;\"",
+    ],
+  )
+}

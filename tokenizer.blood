@@ -61,6 +61,7 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
     tokenizer.state,
     src,
     tokenizer.tag_draft,
+    tokenizer.raw_text_name,
   )
   for reference_error in move reference_errors {
     errors.push(reference_error)

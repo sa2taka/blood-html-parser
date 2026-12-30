@@ -9,12 +9,12 @@ test ".datファイルを読む" {
   assert cases[0].line == 1
   assert cases[0].src == "<p>One\n\nTwo"
   assert cases[0].context == ""
-  assert !cases[0].needs_script
+  assert cases[0].scripting == .None
   assert cases[0].expected == "| <p>\n|   \"One\n\nTwo\""
   assert cases[1].line == 13
   assert cases[1].src == ""
   assert cases[1].context == "svg g"
-  assert cases[1].needs_script
+  assert cases[1].scripting == .Some(true)
   assert cases[1].expected == ""
 }
 
@@ -25,14 +25,20 @@ test "共通テストの木が一致する" {
   provide { std.sys.SystemFs } {
     for file in data_files()? {
       for test_case in read_cases(file, std.sys.Fs.read_text("$DATA_DIR/$file")?) {
-        if test_case.needs_script { continue }
-        total += 1
-        if run_case(test_case) is .Some(_) { failed.push("$file:${test_case.line}") }
+        for scripting in scripting_modes(test_case) {
+          total += 1
+          if run_case(test_case, scripting) is .Some(_) { failed.push("$file:${test_case.line}") }
+        }
       }
     }
   }
-  assert total == 1959
+  assert total == 3898
   // These want a copy of the selected <option> in <selectedcontent>, which is not done yet.
-  let known: Vec<str> = ["webkit02.dat:692", "webkit02.dat:706", "webkit02.dat:732", "webkit02.dat:748"]
+  let known: Vec<str> = []
+  for line in ["692", "706", "732", "748"] {
+    // Once for each setting of `scripting`.
+    known.push("webkit02.dat:$line")
+    known.push("webkit02.dat:$line")
+  }
   std.test.assert_msg(failed == known, "\nfailed: $failed\nknown:  $known")
 }

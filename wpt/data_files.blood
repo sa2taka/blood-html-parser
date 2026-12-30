@@ -9,7 +9,8 @@ fn data_files() -> Vec<str>
 {
   let files: Vec<str> = []
   for entry in std.sys.Fs.list(DATA_DIR)? {
-    if entry.name.ends_with(".dat") { files.push(entry.name.clone()) }
+    // The scripts in scripted_*.dat have to be run, which this parser does not do.
+    if entry.name.ends_with(".dat") && !entry.name.starts_with("scripted_") { files.push(entry.name.clone()) }
   }
   files
 }

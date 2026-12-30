@@ -8,8 +8,8 @@ struct TestCase {
   src: str,
   // The element that the fragment is for, such as `td` or `svg path`. Empty for a whole page.
   context: str,
-  // Only correct in a browser that runs scripts.
-  needs_script: bool,
+  // Whether it is for a browser that runs scripts. None when it does not matter.
+  scripting: Option<bool>,
   // The tree, in the format of Document.dump.
   expected: str,
 }
@@ -30,9 +30,10 @@ fn read_cases(file: str, text: str) -> Vec<TestCase> {
     end_section(mut cases, section, std.mem.take(mut content))
     section = line.clone()
     if line == "#data" {
-      cases.push(TestCase { file: file.clone(), line: number, src: "", context: "", needs_script: false, expected: "" })
+      cases.push(TestCase { file: file.clone(), line: number, src: "", context: "", scripting: .None, expected: "" })
     }
-    if line == "#script-on" { cases[cases.len() - 1].needs_script = true }
+    if line == "#script-on" { cases[cases.len() - 1].scripting = .Some(true) }
+    if line == "#script-off" { cases[cases.len() - 1].scripting = .Some(false) }
   }
   end_section(mut cases, section, content)
   cases

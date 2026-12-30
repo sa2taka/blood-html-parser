@@ -138,6 +138,7 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     },
     "image" => insert_void_element(mut parser, "img", attrs),
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
+    "noscript" if parser.scripting => insert_raw_text_element(mut parser, name, attrs),
     _ if raw_text_kind(name) is .Some(_) => insert_raw_text_element(mut parser, name, attrs),
     _ => {
       let _ = insert_element(mut parser, name, attrs)

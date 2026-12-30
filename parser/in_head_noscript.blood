@@ -1,6 +1,6 @@
 namespace html_parser.parser
 
-// Inside <noscript> in <head>, which is read because this parser does not run scripts.
+// Inside <noscript> in <head>, for a browser that does not run scripts.
 fn in_head_noscript(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Doctype { .. } => false,

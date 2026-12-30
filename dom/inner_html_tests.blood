@@ -81,3 +81,10 @@ test "とても深い入れ子も書き戻す" {
   }
   assert document.inner_html(document.root()) == "${"<b>".repeat(depth)}${"</b>".repeat(depth)}"
 }
+
+test "scriptが動くページのnoscriptはそのまま書く" {
+  let src = "<!DOCTYPE html><html><head></head><body><noscript><b>One</b></noscript></body></html>"
+  let (document, _) = html_parser.parser.parse(src, true)
+  assert document.inner_html(document.root(), true) == src
+  assert t_page(src) == src
+}

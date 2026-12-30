@@ -34,7 +34,7 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && is_raw_text_in_head(name) {
+  if token is .StartTag { name, attrs, .. } && (is_raw_text_in_head(name) || (name == "noscript" && parser.scripting)) {
     insert_raw_text_element(mut parser, name, attrs)
     return false
   }

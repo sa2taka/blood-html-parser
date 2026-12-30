@@ -2979,3 +2979,22 @@ test "BOMがあってもエラーの位置はファイルの先頭から数え�
   assert errors_after_bom.len() == 1
   assert errors_after_bom[0].at == errors[0].at + 3
 }
+
+test "scriptが動くならnoscriptの中身は文字" {
+  let (document, _) = parse("<!DOCTYPE html><noscript><link></noscript><p><noscript><b>One</b></noscript>Two", true)
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|       \"<link>\"",
+      "|   <body>",
+      "|     <p>",
+      "|       <noscript>",
+      "|         \"<b>One</b>\"",
+      "|       \"Two\"",
+    ],
+  )
+}

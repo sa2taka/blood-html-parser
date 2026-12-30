@@ -1,8 +1,9 @@
 namespace html_parser.parser
 
+// Scripts are never run. With `scripting`, the page is only read like a browser that runs them does.
 // srcはUTF-8のバイト列であることを前提とする
-pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let parser = Parser.new()
+pub fn parse(src: [u8], scripting: bool = false) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new(scripting)
   // Only a file has one. In a fragment, it is a character like any other.
   parser.tokenizer.skip_byte_order_mark(src)
   run(move parser, src)

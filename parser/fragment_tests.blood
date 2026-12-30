@@ -137,3 +137,10 @@ test "htmlの断片はhtmlの終了タグの後もhtmlの中" {
 test "断片の先頭のBOMは文字として残す" {
   assert_fragment(FragmentContext { name: "div" }, "\u{feff}One", ["| \"\u{feff}One\""])
 }
+
+test "scriptが動くならnoscriptに入れる断片は文字" {
+  let context = FragmentContext { name: "noscript" }
+  let (document, _) = parse_fragment("<b>One</noscript>", context, true)
+  assert document.dump() == "| \"<b>One</noscript>\""
+  assert_fragment(context, "<b>One</noscript>", ["| <b>", "|   \"One\""])
+}

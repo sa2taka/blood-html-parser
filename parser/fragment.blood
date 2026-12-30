@@ -14,8 +14,13 @@ pub struct FragmentContext {
 // Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
 // srcはUTF-8のバイト列であることを前提とする
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
-pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let parser = Parser.new()
+pub fn parse_fragment(
+  src: [u8],
+  context: FragmentContext,
+  scripting: bool = false,
+) -> (html_parser.dom.Document, Vec<html_parser.ParseError>)
+{
+  let parser = Parser.new(scripting)
   parser.document.quirks_mode = context.quirks_mode
 
   // Neither of these is in the document. <html> is there because the rules count on it always being open.
@@ -30,6 +35,7 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
   // The end tag of the element is not in the fragment, so nothing ends the text.
   if context.ns == .Html {
     if context.name == "plaintext" { parser.tokenizer.read_plaintext() }
+    if context.name == "noscript" && scripting { parser.tokenizer.read_raw_text(.RawText) }
     if raw_text_kind(context.name) is .Some(kind) { parser.tokenizer.read_raw_text(kind) }
   }
 

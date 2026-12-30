@@ -7,6 +7,15 @@ pub struct NodeId { priv index: u64 }
 @derive(Copy, Eq, Show)
 pub enum Namespace { Html, MathMl, Svg }
 
+// Goes before the name of an element, to tell the <title> of an <svg> from the one of HTML.
+pub fn Namespace.prefix(ns: Namespace) -> str {
+  match ns {
+    .Html => "",
+    .MathMl => "math ",
+    .Svg => "svg ",
+  }
+}
+
 @derive(Eq, Show)
 pub enum NodeData {
   Document,

@@ -31,6 +31,14 @@ fn process(mut parser: Parser, token: html_parser.Token) {
 
 // Each mode returns true to have the same token processed again, usually after switching the mode.
 fn step(mut parser: Parser, token: html_parser.Token) -> bool {
+  if is_foreign(parser, token) {
+    in_foreign_content(mut parser, token)
+  } else {
+    step_in_mode(mut parser, token)
+  }
+}
+
+fn step_in_mode(mut parser: Parser, token: html_parser.Token) -> bool {
   match parser.mode {
     .Initial => initial(mut parser, token),
     .BeforeHtml => before_html(mut parser, token),

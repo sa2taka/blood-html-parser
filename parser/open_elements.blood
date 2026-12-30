@@ -73,9 +73,17 @@ fn close_element(mut parser: Parser, name: str) {
   }
 }
 
+// An element that is not HTML has "svg " or "math " before its name, so that no rule for HTML applies to it by mistake.
 fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> str {
   match parser.document.data(id) {
-    .Element { name, .. } => name.clone(),
+    .Element { name, ns, .. } => "${ns.prefix()}$name",
     _ => "",
+  }
+}
+
+fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
+  match parser.document.data(id) {
+    .Element { ns, .. } => ns,
+    _ => .Html,
   }
 }

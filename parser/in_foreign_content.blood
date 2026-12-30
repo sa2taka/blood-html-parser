@@ -1,0 +1,122 @@
+namespace html_parser.parser
+
+// Inside <svg> or <math>, whose elements are not HTML. These rules come before the ones of the mode, which stays the same.
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Text(text) => insert_text(mut parser, text),
+    .Comment(text) => insert_comment(mut parser, text),
+    .StartTag { name, attrs, .. } if is_only_html(name, attrs) => return leave_foreign_content(mut parser, token),
+    .EndTag { name } if name == "br" || name == "p" => return leave_foreign_content(mut parser, token),
+    .StartTag { name, attrs, is_self_closing } => {
+      let ns = element_namespace(parser, current_node(parser))
+      insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
+    },
+    .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
+    .Doctype { .. } | .EOF => {},
+  }
+  false
+}
+
+// Whether the current node is not HTML, so that the rules above apply instead of the ones of the mode.
+fn is_foreign(parser: Parser, token: html_parser.Token) -> bool {
+  if element_namespace(parser, current_node(parser)) == .Html { return false }
+  match token {
+    .EOF => false,
+    _ => true,
+  }
+}
+
+// Someone forgot </svg>. Closes everything up to the HTML around it, and reads the token there.
+fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
+  while element_namespace(parser, current_node(parser)) != .Html {
+    let _ = parser.open_elements.try_pop()
+  }
+  step_in_mode(mut parser, token)
+}
+
+// Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
+fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name: str) -> bool {
+  let i = parser.open_elements.len()
+  while i > 0 {
+    i -= 1
+    let open = parser.open_elements[i]
+    let ns = element_namespace(parser, open)
+    if ns == .Html { return step_in_mode(mut parser, token) }
+    // Some SVG names have uppercase letters, but the token never does.
+    if std.text.ascii_lower_str(element_name(parser, open)) == "${ns.prefix()}$name" {
+      while parser.open_elements.len() > i {
+        let _ = parser.open_elements.try_pop()
+      }
+      return false
+    }
+  }
+  false
+}
+
+// Unlike in HTML, the slash of <circle/> closes the element.
+fn insert_foreign_element(
+  mut parser: Parser,
+  name: str,
+  ns: html_parser.dom.Namespace,
+  attrs: Vec<html_parser.Attr>,
+  is_self_closing: bool,
+)
+{
+  let element = parser.document.create_element(name, ns, attrs.clone())
+  insert_node(mut parser, element)
+  if !is_self_closing { parser.open_elements.push(element) }
+}
+
+// The tags that nobody would write inside <svg> or <math>.
+fn is_only_html(name: str, attrs: Vec<html_parser.Attr>) -> bool {
+  match name {
+    "b"
+    | "big"
+    | "blockquote"
+    | "body"
+    | "br"
+    | "center"
+    | "code"
+    | "dd"
+    | "div"
+    | "dl"
+    | "dt"
+    | "em"
+    | "embed"
+    | "h1"
+    | "h2"
+    | "h3"
+    | "h4"
+    | "h5"
+    | "h6"
+    | "head"
+    | "hr"
+    | "i"
+    | "img"
+    | "li"
+    | "listing"
+    | "menu"
+    | "meta"
+    | "nobr"
+    | "ol"
+    | "p"
+    | "pre"
+    | "ruby"
+    | "s"
+    | "small"
+    | "span"
+    | "strong"
+    | "strike"
+    | "sub"
+    | "sup"
+    | "table"
+    | "tt"
+    | "u"
+    | "ul"
+    | "var" => true,
+    // SVG once had a <font> of its own, without these attributes.
+    "font" => attrs.any({ attr => attr.name == "color" || attr.name == "face" || attr.name == "size" }),
+    _ => false,
+  }
+}

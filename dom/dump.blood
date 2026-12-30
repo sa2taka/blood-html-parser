@@ -14,12 +14,7 @@ pub fn Document.dump(document: Document) -> str {
       .Document => {},
       .Doctype { name } => lines.push("$indent<!DOCTYPE $name>"),
       .Element { name, ns, attrs } => {
-        let prefix = match ns {
-          .Html => "",
-          .MathMl => "math ",
-          .Svg => "svg ",
-        }
-        lines.push("$indent<$prefix$name>")
+        lines.push("$indent<${ns.prefix()}$name>")
 
         let sorted = attrs.clone()
         sorted.sort_by_key { attr => attr.name.clone() }

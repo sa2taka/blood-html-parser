@@ -2310,3 +2310,143 @@ test "templateの中の表のformは空で残る" {
     ],
   )
 }
+
+test "svgの中の要素はsvgの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<svg width=1><g><circle/><path>Two</path></g></svg>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <svg svg>",
+      "|         width=\"1\"",
+      "|         <svg g>",
+      "|           <svg circle>",
+      "|           <svg path>",
+      "|             \"Two\"",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "mathの中の要素はmathの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><math><mrow><!--a--><x/>1</mrow></math>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mrow>",
+      "|         <!-- a -->",
+      "|         <math x>",
+      "|         \"1\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じ忘れたsvgはhtmlのタグで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><g>One<p>Two<svg><g></p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg g>",
+      "|         \"One\"",
+      "|     <p>",
+      "|       \"Two\"",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "fontは属性によってsvgを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><font><font color=red>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg font>",
+      "|     <font>",
+      "|       color=\"red\"",
+      "|       \"One\"",
+    ],
+  )
+}
+
+test "svgの中でも外側のhtmlの終了タグは働く" {
+  let (document, _) = parse("<!DOCTYPE html><div><svg><g></x></div>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "svgの中のscriptとstyleの中身はタグとして読む" {
+  let (document, errors) = parse("<!DOCTYPE html><svg><style><a>One</a></style><script>Two</script></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg style>",
+      "|         <svg a>",
+      "|           \"One\"",
+      "|       <svg script>",
+      "|         \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "表の中のsvgは表の前に移しセルの中のsvgは残す" {
+  let (document, _) = parse("<!DOCTYPE html><table><svg><tr></tr></svg><tr><td><svg><td></td></svg>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg tr>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <svg svg>",
+      "|               <svg td>",
+      "|             \"One\"",
+    ],
+  )
+}

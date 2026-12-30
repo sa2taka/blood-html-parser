@@ -1,0 +1,30 @@
+namespace html_parser.parser
+
+// Inside <tr>.
+fn in_row(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .StartTag { name, attrs, .. } if name == "td" || name == "th" => {
+      close_until(mut parser, ["tr"])
+      insert_element(mut parser, name, attrs)
+      parser.mode = .InCell
+      false
+    },
+    .EndTag { name } if name == "tr" => {
+      leave_row(mut parser)
+      false
+    },
+    // The next row or part, or the end of the table, closes this row.
+    .StartTag { name, .. } if is_table_part(name) => leave_row(mut parser),
+    .EndTag { name } if name == "table" => leave_row(mut parser),
+    .EndTag { name } if name == "tbody" || name == "tfoot" || name == "thead" => has_in_table_scope(parser, name) && leave_row(mut parser),
+    .EndTag { name } if is_table_part(name) => false,
+    _ => in_table(mut parser, token),
+  }
+}
+
+fn leave_row(mut parser: Parser) -> bool {
+  if !has_in_table_scope(parser, "tr") { return false }
+  close_element(mut parser, "tr")
+  parser.mode = .InTableBody
+  true
+}

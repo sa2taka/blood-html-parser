@@ -1,0 +1,27 @@
+namespace html_parser.parser
+
+// Inside <colgroup>, where only <col> can come. Everything else closes it.
+fn in_column_group(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Text(text) if is_all_whitespace(text) => insert_text(mut parser, text),
+    .Comment(text) => insert_comment(mut parser, text),
+    .Doctype { .. } => {},
+    .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
+    .StartTag { name, attrs, .. } if name == "col" => insert_void_element(mut parser, name, attrs),
+    .EndTag { name } if name == "col" => {},
+    .EndTag { name } if name == "colgroup" => {
+      leave_column_group(mut parser)
+    },
+    // TODO: <template>
+    .EOF => return in_body(mut parser, token),
+    _ => return leave_column_group(mut parser),
+  }
+  false
+}
+
+fn leave_column_group(mut parser: Parser) -> bool {
+  if element_name(parser, current_node(parser)) != "colgroup" { return false }
+  let _ = parser.open_elements.try_pop()
+  parser.mode = .InTable
+  true
+}

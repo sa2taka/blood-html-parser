@@ -48,12 +48,20 @@ fn is_block(name: str) -> bool {
 }
 
 // Elements that cannot be inside <p>, so that their start tags close it.
-// TODO: <table> too, except in quirks mode
+// <table> does too, but not in quirks mode.
 fn closes_p(name: str) -> bool {
   match name {
     "p" | "li" | "hr" | "plaintext" | "xmp" => true,
     "button" | "select" | "applet" | "marquee" | "object" => false,
     _ => is_block(name),
+  }
+}
+
+// Elements that other end tags close on their own.
+fn has_implied_end(name: str) -> bool {
+  match name {
+    "dd" | "dt" | "li" | "optgroup" | "option" | "p" | "rb" | "rp" | "rt" | "rtc" => true,
+    _ => false,
   }
 }
 
@@ -186,6 +194,26 @@ fn is_special(name: str) -> bool {
     | "xmp" => true,
     _ => false,
   }
+}
+
+// The parts of a table. They mean nothing outside of one.
+fn is_table_part(name: str) -> bool {
+  match name {
+    "caption" | "col" | "colgroup" | "tbody" | "td" | "tfoot" | "th" | "thead" | "tr" => true,
+    _ => false,
+  }
+}
+
+// Elements that cannot have text or other content directly inside them.
+fn is_table_structure(name: str) -> bool {
+  match name {
+    "table" | "tbody" | "tfoot" | "thead" | "tr" => true,
+    _ => false,
+  }
+}
+
+fn is_table_scope_limit(name: str) -> bool {
+  name == "html" || name == "table" || name == "template"
 }
 
 // TODO: some MathML and SVG elements are limits too

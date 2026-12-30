@@ -24,6 +24,10 @@ struct Parser {
   active_formatting: Vec<FormattingEntry>,
   head: Option<html_parser.dom.NodeId>,
   form: Option<html_parser.dom.NodeId>,
+  // Text directly inside a table, collected by InTableText.
+  table_text: str,
+  // While this is on, what would go directly into a table goes before it instead.
+  foster_parenting: bool,
   // Set by <pre> and <textarea>, which drop a newline just after their start tag.
   skip_newline: bool,
   // Whether a <frameset> can still replace <body>.
@@ -42,6 +46,8 @@ fn Parser.new() -> Parser {
     active_formatting: [],
     head: .None,
     form: .None,
+    table_text: "",
+    foster_parenting: false,
     skip_newline: false,
     frameset_ok: true,
   }

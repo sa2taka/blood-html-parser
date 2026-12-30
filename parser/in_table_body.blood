@@ -1,0 +1,44 @@
+namespace html_parser.parser
+
+// Inside <tbody>, <thead> or <tfoot>.
+fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
+  let bodies: Vec<str> = ["tbody", "tfoot", "thead"]
+  match token {
+    .StartTag { name, attrs, .. } if name == "tr" => {
+      close_until(mut parser, bodies)
+      insert_element(mut parser, name, attrs)
+      parser.mode = .InRow
+      false
+    },
+    // <tr> can be left out.
+    .StartTag { name, .. } if name == "td" || name == "th" => {
+      close_until(mut parser, bodies)
+      insert_element(mut parser, "tr", [])
+      parser.mode = .InRow
+      true
+    },
+    .EndTag { name } if bodies.contains(name) => {
+      if has_in_table_scope(parser, name) {
+        close_element(mut parser, name)
+        parser.mode = .InTable
+      }
+      false
+    },
+    // The next part, or the end of the table, closes this one.
+    .StartTag { name, .. } if is_table_part(name) => leave_table_body(mut parser),
+    .EndTag { name } if name == "table" => leave_table_body(mut parser),
+    .EndTag { name } if is_table_part(name) => false,
+    _ => in_table(mut parser, token),
+  }
+}
+
+fn leave_table_body(mut parser: Parser) -> bool {
+  for name in ["tbody", "tfoot", "thead"] {
+    if has_in_table_scope(parser, name) {
+      close_element(mut parser, name)
+      parser.mode = .InTable
+      return true
+    }
+  }
+  false
+}

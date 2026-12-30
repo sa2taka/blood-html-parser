@@ -1,0 +1,25 @@
+namespace html_parser.parser
+
+// Finds the mode that fits what is still open. After </table> this is InBody, but InCell for a table inside a cell.
+// https://html.spec.whatwg.org/multipage/parsing.html#reset-the-insertion-mode-appropriately
+fn reset_mode(mut parser: Parser) {
+  parser.mode = mode_for_open_elements(parser)
+}
+
+fn mode_for_open_elements(parser: Parser) -> InsertionMode {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    // TODO: <template> and <frameset>
+    match element_name(parser, parser.open_elements[len - 1 - i]) {
+      "td" | "th" => return .InCell,
+      "tr" => return .InRow,
+      "tbody" | "tfoot" | "thead" => return .InTableBody,
+      "caption" => return .InCaption,
+      "colgroup" => return .InColumnGroup,
+      "table" => return .InTable,
+      "body" => return .InBody,
+      _ => {},
+    }
+  }
+  .InBody
+}

@@ -1,0 +1,326 @@
+namespace html_parser.parser
+
+// <selectedcontent> shows a copy of the selected <option>, usually in the button of a <select>.
+// The copy is a part of the tree, and which <option> is selected depends on the order in which they arrive.
+// So, like a browser, this keeps the copies up to date each time an element is placed or closed.
+// https://html.spec.whatwg.org/multipage/form-elements.html#the-selectedcontent-element
+
+struct Selection {
+  // Whether there has been any <option> in a <select>, or any <selectedcontent>. Until then, there is nothing to keep up to date.
+  is_used: bool,
+  // The <select> of each <option> that has one.
+  selects: std.Map<html_parser.dom.NodeId, html_parser.dom.NodeId>,
+  selected: std.Set<html_parser.dom.NodeId>,
+  // The <option> that was selected in a <select> when it was last checked.
+  chosen: std.Map<html_parser.dom.NodeId, html_parser.dom.NodeId>,
+  // The <selectedcontent>s that have been placed in each <select>. Some may have moved away since.
+  targets: std.Map<html_parser.dom.NodeId, Vec<html_parser.dom.NodeId>>,
+  // The <select>s whose copies are not up to date.
+  outdated: Vec<html_parser.dom.NodeId>,
+}
+
+fn Selection.new() -> Selection {
+  Selection { is_used: false, selects: std.Map.new(), selected: std.Set.new(), chosen: std.Map.new(), targets: std.Map.new(), outdated: [] }
+}
+
+// The <option>s and <selectedcontent>s that move along with a node, in tree order. Almost always none.
+fn selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> Vec<html_parser.dom.NodeId> {
+  let parts: Vec<html_parser.dom.NodeId> = []
+  let rest: Vec<html_parser.dom.NodeId> = [node]
+  while rest.try_pop() is .Some(next) {
+    let name = element_name(parser, next)
+    if name == "option" || name == "selectedcontent" { parts.push(next) }
+    if parser.selection.is_used { push_children(mut rest, parser, next) }
+  }
+  parts
+}
+
+// In reverse, so that the first child is popped first.
+priv fn push_children(mut rest: Vec<html_parser.dom.NodeId>, parser: Parser, node: html_parser.dom.NodeId) {
+  let children = parser.document.children(node)
+  for i in 0..children.len {
+    rest.push(children[children.len - 1 - i])
+  }
+}
+
+// The three steps of moving a node. Each one is done for all parts before the next one.
+
+fn after_removing(mut parser: Parser, part: html_parser.dom.NodeId) {
+  if element_name(parser, part) != "option" { return }
+  for select in update_select_of(mut parser, part) {
+    mark_outdated(mut parser, select)
+  }
+}
+
+fn after_inserting(mut parser: Parser, part: html_parser.dom.NodeId) {
+  if element_name(parser, part) == "option" {
+    let selects = update_select_of(mut parser, part)
+    if selects.is_empty() || !is_in_document(parser, part) { return }
+    for select in selects {
+      mark_outdated(mut parser, select)
+    }
+    return
+  }
+  parser.selection.is_used = true
+  let .Some(select) = select_shown_by(parser, part) else { return }
+  let targets: Vec<html_parser.dom.NodeId> = parser.selection.targets.get_cloned(select) ?? []
+  if !targets.contains(part) {
+    targets.push(part)
+    let _ = parser.selection.targets.put(select, move targets)
+  }
+  if is_in_document(parser, part) { mark_outdated(mut parser, select) }
+}
+
+fn after_connecting(mut parser: Parser, part: html_parser.dom.NodeId) {
+  let is_option = element_name(parser, part) == "option"
+  let shown = if is_option { parser.selection.selects.get_cloned(part) } else { select_shown_by(parser, part) }
+  let .Some(select) = shown else { return }
+  if is_option && has_attr(parser, select, "multiple") { return }
+  if parser.selection.outdated.contains(select) && is_in_document(parser, part) { update_copies(mut parser, select) }
+}
+
+// An <option> is copied again once all of its content is there.
+fn after_closing(mut parser: Parser, element: html_parser.dom.NodeId) {
+  match element_name(parser, element) {
+    "option" if parser.selection.selected.contains(element) => {
+      if parser.selection.selects.get_cloned(element) is .Some(select) && !has_attr(parser, select, "multiple") {
+        update_copies(mut parser, select)
+      }
+    },
+    "select" if has_attr(parser, element, "multiple") => update_copies(mut parser, element),
+    _ => {},
+  }
+}
+
+fn update_all_outdated(mut parser: Parser) {
+  for select in parser.selection.outdated.clone() {
+    update_copies(mut parser, select)
+  }
+}
+
+priv fn mark_outdated(mut parser: Parser, select: html_parser.dom.NodeId) {
+  // All of its <option>s are copied at once when it closes.
+  if has_attr(parser, select, "multiple") && parser.open_elements.contains(select) { return }
+  if parser.selection.outdated.contains(select) || targets_of(parser, select).is_empty() { return }
+  parser.selection.outdated.push(select)
+}
+
+priv fn update_copies(mut parser: Parser, select: html_parser.dom.NodeId) {
+  parser.selection.outdated.retain { outdated => outdated != select }
+  let multiple = has_attr(parser, select, "multiple")
+  if multiple && parser.open_elements.contains(select) { return }
+  let targets = targets_of(parser, select)
+  if targets.is_empty() { return }
+
+  let options = options_of(parser, select)
+  for target in targets {
+    parser.document.remove_children(target)
+    for option in options {
+      if multiple {
+        let copy = parser.document.copy_node(option)
+        parser.document.append(target, copy)
+        copy_content(mut parser, option, copy)
+      } else if parser.selection.selected.contains(option) {
+        copy_content(mut parser, option, target)
+        break
+      }
+    }
+  }
+}
+
+// Not recursive, so that deeply nested content doesn't overflow the stack.
+priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_parser.dom.NodeId) {
+  let rest: Vec<(html_parser.dom.NodeId, html_parser.dom.NodeId, bool)> = [(from, to, false)]
+  while rest.try_pop() is .Some((source, target, is_in_template)) {
+    for child in parser.document.children(source).to_vec() {
+      if !is_in_template && is_never_copied(element_name(parser, child)) { continue }
+      let copy = parser.document.copy_node(child)
+      parser.document.append(target, copy)
+      rest.push((child, copy, is_in_template))
+      if parser.document.template_contents(child) is .Some(contents) && parser.document.template_contents(copy) is .Some(copied) {
+        rest.push((contents, copied, true))
+      }
+    }
+  }
+}
+
+// These would run or load something a second time. The content of a <template> does neither.
+priv fn is_never_copied(name: str) -> bool {
+  match name {
+    "script" | "svg script" | "frame" | "iframe" | "embed" | "object" => true,
+    _ => false,
+  }
+}
+
+// Looks up the <select> of an <option> again. Returns the ones that may show something else now.
+// https://html.spec.whatwg.org/multipage/form-elements.html#update-an-option's-nearest-ancestor-select
+priv fn update_select_of(mut parser: Parser, option: html_parser.dom.NodeId) -> Vec<html_parser.dom.NodeId> {
+  let old = parser.selection.selects.get_cloned(option)
+  let new = nearest_select(parser, option)
+  if old == new { return [] }
+  match new {
+    .Some(select) => {
+      parser.selection.is_used = true
+      let _ = parser.selection.selects.put(option, select)
+    },
+    .None => {
+      let _ = parser.selection.selects.remove(option)
+    },
+  }
+
+  let result: Vec<html_parser.dom.NodeId> = []
+  for changed in [old, new] {
+    let .Some(select) = changed else { continue }
+    let is_changed = (changed == old || can_change_choice(parser, select, option)) && choose_option(mut parser, select)
+    if is_changed || parser.selection.selected.contains(option) || has_attr(parser, select, "multiple") {
+      result.push(select)
+    }
+  }
+  result
+}
+
+// Whether a new <option> matters for the ones before it. Looking through all of them each time would be slow for a long list.
+priv fn can_change_choice(parser: Parser, select: html_parser.dom.NodeId, option: html_parser.dom.NodeId) -> bool {
+  if parser.selection.selected.contains(option) { return true }
+  if is_disabled_option(parser, option) || !shows_one_option(parser, select) { return false }
+  let .Some(chosen) = parser.selection.chosen.get_cloned(select) else { return true }
+  !parser.selection.selected.contains(chosen) || nearest_select(parser, chosen) != .Some(select)
+}
+
+// Leaves only the last selected <option> selected. Without one, selects the first that is not disabled.
+// Returns whether that changed anything.
+// https://html.spec.whatwg.org/multipage/form-elements.html#selectedness-setting-algorithm
+priv fn choose_option(mut parser: Parser, select: html_parser.dom.NodeId) -> bool {
+  if has_attr(parser, select, "multiple") { return false }
+  let is_changed = false
+  let last: Option<html_parser.dom.NodeId> = .None
+  let first_enabled: Option<html_parser.dom.NodeId> = .None
+  for option in options_of(parser, select) {
+    if parser.selection.selected.contains(option) {
+      if last is .Some(previous) {
+        let _ = parser.selection.selected.remove(previous)
+        is_changed = true
+      }
+      last = .Some(option)
+    }
+    if first_enabled.is_none() && !is_disabled_option(parser, option) { first_enabled = .Some(option) }
+  }
+  if last.is_none() && first_enabled is .Some(option) && shows_one_option(parser, select) {
+    let _ = parser.selection.selected.insert(option)
+    last = .Some(option)
+    is_changed = true
+  }
+  if last is .Some(option) {
+    let _ = parser.selection.chosen.put(select, option)
+  }
+  is_changed
+}
+
+// https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list
+priv fn options_of(parser: Parser, select: html_parser.dom.NodeId) -> Vec<html_parser.dom.NodeId> {
+  let options: Vec<html_parser.dom.NodeId> = []
+  let rest: Vec<html_parser.dom.NodeId> = []
+  push_children(mut rest, parser, select)
+  while rest.try_pop() is .Some(node) {
+    match element_name(parser, node) {
+      "option" => if nearest_select(parser, node) == .Some(select) { options.push(node) },
+      "select" | "hr" | "datalist" | "selectedcontent" => {},
+      _ => push_children(mut rest, parser, node),
+    }
+  }
+  options
+}
+
+// https://html.spec.whatwg.org/multipage/form-elements.html#option-element-nearest-ancestor-select
+priv fn nearest_select(parser: Parser, option: html_parser.dom.NodeId) -> Option<html_parser.dom.NodeId> {
+  let is_in_optgroup = false
+  let node = option
+  while parser.document.parent(node) is .Some(parent) {
+    match element_name(parser, parent) {
+      "select" => return .Some(parent),
+      "datalist" | "hr" | "option" | "selectedcontent" => return .None,
+      "optgroup" => {
+        if is_in_optgroup { return .None }
+        is_in_optgroup = true
+      },
+      _ => {},
+    }
+    node = parent
+  }
+  .None
+}
+
+priv fn targets_of(parser: Parser, select: html_parser.dom.NodeId) -> Vec<html_parser.dom.NodeId> {
+  let targets: Vec<html_parser.dom.NodeId> = parser.selection.targets.get_cloned(select) ?? []
+  targets.retain { target => select_shown_by(parser, target) == .Some(select) }
+  targets
+}
+
+// The <select> of a <selectedcontent>. None when it stays empty: inside an <option>, another <selectedcontent>, or two <select>s.
+// https://html.spec.whatwg.org/multipage/form-elements.html#selectedcontent-disabled
+priv fn select_shown_by(parser: Parser, target: html_parser.dom.NodeId) -> Option<html_parser.dom.NodeId> {
+  let select: Option<html_parser.dom.NodeId> = .None
+  let node = target
+  while parser.document.parent(node) is .Some(parent) {
+    match element_name(parser, parent) {
+      "select" => {
+        if select is .Some(_) { return .None }
+        select = .Some(parent)
+      },
+      "option" | "selectedcontent" => return .None,
+      _ => {},
+    }
+    node = parent
+  }
+  select
+}
+
+// https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-disabled
+priv fn is_disabled_option(parser: Parser, option: html_parser.dom.NodeId) -> bool {
+  if has_attr(parser, option, "disabled") { return true }
+  let node = option
+  while parser.document.parent(node) is .Some(parent) {
+    match element_name(parser, parent) {
+      "select" | "hr" | "datalist" | "option" => return false,
+      "optgroup" => return has_attr(parser, parent, "disabled"),
+      _ => {},
+    }
+    node = parent
+  }
+  false
+}
+
+// Whether the size of the <select> is 1, which it also is without a valid `size`. Only then is an <option> always selected.
+// https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size
+priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool {
+  let .Some(size) = attr_value(parser, select, "size") else { return true }
+  let at: u64 = 0
+  while at < size.len && html_parser.util.is_whitespace(size.byte(at)) { at += 1 }
+  let is_negative = at < size.len && size.byte(at) == '-'
+  if at < size.len && (size.byte(at) == '-' || size.byte(at) == '+') { at += 1 }
+  let start = at
+  while at < size.len && size.byte(at) == '0' { at += 1 }
+  let digits = at
+  while at < size.len && size.byte(at) >= '0' && size.byte(at) <= '9' { at += 1 }
+  if at == start || (is_negative && at > digits) { return true }
+  at == digits + 1 && size.byte(digits) == '1'
+}
+
+// The content of a <template> is not in the document.
+priv fn is_in_document(parser: Parser, node: html_parser.dom.NodeId) -> bool {
+  let top = node
+  while parser.document.parent(top) is .Some(parent) { top = parent }
+  top == parser.document.root()
+}
+
+priv fn has_attr(parser: Parser, element: html_parser.dom.NodeId, name: str) -> bool {
+  attr_value(parser, element, name).is_some()
+}
+
+priv fn attr_value(parser: Parser, element: html_parser.dom.NodeId, name: str) -> Option<str> {
+  let .Element { attrs, .. } = parser.document.data(element) else { return .None }
+  for attr in attrs {
+    if attr.name == name { return .Some(attr.value.clone()) }
+  }
+  .None
+}

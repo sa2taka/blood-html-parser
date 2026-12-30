@@ -49,7 +49,9 @@ fn has_in_table_scope(parser: Parser, name: str) -> bool {
 
 // Closes the current node, and returns it.
 fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
-  parser.open_elements.try_pop()
+  let popped = parser.open_elements.try_pop()
+  if popped is .Some(element) { after_closing(mut parser, element) }
+  popped
 }
 
 // Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".

@@ -62,21 +62,28 @@ fn move_formatting_into(mut parser: Parser, element: html_parser.dom.NodeId, blo
     // The limit of three is from the spec.
     if count > 3 { forget_formatting(mut parser, between) }
     if formatting_index(parser, between) is .Some(index) {
-      let copy = copy_element(mut parser, between)
+      let copy = parser.document.copy_node(between)
       parser.active_formatting[index] = .Element { node: copy }
       parser.open_elements[i] = copy
       if moved == block { list_after = .Some(copy) }
-      parser.document.append(copy, moved)
+      place_node(mut parser, copy, .None, moved)
       moved = copy
     } else {
       parser.open_elements.retain { open => open != between }
+      after_closing(mut parser, between)
     }
   }
   insert_node_into(mut parser, outside, moved)
 
-  let copy = copy_element(mut parser, element)
-  parser.document.move_children(block, copy)
-  parser.document.append(block, copy)
+  let copy = parser.document.copy_node(element)
+  if selection_parts(parser, block).is_empty() {
+    parser.document.move_children(block, copy)
+  } else {
+    for child in parser.document.children(block).to_vec() {
+      place_node(mut parser, copy, .None, child)
+    }
+  }
+  place_node(mut parser, block, .None, copy)
 
   let list_at = formatting_index(parser, list_after ?? element) ?? 0
   parser.active_formatting.insert(list_at + 1, .Element { node: copy }) ?? ()

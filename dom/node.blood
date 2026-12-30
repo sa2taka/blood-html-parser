@@ -1,7 +1,7 @@
 namespace html_parser.dom
 
 // Points to a node in a Document. Only valid for the document that created it.
-@derive(std.arena.Ordinal, Copy, Eq, Show)
+@derive(std.arena.Ordinal, Copy, Eq, Hash, Show)
 pub struct NodeId { priv index: u64 }
 
 @derive(Copy, Eq, Show)

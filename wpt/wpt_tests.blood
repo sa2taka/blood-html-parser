@@ -33,12 +33,5 @@ test "共通テストの木が一致する" {
     }
   }
   assert total == 3898
-  // These want a copy of the selected <option> in <selectedcontent>, which is not done yet.
-  let known: Vec<str> = []
-  for line in ["692", "706", "732", "748"] {
-    // Once for each setting of `scripting`.
-    known.push("webkit02.dat:$line")
-    known.push("webkit02.dat:$line")
-  }
-  std.test.assert_msg(failed == known, "\nfailed: $failed\nknown:  $known")
+  std.test.assert_msg(failed.is_empty(), "failed: $failed")
 }

@@ -36,6 +36,7 @@ struct Parser {
   skip_newline: bool,
   // Whether a <frameset> can still replace <body>. Not after a written <body>, or after anything that shows.
   frameset_ok: bool,
+  selection: Selection,
 }
 
 fn Parser.new(scripting: bool) -> Parser {
@@ -56,5 +57,6 @@ fn Parser.new(scripting: bool) -> Parser {
     foster_parenting: false,
     skip_newline: false,
     frameset_ok: true,
+    selection: Selection.new(),
   }
 }

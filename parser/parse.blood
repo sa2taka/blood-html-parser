@@ -31,6 +31,7 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
     if token is .EOF { break }
   }
   while pop_element(mut parser) is .Some(_) {}
+  update_all_outdated(mut parser)
 
   let Parser { document, errors, .. } = move parser
   html_parser.sort_errors(mut errors)

@@ -56,6 +56,15 @@ pub fn Document.create_processing_instruction(mut document: Document, target: st
   document.create(.ProcessingInstruction { target: target.clone(), data: data.clone() })
 }
 
+// Copies only the node itself. The copy has no parent and no children.
+pub fn Document.copy_node(mut document: Document, id: NodeId) -> NodeId {
+  let data = document.data(id).to_owned()
+  match data {
+    .Element { name, ns, attrs } => document.create_element(name, ns, attrs.clone()),
+    _ => document.create(move data),
+  }
+}
+
 pub fn Document.data(document: Document, id: NodeId) -> view NodeData {
   document.nodes.at_view(id).data
 }
@@ -106,6 +115,14 @@ pub fn Document.move_children(mut document: Document, from: NodeId, to: NodeId)
     document.nodes.update_at(child) { mut node => node.parent = .Some(to) }
     document.nodes.update_at(to) { mut node => node.children.push(child) }
   }
+}
+
+// Removes all children of `id`. Their own children stay with them.
+pub fn Document.remove_children(mut document: Document, id: NodeId) {
+  for child in document.children(id).to_vec() {
+    document.nodes.update_at(child) { mut node => node.parent = .None }
+  }
+  document.nodes.update_at(id) { mut node => node.children.clear() }
 }
 
 // Removes `id` from its parent. Its children stay with it.

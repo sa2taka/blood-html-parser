@@ -39,3 +39,19 @@ test "属性値では引用符も文字参照にする" {
 test "コメントと処理命令を書き戻す" {
   assert t_fragment("<!--a & b--><?c d?>") == "<!--a & b--><?c d?>"
 }
+
+test "中身を持たない要素には終了タグを書かない" {
+  assert t_fragment("One<br>Two<img src=a.png>") == "One<br>Two<img src=\"a.png\">"
+  assert t_fragment("<svg><circle/></svg>") == "<svg><circle></circle></svg>"
+
+  let document = Document.new()
+  let br = document.create_element("br", .Html, [])
+  document.append(br, document.create_text("One"))
+  assert document.inner_html(br) == ""
+}
+
+test "文字だけの要素の中はそのまま書く" {
+  assert t_fragment("<script>a < b && c</script>") == "<script>a < b && c</script>"
+  assert t_fragment("<textarea>a < b</textarea>") == "<textarea>a &lt; b</textarea>"
+  assert t_fragment("<svg><style>a &lt; b</style></svg>") == "<svg><style>a &lt; b</style></svg>"
+}

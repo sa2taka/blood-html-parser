@@ -8,6 +8,8 @@ priv enum Part { Node(NodeId), EndTag(NodeId) }
 // https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
 pub fn Document.inner_html(document: Document, id: NodeId) -> str {
   let html = ""
+  if is_written_without_end_tag(document, id) { return html }
+
   // Not recursive, so that deeply nested documents don't overflow the stack.
   let rest: Vec<Part> = []
   push_content(mut rest, document, id)
@@ -16,7 +18,7 @@ pub fn Document.inner_html(document: Document, id: NodeId) -> str {
     match part {
       .Node(node) => {
         push_node(mut html, document, node)
-        if document.data(node) is .Element { .. } {
+        if document.data(node) is .Element { .. } && !is_written_without_end_tag(document, node) {
           rest.push(.EndTag(node))
           push_content(mut rest, document, node)
         }
@@ -45,7 +47,11 @@ priv fn push_node(mut html: str, document: Document, id: NodeId) {
       }
       std.text.push(mut html, ">")
     },
-    .Text { value } => push_text(mut html, value),
+    .Text { value } => if document.parent(id) is .Some(parent) && is_written_as_is(document, parent) {
+      std.text.push(mut html, value)
+    } else {
+      push_text(mut html, value)
+    },
     .Comment { value } => std.text.push(mut html, "<!--$value-->"),
     .ProcessingInstruction { target, data } => std.text.push(mut html, "<?$target $data?>"),
     // The identifiers are not written, so an old page may come back in another mode.
@@ -65,4 +71,44 @@ priv fn escape(text: str) -> str {
 
 priv fn escape_attr(value: str) -> str {
   escape(value).replace("\"", "&quot;")
+}
+
+// <br> never has content, so it has no </br> either.
+// https://html.spec.whatwg.org/multipage/parsing.html#serializes-as-void
+priv fn is_written_without_end_tag(document: Document, id: NodeId) -> bool {
+  match document.data(id) {
+    .Element { name, ns: .Html, .. } => match name {
+      "area"
+      | "base"
+      | "basefont"
+      | "bgsound"
+      | "br"
+      | "col"
+      | "embed"
+      | "frame"
+      | "hr"
+      | "img"
+      | "input"
+      | "keygen"
+      | "link"
+      | "meta"
+      | "param"
+      | "source"
+      | "track"
+      | "wbr" => true,
+      _ => false,
+    },
+    _ => false,
+  }
+}
+
+// The parser does not read character references in these, so writing them would change the text.
+priv fn is_written_as_is(document: Document, id: NodeId) -> bool {
+  match document.data(id) {
+    .Element { name, ns: .Html, .. } => match name {
+      "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext" => true,
+      _ => false,
+    },
+    _ => false,
+  }
 }

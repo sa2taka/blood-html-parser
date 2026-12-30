@@ -1,0 +1,101 @@
+namespace html_parser.encoding
+
+// How the characters of a page are written as bytes. New pages always use UTF-8.
+// https://encoding.spec.whatwg.org/#names-and-labels
+@derive(Copy, Eq, Show)
+pub enum Encoding {
+  Utf8,
+  Ibm866,
+  Iso8859_2,
+  Iso8859_3,
+  Iso8859_4,
+  Iso8859_5,
+  Iso8859_6,
+  Iso8859_7,
+  Iso8859_8,
+  Iso8859_8I,
+  Iso8859_10,
+  Iso8859_13,
+  Iso8859_14,
+  Iso8859_15,
+  Iso8859_16,
+  Koi8R,
+  Koi8U,
+  Macintosh,
+  Windows874,
+  Windows1250,
+  Windows1251,
+  Windows1252,
+  Windows1253,
+  Windows1254,
+  Windows1255,
+  Windows1256,
+  Windows1257,
+  Windows1258,
+  MacCyrillic,
+  Gbk,
+  Gb18030,
+  Big5,
+  EucJp,
+  Iso2022Jp,
+  ShiftJis,
+  EucKr,
+  Replacement,
+  Utf16Be,
+  Utf16Le,
+  UserDefined,
+}
+
+pub fn Encoding.name(encoding: Encoding) -> str {
+  match encoding {
+    .Utf8 => "UTF-8",
+    .Ibm866 => "IBM866",
+    .Iso8859_2 => "ISO-8859-2",
+    .Iso8859_3 => "ISO-8859-3",
+    .Iso8859_4 => "ISO-8859-4",
+    .Iso8859_5 => "ISO-8859-5",
+    .Iso8859_6 => "ISO-8859-6",
+    .Iso8859_7 => "ISO-8859-7",
+    .Iso8859_8 => "ISO-8859-8",
+    .Iso8859_8I => "ISO-8859-8-I",
+    .Iso8859_10 => "ISO-8859-10",
+    .Iso8859_13 => "ISO-8859-13",
+    .Iso8859_14 => "ISO-8859-14",
+    .Iso8859_15 => "ISO-8859-15",
+    .Iso8859_16 => "ISO-8859-16",
+    .Koi8R => "KOI8-R",
+    .Koi8U => "KOI8-U",
+    .Macintosh => "macintosh",
+    .Windows874 => "windows-874",
+    .Windows1250 => "windows-1250",
+    .Windows1251 => "windows-1251",
+    .Windows1252 => "windows-1252",
+    .Windows1253 => "windows-1253",
+    .Windows1254 => "windows-1254",
+    .Windows1255 => "windows-1255",
+    .Windows1256 => "windows-1256",
+    .Windows1257 => "windows-1257",
+    .Windows1258 => "windows-1258",
+    .MacCyrillic => "x-mac-cyrillic",
+    .Gbk => "GBK",
+    .Gb18030 => "gb18030",
+    .Big5 => "Big5",
+    .EucJp => "EUC-JP",
+    .Iso2022Jp => "ISO-2022-JP",
+    .ShiftJis => "Shift_JIS",
+    .EucKr => "EUC-KR",
+    .Replacement => "replacement",
+    .Utf16Be => "UTF-16BE",
+    .Utf16Le => "UTF-16LE",
+    .UserDefined => "x-user-defined",
+  }
+}
+
+// Pages also use other names, such as "sjis" for Shift_JIS.
+pub fn Encoding.from_label(label: str) -> Option<Encoding> {
+  let name = std.text.ascii_lower_str(html_parser.util.trim_whitespace(label))
+  for (known, encoding) in LABELS {
+    if known == name { return .Some(encoding) }
+  }
+  .None
+}

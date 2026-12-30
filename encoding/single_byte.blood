@@ -1,0 +1,17 @@
+namespace html_parser.encoding
+
+// https://encoding.spec.whatwg.org/#single-byte-decoder
+fn decode_single_byte(bytes: [u8], encoding: Encoding) -> str {
+  let rows: Vec<str> = []
+  for (known, characters) in SINGLE_BYTE {
+    if known == encoding { rows.push(characters.clone()) }
+  }
+  let table = load_table(rows, 128)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      push_code_point(mut out, find_in_table(table, bytes[i].to_u64() - 0x80))
+      1
+    },
+  )
+}

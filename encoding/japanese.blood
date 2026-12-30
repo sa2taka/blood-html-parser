@@ -1,0 +1,67 @@
+namespace html_parser.encoding
+
+// https://encoding.spec.whatwg.org/#shift_jis-decoder
+fn decode_shift_jis(bytes: [u8]) -> str {
+  let table = load_table(JIS0208, 94)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      let first = bytes[i]
+      if first == 0x80 || is_in(first, 0xA1, 0xDF) {
+        push_code_point(mut out, .Some(if first == 0x80 { 0x80 } else { half_width_katakana(first, 0xA1) }))
+        return 1
+      }
+      if first == 0xA0 || first > 0xFC {
+        push_code_point(mut out, .None)
+        return 1
+      }
+      let second = byte_at(bytes, i + 1)
+      push_pair(mut out, shift_jis_pair(table, first, second), second)
+    },
+  )
+}
+
+priv fn shift_jis_pair(table: Vec<u32>, first: u8, second: u8) -> Option<u32> {
+  if !is_in(second, 0x40, 0x7E) && !is_in(second, 0x80, 0xFC) { return .None }
+  let row = first.to_u64() - (if first < 0xA0 { 0x81 } else { 0xC1 })
+  let at = row * 188 + second.to_u64() - (if second < 0x7F { 0x40 } else { 0x41 })
+  // The part that Windows leaves to its users.
+  if at >= 8836 && at <= 10715 { return .Some((0xE000 - 8836 + at).to_u32()) }
+  find_in_table(table, at)
+}
+
+// https://encoding.spec.whatwg.org/#euc-jp-decoder
+fn decode_euc_jp(bytes: [u8]) -> str {
+  let table = load_table(JIS0208, 94)
+  let extra = load_table(JIS0212, 94)
+  decode_each(
+    bytes,
+    { i, mut out =>
+      let first = bytes[i]
+      let second = byte_at(bytes, i + 1)
+      if first == 0x8E && is_in(second, 0xA1, 0xDF) {
+        return push_pair(mut out, .Some(half_width_katakana(second, 0xA1)), second)
+      }
+      // 0x8F means that the next two bytes are for the other table.
+      if first == 0x8F && is_in(second, 0xA1, 0xFE) {
+        let third = byte_at(bytes, i + 2)
+        return 1 + push_pair(mut out, jis_pair(extra, second, third, 0xA1), third)
+      }
+      if first != 0x8E && first != 0x8F && !is_in(first, 0xA1, 0xFE) {
+        push_code_point(mut out, .None)
+        return 1
+      }
+      push_pair(mut out, jis_pair(table, first, second, 0xA1), second)
+    },
+  )
+}
+
+// The characters of both tables are in rows of 94, from `base`.
+fn jis_pair(table: Vec<u32>, first: u8, second: u8, base: u8) -> Option<u32> {
+  if !is_in(first, base, base + 93) || !is_in(second, base, base + 93) { return .None }
+  find_in_table(table, (first - base).to_u64() * 94 + (second - base).to_u64())
+}
+
+fn half_width_katakana(byte: u8, base: u8) -> u32 {
+  0xFF61 + (byte - base).to_u32()
+}

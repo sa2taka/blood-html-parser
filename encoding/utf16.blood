@@ -1,0 +1,35 @@
+namespace html_parser.encoding
+
+// https://encoding.spec.whatwg.org/#shared-utf-16-decoder
+fn decode_utf16(bytes: [u8], is_big_endian: bool) -> str {
+  let out = ""
+  let i: u64 = 0
+  while i + 1 < bytes.len {
+    let unit = unit_at(bytes, i, is_big_endian)
+    i += 2
+    if !std.utf16.is_high_surrogate(unit) {
+      push_code_point(mut out, if std.utf16.is_low_surrogate(unit) { .None } else { .Some(unit.to_u32()) })
+      continue
+    }
+    // Characters above U+FFFF take two of them.
+    if i + 1 >= bytes.len {
+      push_code_point(mut out, .None)
+      return out
+    }
+    let next = unit_at(bytes, i, is_big_endian)
+    if std.utf16.is_low_surrogate(next) {
+      push_code_point(mut out, .Some(std.utf16.surrogate_scalar(unit, next)))
+      i += 2
+    } else {
+      push_code_point(mut out, .None)
+    }
+  }
+  if i < bytes.len { push_code_point(mut out, .None) }
+  out
+}
+
+priv fn unit_at(bytes: [u8], i: u64, is_big_endian: bool) -> u16 {
+  let first = bytes[i].to_u16()
+  let second = bytes[i + 1].to_u16()
+  if is_big_endian { first * 256 + second } else { second * 256 + first }
+}

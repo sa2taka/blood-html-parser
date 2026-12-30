@@ -1,0 +1,9 @@
+namespace html_parser.util
+
+fn trim_whitespace(text: str) -> str {
+  let start: u64 = 0
+  let end = text.len()
+  while start < end && is_whitespace(text.byte(start)) { start += 1 }
+  while end > start && is_whitespace(text.byte(end - 1)) { end -= 1 }
+  text[start..end].clone()
+}

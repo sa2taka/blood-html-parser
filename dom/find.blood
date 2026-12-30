@@ -1,0 +1,38 @@
+namespace html_parser.dom
+
+// These return the nodes instead of walking, so that the document can be changed while going through them.
+
+// Every element named `name` inside a node, in the order of the source, like getElementsByTagName.
+pub fn Document.find_all(document: Document, id: NodeId, name: str) -> Vec<NodeId> {
+  let lower_name = std.text.ascii_lower_str(name)
+  let found: Vec<NodeId> = []
+  for node in document.descendants(id) {
+    // Only the names of HTML elements ignore case: SVG has <foreignObject>.
+    match document.data(node) {
+      .Element { name: current, ns: .Html, .. } if current == lower_name => found.push(node),
+      .Element { name: current, ns, .. } if ns != .Html && current == name => found.push(node),
+      _ => {},
+    }
+  }
+  found
+}
+
+// The first element inside a node whose `id` attribute is `value`, like getElementById.
+pub fn Document.find_by_id(document: Document, id: NodeId, value: str) -> Option<NodeId> {
+  // An empty `id` does not count as one.
+  if value.is_empty() { return .None }
+  for node in document.descendants(id) {
+    if document.attr(node, "id") is .Some(found) && found == value { return .Some(node) }
+  }
+  .None
+}
+
+// The value of an attribute, like getAttribute. With a prefix, `name` is as it is written: "xlink:href".
+pub fn Document.attr(document: Document, id: NodeId, name: str) -> Option<str> {
+  let .Element { ns, attrs, .. } = document.data(id) else { return .None }
+  let wanted = if ns == .Html { std.text.ascii_lower_str(name) } else { name.clone() }
+  for attr in attrs {
+    if attr_name(attr) == wanted { return .Some(attr.value.clone()) }
+  }
+  .None
+}

@@ -1,0 +1,66 @@
+namespace html_parser.dom
+
+priv fn t_document(src: [u8]) -> Document {
+  let (document, _) = html_parser.parser.parse(src)
+  document
+}
+
+priv fn t_values(document: Document, nodes: Vec<NodeId>, attr: str) -> Vec<Option<str>> {
+  let values: Vec<Option<str>> = []
+  for node in nodes { values.push(document.attr(node, attr)) }
+  values
+}
+
+test "名前で要素を全部集める" {
+  let document = t_document("<!DOCTYPE html><a href=1></a><p><A HREF=2></A><b><a>3</a></b></p>")
+  let links = document.find_all(document.root(), "a")
+  assert t_values(document, links, "href") == [.Some("1"), .Some("2"), .None]
+  assert document.find_all(document.root(), "A") == links
+  assert document.find_all(document.root(), "i").is_empty()
+}
+
+test "要素の中だけを探す" {
+  let document = t_document("<!DOCTYPE html><p><b id=1></b></p><b id=2></b>")
+  let p = document.find_all(document.root(), "p")[0]
+  assert t_values(document, document.find_all(p, "b"), "id") == [.Some("1")]
+  // The node itself does not count.
+  assert document.find_all(p, "p").is_empty()
+}
+
+test "idで最初の要素を探す" {
+  let document = t_document("<!DOCTYPE html><p id=a>1</p><p id=b class=2></p><p id=b class=3></p><p id>4</p>")
+  let .Some(found) = document.find_by_id(document.root(), "b") else {
+    assert false
+    return
+  }
+  assert document.attr(found, "class") == .Some("2")
+  assert document.find_by_id(document.root(), "B") == .None
+  assert document.find_by_id(document.root(), "") == .None
+}
+
+test "SVGの名前は大文字と小文字を区別する" {
+  let document = t_document(
+    "<!DOCTYPE html><svg viewbox='0 0 9 9'><foreignobject><a xlink:href=1></a></foreignobject><a xlink:href=2></a></svg>",
+  )
+  let root = document.root()
+  assert document.find_all(root, "foreignObject").len() == 1
+  assert document.find_all(root, "foreignobject").is_empty()
+  let svg = document.find_all(root, "svg")[0]
+  assert document.attr(svg, "viewBox") == .Some("0 0 9 9")
+  assert document.attr(svg, "viewbox") == .None
+  // The first one is HTML again, where the prefix is just a part of the name.
+  assert t_values(document, document.find_all(root, "a"), "xlink:href") == [.Some("1"), .Some("2")]
+}
+
+test "要素でなければ属性はない" {
+  let document = Document.new()
+  let text = document.create_text("One")
+  assert document.attr(text, "id") == .None
+  assert document.attr(document.root(), "id") == .None
+}
+
+test "見つけた要素を順に変えられる" {
+  let document = t_document("<!DOCTYPE html><p>One<b>Two</b><b>Three</b></p>")
+  for b in document.find_all(document.root(), "b") { document.detach(b) }
+  assert document.inner_html(document.root()) == "<!DOCTYPE html><html><head></head><body><p>One</p></body></html>"
+}

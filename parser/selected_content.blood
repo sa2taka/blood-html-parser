@@ -293,7 +293,7 @@ priv fn is_disabled_option(parser: Parser, option: html_parser.dom.NodeId) -> bo
 // Whether the size of the <select> is 1, which it also is without a valid `size`. Only then is an <option> always selected.
 // https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-size
 priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool {
-  let .Some(size) = attr_value(parser, select, "size") else { return true }
+  let .Some(size) = parser.document.attr(select, "size") else { return true }
   let at: u64 = 0
   while at < size.len && html_parser.util.is_whitespace(size.byte(at)) { at += 1 }
   let is_negative = at < size.len && size.byte(at) == '-'
@@ -314,13 +314,5 @@ priv fn is_in_document(parser: Parser, node: html_parser.dom.NodeId) -> bool {
 }
 
 priv fn has_attr(parser: Parser, element: html_parser.dom.NodeId, name: str) -> bool {
-  attr_value(parser, element, name).is_some()
-}
-
-priv fn attr_value(parser: Parser, element: html_parser.dom.NodeId, name: str) -> Option<str> {
-  let .Element { attrs, .. } = parser.document.data(element) else { return .None }
-  for attr in attrs {
-    if attr.name == name { return .Some(attr.value.clone()) }
-  }
-  .None
+  parser.document.attr(element, name).is_some()
 }

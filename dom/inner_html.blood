@@ -63,7 +63,7 @@ priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool
 }
 
 // Puts back the prefix that was taken off when the attribute got a namespace.
-priv fn attr_name(attr: html_parser.Attr) -> str {
+fn attr_name(attr: html_parser.Attr) -> str {
   match attr.ns {
     .None => attr.name.clone(),
     .XLink => "xlink:${attr.name}",

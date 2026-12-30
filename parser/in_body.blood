@@ -6,7 +6,8 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, attrs, .. } => {
       insert_element(mut parser, name, attrs)
     },
-    // TODO: comments and end tags
+    .Comment(text) => insert_comment(mut parser, text),
+    // TODO: end tags
     _ => {},
   }
   false

@@ -1,7 +1,10 @@
 namespace html_parser.parser
 
 fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: comments
+  if token is .Comment(text) {
+    insert_comment(mut parser, text)
+    return false
+  }
 
   if token is .Text(text) && is_all_whitespace(text) {
     return false

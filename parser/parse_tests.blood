@@ -192,3 +192,38 @@ test "改行を挟んだHTML" {
   )
   assert errors.is_empty()
 }
+
+test "コメントはそのとき開いている要素に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><!--a--><html><!--b--><body><!--c-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <!-- a -->",
+      "| <html>",
+      "|   <!-- b -->",
+      "|   <head>",
+      "|   <body>",
+      "|     <!-- c -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "DOCTYPEの前とheadの中と後のコメント" {
+  let (document, errors) = parse("<!--a--><!DOCTYPE html><html><head><!--b--></head><!--c--><body>")
+  assert_tree(
+    document,
+    [
+      "| <!-- a -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <!-- b -->",
+      "|   <!-- c -->",
+      "|   <body>",
+    ],
+  )
+  assert errors.is_empty()
+  assert document.quirks_mode == .NoQuirks
+}

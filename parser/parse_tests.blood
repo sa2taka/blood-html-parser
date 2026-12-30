@@ -2450,3 +2450,111 @@ test "表の中のsvgは表の前に移しセルの中のsvgは残す" {
     ],
   )
 }
+
+test "svgの中のhtmlの終了タグは外の要素を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><svg><desc></b></p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <svg svg>",
+      "|           <svg desc>",
+      "|             <p>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "mathのmiの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><math><mi>a<b>One</b><mglyph></mglyph><svg></svg></mi><mo><mglyph><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mi>",
+      "|         \"a\"",
+      "|         <b>",
+      "|           \"One\"",
+      "|         <math mglyph>",
+      "|         <svg svg>",
+      "|       <math mo>",
+      "|         <math mglyph>",
+      "|         <p>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "svgのdescとtitleの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</p>Two</desc><title><i>Three</i></title><g>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|         \"Two\"",
+      "|       <svg title>",
+      "|         <i>",
+      "|           \"Three\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "descの中でpが開いていればdescは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</desc><g>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|           <g>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "annotation-xmlはencodingによってhtmlとして読む" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><math><annotation-xml encoding=TEXT/html><p>One</p></annotation-xml><annotation-xml><svg></svg><p>Two",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math annotation-xml>",
+      "|         encoding=\"TEXT/html\"",
+      "|         <p>",
+      "|           \"One\"",
+      "|       <math annotation-xml>",
+      "|         <svg svg>",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+}

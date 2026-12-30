@@ -18,18 +18,52 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
   false
 }
 
-// Whether the current node is not HTML, so that the rules above apply instead of the ones of the mode.
+// Whether the rules above apply to the token, instead of the ones of the mode.
 fn is_foreign(parser: Parser, token: html_parser.Token) -> bool {
-  if element_namespace(parser, current_node(parser)) == .Html { return false }
+  let node = current_node(parser)
+  if element_namespace(parser, node) == .Html { return false }
   match token {
+    .Text(_) => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
+    .StartTag { name, .. } => {
+      let is_html = is_html_integration_point(parser, node) || (is_math_text(parser, node) && name != "mglyph" && name != "malignmark")
+        || (element_name(parser, node) == "math annotation-xml" && name == "svg")
+      !is_html
+    },
     .EOF => false,
     _ => true,
   }
 }
 
-// Someone forgot </svg>. Closes everything up to the HTML around it, and reads the token there.
+// The elements of SVG and MathML that have HTML inside.
+// https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
+fn is_html_integration_point(parser: Parser, element: html_parser.dom.NodeId) -> bool {
+  match parser.document.data(element) {
+    .Element { name, ns: .Svg, .. } => name == "foreignObject" || name == "desc" || name == "title",
+    .Element { name, ns: .MathMl, attrs } => name == "annotation-xml"
+      && attrs.any({ attr => attr.name == "encoding" && is_html_type(attr.value) }),
+    _ => false,
+  }
+}
+
+fn is_html_type(value: str) -> bool {
+  let lower = std.text.ascii_lower_str(value)
+  lower == "text/html" || lower == "application/xhtml+xml"
+}
+
+// The elements of MathML that have text inside, and with it almost any HTML.
+// https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point
+fn is_math_text(parser: Parser, element: html_parser.dom.NodeId) -> bool {
+  match element_name(parser, element) {
+    "math mi" | "math mo" | "math mn" | "math ms" | "math mtext" => true,
+    _ => false,
+  }
+}
+
+// Someone forgot </svg>. Closes everything up to the nearest place for HTML, and reads the token there.
 fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
-  while element_namespace(parser, current_node(parser)) != .Html {
+  loop {
+    let node = current_node(parser)
+    if element_namespace(parser, node) == .Html || is_html_integration_point(parser, node) || is_math_text(parser, node) { break }
     let _ = parser.open_elements.try_pop()
   }
   step_in_mode(mut parser, token)

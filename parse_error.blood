@@ -3,9 +3,11 @@ namespace html_parser
 pub enum ParseErrorKind {
   AbruptClosingOfEmptyComment,
   AbsenceOfDigitsInNumericCharacterReference,
+  CdataInHtmlContent,
   CharacterReferenceOutsideUnicodeRange,
   ControlCharacterReference,
   DuplicateAttribute,
+  EofInCdata,
   EofInComment,
   EofInDoctype,
   EofInTag,

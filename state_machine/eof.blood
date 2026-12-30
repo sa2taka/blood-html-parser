@@ -25,6 +25,15 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         reference_errors: move errors,
       }
     },
+    State.CdataSection { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: std.text.from_utf8_lossy(src[at..]) }) } else { .None },
+        error: .Some(html_parser.ParseError { kind: .EofInCdata, at: at }),
+      }
+    },
     // Leaving the attribute name state checks for a duplicate, even at EOF.
     State.AttributeName { at } => {
       let attr_name = html_parser.util.ascii_lower_name(src[at..])

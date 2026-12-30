@@ -358,3 +358,16 @@ test "属性値ではセミコロンのない名前の後が = か英数字な�
   assert_tokens(tokens, [t_start("a", [t_attr("b", "?x=1&copy=2&notit;©")]), .Text("©=2"), .EOF])
   assert errors.len() == 2
 }
+
+test "CDATAは許された場所でだけ文字になる" {
+  let (tokens, errors) = tokenize("<![CDATA[a]]>")
+  assert_tokens(tokens, [.Comment("[CDATA[a]]"), .EOF])
+  assert errors.len() == 1
+
+  let tokenizer = Tokenizer.new()
+  tokenizer.allows_cdata = true
+  let cdata_errors: Vec<ParseError> = []
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("<b>&amp;]")
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
+  assert cdata_errors.is_empty()
+}

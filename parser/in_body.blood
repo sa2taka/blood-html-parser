@@ -24,6 +24,11 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, .. } if name == "form" && !can_open_form(parser) => {},
     // Nor a <select>. There, the second start tag works like an end tag.
     .StartTag { name, .. } if name == "select" && has_in_scope(parser, name, []) => close_element(mut parser, name),
+    .StartTag { name, attrs, is_self_closing } if name == "math" || name == "svg" => {
+      reopen_formatting(mut parser)
+      let ns: html_parser.dom.Namespace = if name == "svg" { .Svg } else { .MathMl }
+      insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
+    },
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
     // </html> may come without </body>, and AfterBody takes it from there.

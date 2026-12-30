@@ -2310,3 +2310,349 @@ test "templateの中の表のformは空で残る" {
     ],
   )
 }
+
+test "svgの中の要素はsvgの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<svg width=1><g><circle/><path>Two</path></g></svg>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <svg svg>",
+      "|         width=\"1\"",
+      "|         <svg g>",
+      "|           <svg circle>",
+      "|           <svg path>",
+      "|             \"Two\"",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "mathの中の要素はmathの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><math><mrow><!--a--><x/>1</mrow></math>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mrow>",
+      "|         <!-- a -->",
+      "|         <math x>",
+      "|         \"1\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じ忘れたsvgはhtmlのタグで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><g>One<p>Two<svg><g></p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg g>",
+      "|         \"One\"",
+      "|     <p>",
+      "|       \"Two\"",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "fontは属性によってsvgを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><font><font color=red>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg font>",
+      "|     <font>",
+      "|       color=\"red\"",
+      "|       \"One\"",
+    ],
+  )
+}
+
+test "svgの中でも外側のhtmlの終了タグは働く" {
+  let (document, _) = parse("<!DOCTYPE html><div><svg><g></x></div>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "svgの中のscriptとstyleの中身はタグとして読む" {
+  let (document, errors) = parse("<!DOCTYPE html><svg><style><a>One</a></style><script>Two</script></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg style>",
+      "|         <svg a>",
+      "|           \"One\"",
+      "|       <svg script>",
+      "|         \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "表の中のsvgは表の前に移しセルの中のsvgは残す" {
+  let (document, _) = parse("<!DOCTYPE html><table><svg><tr></tr></svg><tr><td><svg><td></td></svg>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg tr>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <svg svg>",
+      "|               <svg td>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "svgの中のhtmlの終了タグは外の要素を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><svg><desc></b></p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <svg svg>",
+      "|           <svg desc>",
+      "|             <p>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "mathのmiの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><math><mi>a<b>One</b><mglyph></mglyph><svg></svg></mi><mo><mglyph><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mi>",
+      "|         \"a\"",
+      "|         <b>",
+      "|           \"One\"",
+      "|         <math mglyph>",
+      "|         <svg svg>",
+      "|       <math mo>",
+      "|         <math mglyph>",
+      "|         <p>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "svgのdescとtitleの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</p>Two</desc><title><i>Three</i></title><g>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|         \"Two\"",
+      "|       <svg title>",
+      "|         <i>",
+      "|           \"Three\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "descの中でpが開いていればdescは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</desc><g>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|           <g>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "annotation-xmlはencodingによってhtmlとして読む" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><math><annotation-xml encoding=TEXT/html><p>One</p></annotation-xml><annotation-xml><svg></svg><p>Two",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math annotation-xml>",
+      "|         encoding=\"TEXT/html\"",
+      "|         <p>",
+      "|           \"One\"",
+      "|       <math annotation-xml>",
+      "|         <svg svg>",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "svgの要素と属性の大文字を戻す" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><svg VIEWBOX=1 viewsize=2><linearGradient gradientunits=a></linearGradient><FOREIGNOBJECT><p viewbox=3>One</p></foreignobject><g>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       viewBox=\"1\"",
+      "|       viewsize=\"2\"",
+      "|       <svg linearGradient>",
+      "|         gradientUnits=\"a\"",
+      "|       <svg foreignObject>",
+      "|         <p>",
+      "|           viewbox=\"3\"",
+      "|           \"One\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "mathで大文字に戻すのはdefinitionURLだけ" {
+  let (document, _) = parse("<!DOCTYPE html><math definitionurl=a viewbox=b><clippath>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       definitionURL=\"a\"",
+      "|       viewbox=\"b\"",
+      "|       <math clippath>",
+    ],
+  )
+}
+
+test "svgとmathの属性には名前空間がある" {
+  let (document, _) = parse("<!DOCTYPE html><p xlink:href=a><svg xmlns=b xmlns:xlink=c><a xlink:href=d xml:lang=e xlink:x=f>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       xlink:href=\"a\"",
+      "|       <svg svg>",
+      "|         xmlns xlink=\"c\"",
+      "|         xmlns xmlns=\"b\"",
+      "|         <svg a>",
+      "|           xlink href=\"d\"",
+      "|           xlink:x=\"f\"",
+      "|           xml lang=\"e\"",
+    ],
+  )
+}
+
+test "svgの中のCDATAは文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a<![CDATA[<b>&amp;]]>c<![CDATA[]]><desc><![CDATA[d]]><p><![CDATA[e]]></p></desc></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a<b>&amp;c\"",
+      "|       <svg desc>",
+      "|         \"d\"",
+      "|         <p>",
+      "|           <!-- [CDATA[e]] -->",
+    ],
+  )
+}
+
+test "閉じていないCDATAは最後まで文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><![CDATA[a]]b</svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a]]b</svg>\"",
+    ],
+  )
+}

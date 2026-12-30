@@ -1,0 +1,145 @@
+namespace html_parser.parser
+
+// The tokenizer reads every name in lowercase, but some names in SVG and MathML have uppercase letters.
+
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
+fn svg_element_name(name: str) -> str {
+  match name {
+    "altglyph" => "altGlyph",
+    "altglyphdef" => "altGlyphDef",
+    "altglyphitem" => "altGlyphItem",
+    "animatecolor" => "animateColor",
+    "animatemotion" => "animateMotion",
+    "animatetransform" => "animateTransform",
+    "clippath" => "clipPath",
+    "feblend" => "feBlend",
+    "fecolormatrix" => "feColorMatrix",
+    "fecomponenttransfer" => "feComponentTransfer",
+    "fecomposite" => "feComposite",
+    "feconvolvematrix" => "feConvolveMatrix",
+    "fediffuselighting" => "feDiffuseLighting",
+    "fedisplacementmap" => "feDisplacementMap",
+    "fedistantlight" => "feDistantLight",
+    "fedropshadow" => "feDropShadow",
+    "feflood" => "feFlood",
+    "fefunca" => "feFuncA",
+    "fefuncb" => "feFuncB",
+    "fefuncg" => "feFuncG",
+    "fefuncr" => "feFuncR",
+    "fegaussianblur" => "feGaussianBlur",
+    "feimage" => "feImage",
+    "femerge" => "feMerge",
+    "femergenode" => "feMergeNode",
+    "femorphology" => "feMorphology",
+    "feoffset" => "feOffset",
+    "fepointlight" => "fePointLight",
+    "fespecularlighting" => "feSpecularLighting",
+    "fespotlight" => "feSpotLight",
+    "fetile" => "feTile",
+    "feturbulence" => "feTurbulence",
+    "foreignobject" => "foreignObject",
+    "glyphref" => "glyphRef",
+    "lineargradient" => "linearGradient",
+    "radialgradient" => "radialGradient",
+    "textpath" => "textPath",
+    _ => name.clone(),
+  }
+}
+
+// Fixes the names, and gives a namespace to the ones that have one, such as xlink:href.
+fn foreign_attrs(ns: html_parser.dom.Namespace, attrs: Vec<html_parser.Attr>) -> Vec<html_parser.Attr> {
+  let adjusted: Vec<html_parser.Attr> = []
+  for attr in attrs {
+    let (attr_ns, name) = attr_namespace(attr.name)
+    let name = match ns {
+      .Svg => svg_attr_name(name),
+      .MathMl if name == "definitionurl" => "definitionURL",
+      _ => name,
+    }
+    adjusted.push(html_parser.Attr { name: move name, value: attr.value.clone(), ns: attr_ns })
+  }
+  adjusted
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#adjust-foreign-attributes
+fn attr_namespace(name: str) -> (html_parser.AttrNamespace, str) {
+  match name {
+    "xlink:actuate" => (.XLink, "actuate"),
+    "xlink:arcrole" => (.XLink, "arcrole"),
+    "xlink:href" => (.XLink, "href"),
+    "xlink:role" => (.XLink, "role"),
+    "xlink:show" => (.XLink, "show"),
+    "xlink:title" => (.XLink, "title"),
+    "xlink:type" => (.XLink, "type"),
+    "xml:lang" => (.Xml, "lang"),
+    "xml:space" => (.Xml, "space"),
+    "xmlns" => (.Xmlns, "xmlns"),
+    "xmlns:xlink" => (.Xmlns, "xlink"),
+    _ => (.None, name.clone()),
+  }
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#adjust-svg-attributes
+fn svg_attr_name(name: str) -> str {
+  match name {
+    "attributename" => "attributeName",
+    "attributetype" => "attributeType",
+    "basefrequency" => "baseFrequency",
+    "baseprofile" => "baseProfile",
+    "calcmode" => "calcMode",
+    "clippathunits" => "clipPathUnits",
+    "diffuseconstant" => "diffuseConstant",
+    "edgemode" => "edgeMode",
+    "filterunits" => "filterUnits",
+    "glyphref" => "glyphRef",
+    "gradienttransform" => "gradientTransform",
+    "gradientunits" => "gradientUnits",
+    "kernelmatrix" => "kernelMatrix",
+    "kernelunitlength" => "kernelUnitLength",
+    "keypoints" => "keyPoints",
+    "keysplines" => "keySplines",
+    "keytimes" => "keyTimes",
+    "lengthadjust" => "lengthAdjust",
+    "limitingconeangle" => "limitingConeAngle",
+    "markerheight" => "markerHeight",
+    "markerunits" => "markerUnits",
+    "markerwidth" => "markerWidth",
+    "maskcontentunits" => "maskContentUnits",
+    "maskunits" => "maskUnits",
+    "numoctaves" => "numOctaves",
+    "pathlength" => "pathLength",
+    "patterncontentunits" => "patternContentUnits",
+    "patterntransform" => "patternTransform",
+    "patternunits" => "patternUnits",
+    "pointsatx" => "pointsAtX",
+    "pointsaty" => "pointsAtY",
+    "pointsatz" => "pointsAtZ",
+    "preservealpha" => "preserveAlpha",
+    "preserveaspectratio" => "preserveAspectRatio",
+    "primitiveunits" => "primitiveUnits",
+    "refx" => "refX",
+    "refy" => "refY",
+    "repeatcount" => "repeatCount",
+    "repeatdur" => "repeatDur",
+    "requiredextensions" => "requiredExtensions",
+    "requiredfeatures" => "requiredFeatures",
+    "specularconstant" => "specularConstant",
+    "specularexponent" => "specularExponent",
+    "spreadmethod" => "spreadMethod",
+    "startoffset" => "startOffset",
+    "stddeviation" => "stdDeviation",
+    "stitchtiles" => "stitchTiles",
+    "surfacescale" => "surfaceScale",
+    "systemlanguage" => "systemLanguage",
+    "tablevalues" => "tableValues",
+    "targetx" => "targetX",
+    "targety" => "targetY",
+    "textlength" => "textLength",
+    "viewbox" => "viewBox",
+    "viewtarget" => "viewTarget",
+    "xchannelselector" => "xChannelSelector",
+    "ychannelselector" => "yChannelSelector",
+    "zoomandpan" => "zoomAndPan",
+    _ => name.clone(),
+  }
+}

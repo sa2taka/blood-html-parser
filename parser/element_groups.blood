@@ -134,7 +134,6 @@ fn is_void(name: str) -> bool {
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#special
-// TODO: some MathML and SVG elements are special too
 fn is_special(name: str) -> bool {
   match name {
     "address"
@@ -220,6 +219,22 @@ fn is_special(name: str) -> bool {
     | "ul"
     | "wbr"
     | "xmp" => true,
+    _ => is_foreign_limit(name),
+  }
+}
+
+// The elements of SVG and MathML that can have HTML inside. That HTML does not reach outside of them.
+fn is_foreign_limit(name: str) -> bool {
+  match name {
+    "math mi"
+    | "math mo"
+    | "math mn"
+    | "math ms"
+    | "math mtext"
+    | "math annotation-xml"
+    | "svg foreignObject"
+    | "svg desc"
+    | "svg title" => true,
     _ => false,
   }
 }
@@ -248,10 +263,9 @@ fn is_table_scope_limit(name: str) -> bool {
   name == "html" || name == "table" || name == "template"
 }
 
-// TODO: some MathML and SVG elements are limits too
 fn is_scope_limit(name: str) -> bool {
   match name {
     "applet" | "caption" | "html" | "table" | "td" | "th" | "marquee" | "object" | "select" | "template" => true,
-    _ => false,
+    _ => is_foreign_limit(name),
   }
 }

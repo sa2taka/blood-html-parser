@@ -3,6 +3,10 @@ namespace html_parser.parser
 fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
   // TODO: <title>, <style>, <script>, <noscript>, <noframes> and <template>
 
+  if is_ignored_before_body(token) || token is .StartTag { name, .. } && name == "head" {
+    return false
+  }
+
   if token is .Comment(text) {
     insert_comment(mut parser, text)
     return false

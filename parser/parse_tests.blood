@@ -666,3 +666,35 @@ test "headの終了タグの後のmetaもheadに入る" {
     ],
   )
 }
+
+test "bodyより前の余計な終了タグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html></p><html lang=ja></p><head></p><meta></head></p><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|     <meta>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "2つ目のDOCTYPEやheadは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><!DOCTYPE foo><html><!DOCTYPE foo><head><head id=a></head><head></head><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}

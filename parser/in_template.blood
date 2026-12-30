@@ -16,10 +16,7 @@ fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
     .EndTag { name } if name == "template" => in_head(mut parser, token),
     .EndTag { .. } => false,
     // Closes the templates that are still open, one at a time.
-    .EOF => {
-      close_template(mut parser)
-      true
-    },
+    .EOF => close_template(mut parser),
   }
 }
 
@@ -41,15 +38,18 @@ fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
   parser.template_modes.push(.InTemplate)
 }
 
-fn close_template(mut parser: Parser) {
-  if !is_in_template(parser) { return }
+// Returns whether there was one to close.
+fn close_template(mut parser: Parser) -> bool {
+  if !parser.open_elements.any({ open => element_name(parser, open) == "template" }) { return false }
   close_element(mut parser, "template")
   clear_to_marker(mut parser)
   let _ = parser.template_modes.try_pop()
   reset_mode(mut parser)
+  true
 }
 
 // Each open <template> has one mode, so there is no need to look through the open elements.
+// A fragment for a <template> also has one, although no <template> is open.
 fn is_in_template(parser: Parser) -> bool {
   !parser.template_modes.is_empty()
 }

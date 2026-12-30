@@ -1,0 +1,28 @@
+namespace html_parser.parser
+
+// The element that a fragment is for. The same HTML is not read the same way inside <tr> as inside <div>.
+pub struct FragmentContext {
+  pub name: str,
+  pub ns: html_parser.dom.Namespace = .Html,
+  pub attrs: Vec<html_parser.Attr> = [],
+  // The one of the document that the element is in.
+  pub quirks_mode: html_parser.dom.QuirksMode = .NoQuirks,
+}
+
+// Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
+// srcはUTF-8のバイト列であることを前提とする
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
+pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new()
+  parser.document.quirks_mode = context.quirks_mode
+
+  // Neither of these is in the document. <html> is there because the rules count on it always being open.
+  let element = parser.document.create_element(context.name, context.ns, context.attrs.clone())
+  let html = parser.document.create_element("html", .Html, [])
+  parser.context = .Some(element)
+  parser.open_elements.push(html)
+  if context.name == "template" && context.ns == .Html { parser.template_modes.push(.InTemplate) }
+
+  reset_mode(mut parser)
+  run(move parser, src)
+}

@@ -2,7 +2,11 @@ namespace html_parser.parser
 
 // srcはUTF-8のバイト列であることを前提とする
 pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let parser = Parser.new()
+  run(Parser.new(), src)
+}
+
+fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = move initial
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {

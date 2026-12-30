@@ -1,0 +1,78 @@
+namespace html_parser.parser
+
+priv fn assert_fragment(context: FragmentContext, src: [u8], lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let (document, _) = parse_fragment(src, context)
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "断片には html も head も body も作らない" {
+  assert_fragment(
+    FragmentContext { name: "div" },
+    "One<p>Two<p>Three<!--a-->",
+    [
+      "| \"One\"",
+      "| <p>",
+      "|   \"Two\"",
+      "| <p>",
+      "|   \"Three\"",
+      "|   <!-- a -->",
+    ],
+  )
+  assert_fragment(FragmentContext { name: "div" }, "", [])
+}
+
+test "同じ断片でも入れる要素によって読み方が変わる" {
+  assert_fragment(FragmentContext { name: "div" }, "<td>One</td>", ["| \"One\""])
+  assert_fragment(FragmentContext { name: "tr" }, "<td>One</td>", ["| <td>", "|   \"One\""])
+  assert_fragment(
+    FragmentContext { name: "tbody" },
+    "<td>One</td>",
+    ["| <tr>", "|   <td>", "|     \"One\""],
+  )
+}
+
+test "断片の外にある要素は閉じない" {
+  assert_fragment(FragmentContext { name: "td" }, "One</td></table><td>Two", ["| \"OneTwo\""])
+  assert_fragment(FragmentContext { name: "p" }, "One</div>Two", ["| \"OneTwo\""])
+}
+
+test "htmlの断片は head と body を補う" {
+  assert_fragment(
+    FragmentContext { name: "html" },
+    "<title>a</title>One</body><!--b-->",
+    [
+      "| <head>",
+      "|   <title>",
+      "|     \"a\"",
+      "| <body>",
+      "|   \"One\"",
+      "| <!-- b -->",
+    ],
+  )
+}
+
+test "tableがない断片では表に入らないものを最後に入れる" {
+  assert_fragment(
+    FragmentContext { name: "tbody" },
+    "<tr>One<td>Two",
+    ["| <tr>", "|   <td>", "|     \"Two\"", "| \"One\""],
+  )
+}
+
+test "templateの断片は最初のタグで読み方が決まる" {
+  assert_fragment(FragmentContext { name: "template" }, "<td>One", ["| <td>", "|   \"One\""])
+  assert_fragment(FragmentContext { name: "template" }, "One</template>Two", ["| \"OneTwo\""])
+}
+
+test "互換モードの文書に入れる断片" {
+  assert_fragment(FragmentContext { name: "div" }, "<p><table>", ["| <p>", "| <table>"])
+  assert_fragment(
+    FragmentContext { name: "div", quirks_mode: .Quirks },
+    "<p><table>",
+    ["| <p>", "|   <table>"],
+  )
+}

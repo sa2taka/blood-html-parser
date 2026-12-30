@@ -346,3 +346,15 @@ test "文字参照のエラーの位置は&の位置" {
   assert errors.len() == 3
   assert errors[0].at == 1 && errors[1].at == 6 && errors[2].at == 13
 }
+
+test "属性値の中の文字参照" {
+  let (tokens, errors) = tokenize("<a b=\"1&amp;2\" c='&#60;' d=&gt; e=&lt;>")
+  assert_tokens(tokens, [t_start("a", [t_attr("b", "1&2"), t_attr("c", "<"), t_attr("d", ">"), t_attr("e", "<")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "属性値ではセミコロンのない名前の後が = か英数字なら文字参照にしない" {
+  let (tokens, errors) = tokenize("<a b='?x=1&copy=2&notit;&copy'>&copy=2")
+  assert_tokens(tokens, [t_start("a", [t_attr("b", "?x=1&copy=2&notit;©")]), .Text("©=2"), .EOF])
+  assert errors.len() == 2
+}

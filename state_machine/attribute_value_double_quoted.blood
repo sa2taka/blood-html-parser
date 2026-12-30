@@ -9,15 +9,15 @@ pub fn attribute_value_double_quoted(
 {
   let c = str[pos]
 
-  // TODO: ampersand
-
   if c == '"' {
+    let errors: Vec<html_parser.ParseError> = []
     return StepResult {
       next: State.AfterAttributeValueQuoted { at: pos + 1 },
-      tag_draft: html_parser.state_machine.util.set_current_attr_value(move tag_draft, str[at..pos]),
+      tag_draft: html_parser.state_machine.util.set_current_attr_value(move tag_draft, str[at..pos], at, mut errors),
       is_reconsume: false,
       token: .None,
       error: .None,
+      reference_errors: move errors,
     }
   }
 

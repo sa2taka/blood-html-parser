@@ -4,12 +4,14 @@ namespace html_parser.state_machine.util
 fn set_current_attr_value(
   move tag_draft: Option<html_parser.TagDraft>,
   raw_value: [u8],
+  at: u64,
+  mut errors: Vec<html_parser.ParseError>,
 ) -> Option<html_parser.TagDraft>
 {
   match move tag_draft {
     .Some(draft) => {
       let next_draft = move draft
-      next_draft.attrs[next_draft.attrs.len() - 1].value = std.text.from_utf8_lossy(raw_value)
+      next_draft.attrs[next_draft.attrs.len() - 1].value = html_parser.character_reference.decode(raw_value, at, true, mut errors)
       .Some(move next_draft)
     },
     .None => .None,

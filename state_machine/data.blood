@@ -4,7 +4,7 @@ pub fn data(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
   if c == '<' {
     let errors: Vec<html_parser.ParseError> = []
-    let text = html_parser.character_reference.decode(str[at..pos], at, mut errors)
+    let text = html_parser.character_reference.decode(str[at..pos], at, false, mut errors)
     return StepResult {
       next: State.TagOpen { at: pos + 1 },
       tag_draft: .None,

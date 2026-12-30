@@ -4,7 +4,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
   match state {
     State.Data { at } => {
       let errors: Vec<html_parser.ParseError> = []
-      let text = html_parser.character_reference.decode(src[at..], at, mut errors)
+      let text = html_parser.character_reference.decode(src[at..], at, false, mut errors)
       return StepResult {
         next: state,
         tag_draft: .None,

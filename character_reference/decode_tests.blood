@@ -4,7 +4,7 @@ priv fn assert_decoded(raw: str, expected: str, error_count: u64)
   needs { std.test.Asserts }
 {
   let errors: Vec<html_parser.ParseError> = []
-  let decoded = decode(raw, 0, mut errors)
+  let decoded = decode(raw, 0, false, mut errors)
   std.test.assert_msg(decoded == expected, "\nleft:  $decoded\nright: $expected")
   std.test.assert_msg(errors.len() == error_count, "$raw: ${errors.len()} errors, expected $error_count")
 }

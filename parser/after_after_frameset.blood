@@ -3,9 +3,9 @@ namespace html_parser.parser
 // After </html> in a page with <frameset>.
 fn after_after_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Comment(text) => {
+    .Comment(_) | .ProcessingInstruction { .. } => {
       let root = parser.document.root()
-      insert_comment_into(mut parser, root, text)
+      insert_comment_into(mut parser, root, token)
       false
     },
     .Text(text) => {

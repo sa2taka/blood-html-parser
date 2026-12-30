@@ -4,7 +4,7 @@ namespace html_parser.parser
 fn in_head_noscript(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Doctype { .. } => false,
-    .Comment(_) => in_head(mut parser, token),
+    .Comment(_) | .ProcessingInstruction { .. } => in_head(mut parser, token),
     .Text(text) if is_all_whitespace(text) => in_head(mut parser, token),
     .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
     .StartTag { name, .. } if name == "head" || name == "noscript" => false,

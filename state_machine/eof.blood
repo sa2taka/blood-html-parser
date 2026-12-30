@@ -88,6 +88,18 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         error: .None,
       }
     },
+    State.ProcessingInstruction { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let token = util.processing_instruction_token(src[at..], at, true, mut errors)
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: move token,
+        error: .None,
+        inner_errors: move errors,
+      }
+    },
     // Same as any other bogus comment, but the error is not reported yet.
     State.MarkupDeclarationOpen { at } => {
       return StepResult {

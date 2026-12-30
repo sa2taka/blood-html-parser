@@ -271,9 +271,24 @@ test "コメントもどき ハイフン1つ" {
   assert errors.len() == 1
 }
 
-test "コメントもどき ?" {
-  let (tokens, errors) = tokenize("<?x>")
-  assert_tokens(tokens, [.Comment("?x"), .EOF])
+test "処理命令" {
+  let (tokens, errors) = tokenize("<?x><?X-1 a b??>")
+  assert_tokens(
+    tokens,
+    [.ProcessingInstruction { target: "x", data: "" }, .ProcessingInstruction { target: "X-1", data: "a b?" }, .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "処理命令になりきれないものはコメント" {
+  let (tokens, errors) = tokenize("<?><?1><?x:y><?xml version='1.0'?>")
+  assert_tokens(tokens, [.Comment("?"), .Comment("?1"), .Comment("?x:y"), .Comment("?xml version='1.0'?"), .EOF])
+  assert errors.len() == 4
+}
+
+test "閉じない処理命令は捨てる" {
+  let (tokens, errors) = tokenize("a<?x y")
+  assert_tokens(tokens, [.Text("a"), .EOF])
   assert errors.len() == 1
 }
 

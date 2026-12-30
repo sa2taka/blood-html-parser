@@ -1,6 +1,6 @@
 namespace html_parser.state_machine
 
-// Something that looks like markup but isn't, such as `<?x>`. Only '>' closes it.
+// Something that looks like markup but isn't, such as `<!x>`. Only '>' closes it.
 pub fn bogus_comment(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
 

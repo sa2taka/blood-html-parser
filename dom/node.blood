@@ -24,6 +24,8 @@ pub enum NodeData {
   Element { name: str, ns: Namespace, attrs: Vec<html_parser.Attr> },
   Text { value: str },
   Comment { value: str },
+  // `<?target data?>`, a note for programs that read the page.
+  ProcessingInstruction { target: str, data: str },
   // Holds the content of a <template>. It has no parent, so walking the document does not find it.
   Fragment,
 }

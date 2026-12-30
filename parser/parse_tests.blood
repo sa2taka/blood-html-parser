@@ -2870,3 +2870,41 @@ test "headより前の改ページ文字も捨てる" {
   )
   assert errors.is_empty()
 }
+
+test "処理命令はコメントと同じ場所に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><?a 1?><html><?b 2?><p><?c 3?><table><?d 4?></table></body><?e 5?></html><?f 6?>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <?a 1?>",
+      "| <html>",
+      "|   <?b 2?>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <?c 3?>",
+      "|     <table>",
+      "|       <?d 4?>",
+      "|   <?e 5?>",
+      "| <?f 6?>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "XML宣言はコメントになり互換モードを変えない" {
+  let (document, _) = parse("<?xml version=\"1.0\"?><!DOCTYPE html><svg><?a?></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!-- ?xml version=\"1.0\"? -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <?a ?>",
+    ],
+  )
+}

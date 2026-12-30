@@ -8,7 +8,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
       if !is_all_whitespace(text) { parser.frameset_ok = false }
       insert_text(mut parser, text)
     },
-    .Comment(text) => insert_comment(mut parser, text),
+    .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, attrs, .. } if is_only_html(name, attrs) => return leave_foreign_content(mut parser, token),
     .EndTag { name } if name == "br" || name == "p" => return leave_foreign_content(mut parser, token),
     .StartTag { name, attrs, is_self_closing } => {

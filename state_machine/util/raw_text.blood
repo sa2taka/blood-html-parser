@@ -15,9 +15,9 @@ fn raw_text_token(
   .Some(
     html_parser.Token.Text {
       value: if has_references {
-        html_parser.character_reference.decode(raw, at, false, mut errors)
+        html_parser.util.replace_nul(html_parser.character_reference.decode(raw, at, false, mut errors))
       } else {
-        std.text.from_utf8_lossy(raw)
+        html_parser.util.source_text_without_nul(raw, at, mut errors)
       },
     },
   )

@@ -271,9 +271,24 @@ test "コメントもどき ハイフン1つ" {
   assert errors.len() == 1
 }
 
-test "コメントもどき ?" {
-  let (tokens, errors) = tokenize("<?x>")
-  assert_tokens(tokens, [.Comment("?x"), .EOF])
+test "処理命令" {
+  let (tokens, errors) = tokenize("<?x><?X-1 a b??>")
+  assert_tokens(
+    tokens,
+    [.ProcessingInstruction { target: "x", data: "" }, .ProcessingInstruction { target: "X-1", data: "a b?" }, .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "処理命令になりきれないものはコメント" {
+  let (tokens, errors) = tokenize("<?><?1><?x:y><?xml version='1.0'?>")
+  assert_tokens(tokens, [.Comment("?"), .Comment("?1"), .Comment("?x:y"), .Comment("?xml version='1.0'?"), .EOF])
+  assert errors.len() == 4
+}
+
+test "閉じない処理命令は捨てる" {
+  let (tokens, errors) = tokenize("a<?x y")
+  assert_tokens(tokens, [.Text("a"), .EOF])
   assert errors.len() == 1
 }
 
@@ -422,4 +437,82 @@ test "CDATAは許された場所でだけ文字になる" {
   assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("<b>&amp;]")
   assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
   assert cdata_errors.is_empty()
+}
+
+test "末尾の < と </ は文字として残る" {
+  let (tokens, errors) = tokenize("a<")
+  assert_tokens(tokens, [.Text("a<"), .EOF])
+  assert errors.len() == 1
+
+  let (tokens, errors) = tokenize("a</")
+  assert_tokens(tokens, [.Text("a</"), .EOF])
+  assert errors.len() == 1
+}
+
+test "名前が英字で始まらない終了タグはコメント" {
+  let (tokens, errors) = tokenize("</ p></#>")
+  assert_tokens(tokens, [.Comment(" p"), .Comment("#"), .EOF])
+  assert errors.len() == 2
+}
+
+test "名前のない終了タグは捨てる" {
+  let (tokens, errors) = tokenize("a</>b")
+  assert_tokens(tokens, [.Text("ab"), .EOF])
+  assert errors.len() == 1
+}
+
+test "改行はすべてLFになる" {
+  let (tokens, errors) = tokenize("a\r\nb\rc\n\r\n<p\r\na='d\r\ne'\rb=f\r\n>")
+  assert_tokens(
+    tokens,
+    [.Text("a\nb\nc\n\n"), t_start("p", [t_attr("a", "d\ne"), t_attr("b", "f")]), .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "コメントやraw textの改行もLFになる" {
+  let (tokens, _) = tokenize("<!--a\r\nb--><!a\rb><!DOCTYPE html PUBLIC 'a\r\nb'>")
+  assert_tokens(tokens, [.Comment("a\nb"), .Comment("a\nb"), t_doctype_ids(.Some("a\nb"), .None, false), .EOF])
+  assert_tokens(tokenize_raw_text("script", "a\r\nb</script>"), [.Text("a\nb"), .EndTag("script"), .EOF])
+}
+
+test "文字参照で書いたCRはそのまま残る" {
+  let (tokens, _) = tokenize("a&#13;\nb")
+  assert_tokens(tokens, [.Text("a\r\nb"), .EOF])
+}
+
+test "エラーの位置は改行をそろえる前の位置" {
+  let (_, errors) = tokenize("a\r\n</>")
+  assert errors[0].at == 5
+}
+
+test "改ページ文字も空白" {
+  let (tokens, errors) = tokenize("<p\u{c}a\u{c}=\u{c}b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "NULは本文のほかでは置き換える" {
+  let (tokens, errors) = tokenize("<p\u{0} a\u{0}='\u{0}'><!--\u{0}--><!\u{0}><?x \u{0}><!DOCTYPE \u{0}>")
+  assert_tokens(
+    tokens,
+    [
+      t_start("p\u{fffd}", [t_attr("a\u{fffd}", "\u{fffd}")]),
+      .Comment("\u{fffd}"),
+      .Comment("\u{fffd}"),
+      .ProcessingInstruction { target: "x", data: "\u{fffd}" },
+      t_doctype("\u{fffd}", false),
+      .EOF,
+    ],
+  )
+  // 7 for the characters, and 1 for the bogus comment
+  assert errors.len() == 8
+  assert_tokens(tokenize_raw_text("title", "\u{0}</title>"), [.Text("\u{fffd}"), .EndTag("title"), .EOF])
+}
+
+test "本文のNULはそのままパーサーに渡す" {
+  let (tokens, errors) = tokenize("a\u{0}b")
+  assert_tokens(tokens, [.Text("a\u{0}b"), .EOF])
+  assert errors.len() == 1
+  assert errors[0].at == 1
 }

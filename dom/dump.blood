@@ -25,6 +25,7 @@ pub fn Document.dump(document: Document) -> str {
       },
       .Text { value } => lines.push("$indent\"$value\""),
       .Comment { value } => lines.push("$indent<!-- $value -->"),
+      .ProcessingInstruction { target, data } => lines.push("$indent<?$target $data?>"),
       .Fragment => lines.push("${indent}content"),
     }
     push_children(mut rest, document, id, depth + 1)

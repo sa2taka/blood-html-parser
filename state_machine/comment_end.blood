@@ -6,12 +6,15 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
 
   // Only the last two hyphens belong to the closing `-->`.
   if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
+    let text = html_parser.util.source_text_without_nul(str[at..pos - 2], at, mut errors)
     return StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
-      token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(str[at..pos - 2]) }),
+      token: .Some(html_parser.Token.Comment { value: move text }),
       error: .None,
+      inner_errors: move errors,
     }
   }
 

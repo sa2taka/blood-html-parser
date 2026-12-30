@@ -23,7 +23,7 @@ fn around_frames(mut parser: Parser, token: html_parser.Token) -> bool {
       let whitespace = keep_whitespace(text)
       if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
     },
-    .Comment(text) => insert_comment(mut parser, text),
+    .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
     .StartTag { name, .. } if name == "noframes" => return in_head(mut parser, token),
     _ => {},

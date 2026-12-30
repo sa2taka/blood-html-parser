@@ -9,15 +9,16 @@ fn decode(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parser.Pa
   let i: u64 = 0
   while i < raw.len() {
     if raw[i] == '&' && read_reference(raw[i + 1..], at + i, is_attribute, mut errors) is .Some((value, len)) {
-      decoded.push(std.text.from_utf8_lossy(raw[copied..i]))
+      decoded.push(html_parser.util.source_text(raw[copied..i]))
       decoded.push(value)
       i += 1 + len
       copied = i
     } else {
+      if raw[i] == 0 { errors.push(html_parser.ParseError { kind: .UnexpectedNullCharacter, at: at + i }) }
       i += 1
     }
   }
-  decoded.push(std.text.from_utf8_lossy(raw[copied..]))
+  decoded.push(html_parser.util.source_text(raw[copied..]))
   decoded
 }
 

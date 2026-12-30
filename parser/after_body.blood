@@ -3,9 +3,9 @@ namespace html_parser.parser
 // After </body>. <body> and <html> are still open, so going back to InBody is enough to continue the page.
 fn after_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Comment(text) => {
+    .Comment(_) | .ProcessingInstruction { .. } => {
       let html = parser.open_elements[0]
-      insert_comment_into(mut parser, html, text)
+      insert_comment_into(mut parser, html, token)
       false
     },
     .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),

@@ -5,8 +5,8 @@ fn before_html(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
-  if token is .Comment(text) {
-    insert_comment(mut parser, text)
+  if token is .Comment(_) | .ProcessingInstruction { .. } {
+    insert_comment(mut parser, token)
     return false
   }
 

@@ -9,8 +9,8 @@ fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return in_body(mut parser, token)
   }
 
-  if token is .Comment(text) {
-    insert_comment(mut parser, text)
+  if token is .Comment(_) | .ProcessingInstruction { .. } {
+    insert_comment(mut parser, token)
     return false
   }
 

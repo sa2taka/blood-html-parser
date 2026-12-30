@@ -99,12 +99,19 @@ fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
   if index > 0 { .Some(children[index - 1]) } else { .None }
 }
 
-fn insert_comment(mut parser: Parser, value: str) {
-  let comment = parser.document.create_comment(value)
-  insert_node(mut parser, comment)
+fn insert_comment(mut parser: Parser, token: html_parser.Token) {
+  if create_comment(mut parser, token) is .Some(comment) { insert_node(mut parser, comment) }
 }
 
-fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, value: str) {
-  let comment = parser.document.create_comment(value)
-  parser.document.append(parent, comment)
+fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token: html_parser.Token) {
+  if create_comment(mut parser, token) is .Some(comment) { parser.document.append(parent, comment) }
+}
+
+// Also for processing instructions, which go to the same places as comments.
+fn create_comment(mut parser: Parser, token: html_parser.Token) -> Option<html_parser.dom.NodeId> {
+  match token {
+    .Comment(text) => .Some(parser.document.create_comment(text)),
+    .ProcessingInstruction { target, data } => .Some(parser.document.create_processing_instruction(target, data)),
+    _ => .None,
+  }
 }

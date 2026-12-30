@@ -3,6 +3,8 @@ namespace html_parser.parser
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => {
+      let text = html_parser.util.remove_nul(text)
+      if text.is_empty() { return false }
       if !is_all_whitespace(text) { parser.frameset_ok = false }
       reopen_formatting(mut parser)
       insert_text(mut parser, text)
@@ -33,7 +35,7 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
       insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
     },
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
-    .Comment(text) => insert_comment(mut parser, text),
+    .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     // </html> may come without </body>, and AfterBody takes it from there.
     .EndTag { name } if (name == "body" || name == "html") && has_in_scope(parser, "body", []) => {
       parser.mode = .AfterBody

@@ -2853,3 +2853,91 @@ test "準標準モードでは表がpの外に出る" {
   )
   assert errors.is_empty()
 }
+
+test "headより前の改ページ文字も捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\u{c}<head>\u{c}</head>\u{c}<p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\u{c}\"",
+      "|   \"\u{c}\"",
+      "|   <body>",
+      "|     <p>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "処理命令はコメントと同じ場所に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><?a 1?><html><?b 2?><p><?c 3?><table><?d 4?></table></body><?e 5?></html><?f 6?>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <?a 1?>",
+      "| <html>",
+      "|   <?b 2?>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <?c 3?>",
+      "|     <table>",
+      "|       <?d 4?>",
+      "|   <?e 5?>",
+      "| <?f 6?>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "XML宣言はコメントになり互換モードを変えない" {
+  let (document, _) = parse("<?xml version=\"1.0\"?><!DOCTYPE html><svg><?a?></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!-- ?xml version=\"1.0\"? -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <?a ?>",
+    ],
+  )
+}
+
+test "本文のNULは消える" {
+  let (document, _) = parse("<!DOCTYPE html><p>a\u{0}b<table>\u{0}<tr>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"ab\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "svgの中のNULは置き換える" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a\u{0}")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a\u{fffd}\"",
+    ],
+  )
+}

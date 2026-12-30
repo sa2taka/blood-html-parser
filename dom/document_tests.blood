@@ -185,3 +185,9 @@ test "DOCTYPEの識別子はあるときだけ出す" {
   document.append(document.root(), document.create_doctype("html", "", "b"))
   assert document.dump() == "| <!DOCTYPE html>\n| <!DOCTYPE html \"a\" \"\">\n| <!DOCTYPE html \"\" \"b\">"
 }
+
+test "処理命令を出す" {
+  let document = Document.new()
+  document.append(document.root(), document.create_processing_instruction("a", "b c"))
+  assert document.dump() == "| <?a b c?>"
+}

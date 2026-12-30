@@ -8,7 +8,7 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
       parser.mode = .InTableText
       return true
     },
-    .Comment(text) => insert_comment(mut parser, text),
+    .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .Doctype { .. } => {},
     .StartTag { name, attrs, .. } => return start_tag_in_table(mut parser, token, name, attrs),
     .EndTag { name } if name == "table" => {

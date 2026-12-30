@@ -7,6 +7,8 @@ pub struct FragmentContext {
   pub attrs: Vec<html_parser.Attr> = [],
   // The one of the document that the element is in.
   pub quirks_mode: html_parser.dom.QuirksMode = .NoQuirks,
+  // Whether the element is inside a <form>, which cannot have another one in it.
+  pub is_in_form: bool = false,
 }
 
 // Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
@@ -22,6 +24,8 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
   parser.context = .Some(element)
   parser.open_elements.push(html)
   if context.name == "template" && context.ns == .Html { parser.template_modes.push(.InTemplate) }
+  // Any element will do here. It only has to be one that is not open.
+  if context.is_in_form || (context.name == "form" && context.ns == .Html) { parser.form = .Some(element) }
 
   // The end tag of the element is not in the fragment, so nothing ends the text.
   if context.ns == .Html && (is_raw_text(context.name) || context.name == "plaintext") {
@@ -30,4 +34,8 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
 
   reset_mode(mut parser)
   run(move parser, src)
+}
+
+fn is_fragment_for(parser: Parser, name: str) -> bool {
+  parser.context is .Some(context) && element_name(parser, context) == name
 }

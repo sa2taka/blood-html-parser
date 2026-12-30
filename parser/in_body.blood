@@ -27,6 +27,8 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EOF if is_in_template(parser) => return in_template(mut parser, token),
     .StartTag { name, .. } if name == "form" && !can_open_form(parser) => {},
+    // A fragment for a <select> cannot close it, so these two are dropped.
+    .StartTag { name, .. } if (name == "select" || name == "input") && is_fragment_for(parser, "select") => {},
     // Nor a <select>. There, the second start tag works like an end tag.
     .StartTag { name, .. } if name == "select" && has_in_scope(parser, name, []) => close_element(mut parser, name),
     .StartTag { name, attrs, is_self_closing } if name == "math" || name == "svg" => {

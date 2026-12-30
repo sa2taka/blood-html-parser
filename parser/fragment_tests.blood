@@ -107,3 +107,29 @@ test "svgの中でもHTMLに戻る場所の断片はHTML" {
   )
   assert_fragment(FragmentContext { name: "annotation-xml", ns: .MathMl }, "<a>", ["| <math a>"])
 }
+
+test "selectの断片では select と input を捨てる" {
+  assert_fragment(
+    FragmentContext { name: "select" },
+    "<option>One<select><input><option>Two",
+    ["| <option>", "|   \"One\"", "| <option>", "|   \"Two\""],
+  )
+}
+
+test "formの中の断片では form を捨てる" {
+  assert_fragment(FragmentContext { name: "form" }, "<form><p>", ["| <p>"])
+  assert_fragment(FragmentContext { name: "div", is_in_form: true }, "<form><p>", ["| <p>"])
+  assert_fragment(FragmentContext { name: "div" }, "<form><p>", ["| <form>", "|   <p>"])
+}
+
+test "framesetの断片は終わらない" {
+  assert_fragment(
+    FragmentContext { name: "frameset" },
+    "</frameset><frame><frameset></frameset><frame>",
+    ["| <frame>", "| <frameset>", "| <frame>"],
+  )
+}
+
+test "htmlの断片はhtmlの終了タグの後もhtmlの中" {
+  assert_fragment(FragmentContext { name: "html" }, "</body></html><!--a-->", ["| <head>", "| <body>", "| <!-- a -->"])
+}

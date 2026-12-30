@@ -21,6 +21,12 @@ fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, name: str) {
   tokenizer.raw_text_name = name.clone()
 }
 
+// Reads everything that follows as text. Call this just after <plaintext>.
+fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer) {
+  tokenizer.state = .Plaintext { at: tokenizer.pos }
+  tokenizer.raw_text_name = "plaintext"
+}
+
 // Returns EOF at the end, and again after that. Text may come in several pieces.
 fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseError>) -> Token {
   while tokenizer.pos < src.len() {

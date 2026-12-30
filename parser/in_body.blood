@@ -20,6 +20,8 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, .. } if name == "head" || is_table_part(name) => {},
     // A form cannot be inside another.
     .StartTag { name, .. } if name == "form" && parser.form.is_some() => {},
+    // Nor a <select>. There, the second start tag works like an end tag.
+    .StartTag { name, .. } if name == "select" && has_in_scope(parser, name, []) => close_element(mut parser, name),
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
     // </html> may come without </body>, and AfterBody takes it from there.
@@ -33,9 +35,25 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   false
 }
 
+// <option> and <optgroup> close the ones before them. Inside <select>, they also close a <p> or <li> in between.
+fn close_previous_option(mut parser: Parser, name: str) {
+  if has_in_scope(parser, "select", []) {
+    // An <option> can be inside an <optgroup>.
+    close_implied(mut parser, if name == "option" { "optgroup" } else { "" })
+  } else if element_name(parser, current_node(parser)) == "option" {
+    let _ = parser.open_elements.try_pop()
+  }
+}
+
 fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
-  // The end tags of list items and <p> can be left out.
+  // Some start tags close what is open before them.
   match name {
+    "button" => close_in_scope(mut parser, name, []),
+    "input" => close_in_scope(mut parser, "select", []),
+    "option" | "optgroup" => close_previous_option(mut parser, name),
+    "rb" | "rtc" => if has_in_scope(parser, "ruby", []) { close_implied(mut parser) },
+    // <rtc> groups several <rt>.
+    "rp" | "rt" => if has_in_scope(parser, "ruby", []) { close_implied(mut parser, "rtc") },
     "li" => close_previous_item(mut parser, ["li"]),
     "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
     _ => {},
@@ -45,6 +63,11 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
   }
   if is_heading(name) && is_heading(element_name(parser, current_node(parser))) {
     let _ = parser.open_elements.try_pop()
+  }
+
+  // <hr> separates options.
+  if name == "hr" && has_in_scope(parser, "select", []) {
+    close_implied(mut parser)
   }
 
   if name == "pre" || name == "listing" || name == "textarea" {
@@ -76,8 +99,11 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       push_marker(mut parser)
     },
     "form" => parser.form = .Some(insert_element(mut parser, name, attrs)),
+    "plaintext" => {
+      insert_element(mut parser, name, attrs)
+      parser.tokenizer.read_plaintext()
+    },
     "image" => insert_void_element(mut parser, "img", attrs),
-    // TODO: <input> also closes an open <select>
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
     _ if is_raw_text(name) => insert_raw_text_element(mut parser, name, attrs),
     _ => {
@@ -106,7 +132,12 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     "form" => close_form(mut parser),
-    // TODO: </h2> also closes <h1>
+    // </h2> also closes <h1>.
+    _ if is_heading(name) => {
+      if find_heading_in_scope(parser) is .Some(heading) {
+        close_element(mut parser, heading)
+      }
+    },
     "applet" | "marquee" | "object" => {
       if has_in_scope(parser, name, []) {
         close_element(mut parser, name)

@@ -36,6 +36,7 @@ fn step(mut parser: Parser, token: html_parser.Token) -> bool {
     .BeforeHtml => before_html(mut parser, token),
     .BeforeHead => before_head(mut parser, token),
     .InHead => in_head(mut parser, token),
+    .InHeadNoscript => in_head_noscript(mut parser, token),
     .AfterHead => after_head(mut parser, token),
     .InBody => in_body(mut parser, token),
     .Text => text(mut parser, token),

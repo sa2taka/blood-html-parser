@@ -1,0 +1,36 @@
+namespace html_parser.character_reference
+
+priv fn assert_decoded(raw: str, expected: str, error_count: u64)
+  needs { std.test.Asserts }
+{
+  let errors: Vec<html_parser.ParseError> = []
+  let decoded = decode(raw, 0, mut errors)
+  std.test.assert_msg(decoded == expected, "\nleft:  $decoded\nright: $expected")
+  std.test.assert_msg(errors.len() == error_count, "$raw: ${errors.len()} errors, expected $error_count")
+}
+
+test "数値の文字参照" {
+  assert_decoded("a&#60;b&#x3C;&#X3c;c", "a<b<<c", 0)
+  assert_decoded("&#12354;&#x1F600;", "あ😀", 0)
+}
+
+test "数字のない文字参照はそのまま残す" {
+  assert_decoded("&#;&#x;&#xg&# &#", "&#;&#x;&#xg&# &#", 5)
+}
+
+test "セミコロンのない数値の文字参照" {
+  assert_decoded("&#60a&#x3Cz&#60", "<a<z<", 3)
+}
+
+test "文字にならない数値はU+FFFDにする" {
+  assert_decoded("&#0;&#xD800;&#x110000;&#99999999999999999999;", "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}", 4)
+}
+
+test "0x80から0x9FはWindows-1252の文字にする" {
+  assert_decoded("&#x80;&#150;&#x9F;", "€–Ÿ", 3)
+  assert_decoded("&#x81;", "\u{81}", 1)
+}
+
+test "ただの&はそのまま残す" {
+  assert_decoded("a & b && c &", "a & b && c &", 0)
+}

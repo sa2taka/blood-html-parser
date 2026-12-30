@@ -334,3 +334,15 @@ test "閉じないraw textは終了タグの書きかけも文字" {
   let tokens = tokenize_raw_text("style", "a</style")
   assert_tokens(tokens, [.Text("a</style"), .EOF])
 }
+
+test "テキストの中の文字参照" {
+  let (tokens, errors) = tokenize("a&#60;b>c<p>&#38;")
+  assert_tokens(tokens, [.Text("a<b>c"), t_start("p", []), .Text("&"), .EOF])
+  assert errors.is_empty()
+}
+
+test "文字参照のエラーの位置は&の位置" {
+  let (_, errors) = tokenize("a&#60 &#x;<p>&#0;")
+  assert errors.len() == 3
+  assert errors[0].at == 1 && errors[1].at == 6 && errors[2].at == 13
+}

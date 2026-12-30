@@ -2,6 +2,9 @@ namespace html_parser
 
 pub enum ParseErrorKind {
   AbruptClosingOfEmptyComment,
+  AbsenceOfDigitsInNumericCharacterReference,
+  CharacterReferenceOutsideUnicodeRange,
+  ControlCharacterReference,
   DuplicateAttribute,
   EofInComment,
   EofInDoctype,
@@ -12,8 +15,12 @@ pub enum ParseErrorKind {
   InvalidFirstCharacterOfTagName,
   MissingAttributeValue,
   MissingDoctypeName,
+  MissingSemicolonAfterCharacterReference,
   MissingWhiteSpaceBeforeDoctypeName,
   MissingWhiteSpaceBetweenAttributes,
+  NoncharacterCharacterReference,
+  NullCharacterReference,
+  SurrogateCharacterReference,
   UnexpectedCharacterInAttributeValue,
   UnexpectedQuestionMarkInsteadOfTagName,
   UnexpectedSolidusInTag,

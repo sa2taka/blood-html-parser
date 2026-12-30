@@ -3,14 +3,17 @@ namespace html_parser.state_machine
 pub fn data(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
   if c == '<' {
+    let errors: Vec<html_parser.ParseError> = []
+    let text = html_parser.character_reference.decode(str[at..pos], at, mut errors)
     return StepResult {
       next: State.TagOpen { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
       token: if at < pos {
-        .Some(html_parser.Token.Text { value: std.text.from_utf8_lossy(str[at..pos]) })
+        .Some(html_parser.Token.Text { value: move text })
       } else { .None },
       error: .None,
+      reference_errors: move errors,
     }
   }
 

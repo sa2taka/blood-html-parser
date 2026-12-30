@@ -1162,3 +1162,147 @@ test "colgroupは次の部品で閉じる" {
   )
   assert errors.is_empty()
 }
+
+test "セルの外の文字と要素は表の前に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table>One<tr><b>Two</b><td>Three</table>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "|     <b>",
+      "|       \"Two\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Three\"",
+      "|     \"Four\"",
+    ],
+  )
+}
+
+test "表の前に移した文字は前の文字とつながる" {
+  let (document, _) = parse("<!DOCTYPE html>One<table>Two<tr>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"OneTwoThree\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "セルの外の空白は移さない" {
+  let (document, errors) = parse("<!DOCTYPE html><table> <tr> <td>One</td> </tr></table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       \" \"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           \" \"",
+      "|           <td>",
+      "|             \"One\"",
+      "|           \" \"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字が混じった空白は一緒に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table> One <tr><td>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \" One \"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+    ],
+  )
+}
+
+test "移した要素の中の文字はその中に入る" {
+  let (document, _) = parse("<!DOCTYPE html><table><tr><div>One<p>Two</div>Three<td>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"One\"",
+      "|       <p>",
+      "|         \"Two\"",
+      "|     \"Three\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Four\"",
+    ],
+  )
+}
+
+test "セルの中の表からは同じセルの中へ移す" {
+  let (document, _) = parse("<!DOCTYPE html><table><td>One<table>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"OneTwo\"",
+      "|             <table>",
+    ],
+  )
+}
+
+test "隠したinputとscriptは表の中に残す" {
+  let (document, _) = parse("<!DOCTYPE html><table><input type=HIDDEN><input><script>a</script><tr><td>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <input>",
+      "|     <table>",
+      "|       <input>",
+      "|         type=\"HIDDEN\"",
+      "|       <script>",
+      "|         \"a\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+    ],
+  )
+}

@@ -10,11 +10,33 @@ fn current_node(parser: Parser) -> html_parser.dom.NodeId {
   }
 }
 
+// The parent for a new node, and the sibling it goes before. Without one, it goes at the end.
+// https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
+fn insertion_place(parser: Parser) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
+  let parent = current_node(parser)
+  if parser.foster_parenting && is_table_structure(element_name(parser, parent)) {
+    let len = parser.open_elements.len()
+    for i in 0..len {
+      let open = parser.open_elements[len - 1 - i]
+      if element_name(parser, open) == "table" && parser.document.parent(open) is .Some(table_parent) {
+        return (table_parent, .Some(open))
+      }
+    }
+  }
+  (parent, .None)
+}
+
+fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {
+  match insertion_place(parser) {
+    (_, .Some(sibling)) => parser.document.insert_before(sibling, node),
+    (parent, .None) => parser.document.append(parent, node),
+  }
+}
+
 // Adds an element to the current node and opens it, so that what follows goes inside it.
 fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
-  let parent = current_node(parser)
   let element = parser.document.create_element(name, .Html, attrs.clone())
-  parser.document.append(parent, element)
+  insert_node(mut parser, element)
   parser.open_elements.push(element)
   element
 }
@@ -35,17 +57,24 @@ fn insert_raw_text_element(mut parser: Parser, name: str, attrs: Vec<html_parser
 
 // Joins the text with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser, value: str) {
-  let parent = current_node(parser)
-  let siblings = parser.document.children(parent)
-  if siblings.len > 0 {
-    let last = siblings[siblings.len - 1]
-    if parser.document.data(last) is .Text(_) {
-      parser.document.push_text(last, value)
-      return
-    }
+  if node_before_insertion(parser) is .Some(previous) && parser.document.data(previous) is .Text(_) {
+    parser.document.push_text(previous, value)
+    return
   }
   let text = parser.document.create_text(value)
-  parser.document.append(parent, text)
+  insert_node(mut parser, text)
+}
+
+fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let (parent, sibling) = insertion_place(parser)
+  let children = parser.document.children(parent)
+  let index = children.len
+  if sibling is .Some(sibling) {
+    // The table is still open, so it is near the end.
+    while index > 0 && children[index - 1] != sibling { index -= 1 }
+    index -= 1
+  }
+  if index > 0 { .Some(children[index - 1]) } else { .None }
 }
 
 fn insert_comment(mut parser: Parser, value: str) {

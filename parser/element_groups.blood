@@ -196,6 +196,14 @@ fn is_table_part(name: str) -> bool {
   }
 }
 
+// Elements that cannot have text or other content directly inside them.
+fn is_table_structure(name: str) -> bool {
+  match name {
+    "table" | "tbody" | "tfoot" | "thead" | "tr" => true,
+    _ => false,
+  }
+}
+
 fn is_table_scope_limit(name: str) -> bool {
   name == "html" || name == "table" || name == "template"
 }

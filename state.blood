@@ -26,6 +26,9 @@ pub enum State {
   BeforeDoctypeName { at: u64 },
   DoctypeName { at: u64 },
   AfterDoctypeName { at: u64, name_end: u64 },
+  RawText { at: u64 },
+  RawTextLessThan { at: u64 },
+  RawTextEndTag { at: u64, name_at: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -34,6 +37,7 @@ fn next_state(
   str: [u8],
   pos: u64,
   move tag_draft: Option<html_parser.TagDraft>,
+  raw_text_name: str,
 ) -> StepResult
 {
   match state {
@@ -61,5 +65,8 @@ fn next_state(
     State.BeforeDoctypeName { at } => before_doctype_name(str, pos, at),
     State.DoctypeName { at } => doctype_name(str, pos, at),
     State.AfterDoctypeName { at, name_end } => after_doctype_name(str, pos, at, name_end),
+    State.RawText { at } => raw_text(str, pos, at),
+    State.RawTextLessThan { at } => raw_text_less_than(str, pos, at),
+    State.RawTextEndTag { at, name_at } => raw_text_end_tag(str, pos, at, name_at, raw_text_name),
   }
 }

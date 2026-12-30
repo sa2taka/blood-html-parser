@@ -2,7 +2,7 @@ namespace html_parser.state_machine
 
 pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> StepResult {
   match state {
-    State.Data { at } => {
+    State.Data { at } | State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } => {
       if at != src.len() {
         return StepResult {
           next: state,

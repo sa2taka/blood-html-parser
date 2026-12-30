@@ -6,11 +6,19 @@ struct Tokenizer {
   priv state: state_machine.State,
   priv pos: u64,
   priv tag_draft: Option<TagDraft>,
+  // The element whose content is being read as raw text.
+  priv raw_text_name: str,
   priv is_finished: bool,
 }
 
 fn Tokenizer.new() -> Tokenizer {
-  Tokenizer { state: .Data { at: 0 }, pos: 0, tag_draft: .None, is_finished: false }
+  Tokenizer { state: .Data { at: 0 }, pos: 0, tag_draft: .None, raw_text_name: "", is_finished: false }
+}
+
+// Reads what follows as text, until the end tag of `name`. Call this just after its start tag.
+fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, name: str) {
+  tokenizer.state = .RawText { at: tokenizer.pos }
+  tokenizer.raw_text_name = name.clone()
 }
 
 // Returns EOF at the end, and again after that. Text may come in several pieces.
@@ -23,7 +31,7 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
       token,
       error,
       tag_error,
-    } = state_machine.next_state(tokenizer.state, src, tokenizer.pos, tokenizer.tag_draft.take())
+    } = state_machine.next_state(tokenizer.state, src, tokenizer.pos, tokenizer.tag_draft.take(), tokenizer.raw_text_name)
     tokenizer.state = next
     tokenizer.tag_draft = move tag_draft
     if !is_reconsume {

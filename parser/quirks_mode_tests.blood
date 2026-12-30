@@ -1,0 +1,25 @@
+namespace html_parser.parser
+
+test "識別子のないDOCTYPEは標準モードになる" {
+  assert quirks_mode_of("html", "", "", false) == .NoQuirks
+  assert quirks_mode_of("html", "", "about:legacy-compat", false) == .NoQuirks
+  assert quirks_mode_of("html", "-//W3C//DTD HTML 4.01//EN", "http://www.w3.org/TR/html4/strict.dtd", false) == .NoQuirks
+}
+
+test "古いHTMLの識別子は互換モードになる" {
+  assert quirks_mode_of("html", "-//W3C//DTD HTML 3.2 Final//EN", "", false) == .Quirks
+  assert quirks_mode_of("html", "-//w3c//dtd html 4.0 transitional//en", "a", false) == .Quirks
+  assert quirks_mode_of("html", "HTML", "", false) == .Quirks
+  assert quirks_mode_of("html", "HTML 5", "", false) == .NoQuirks
+  assert quirks_mode_of("html", "", "http://www.IBM.com/data/dtd/v11/ibmxhtml1-transitional.dtd", false) == .Quirks
+}
+
+test "HTML 4.01 TransitionalはSYSTEMの識別子があれば準標準モードになる" {
+  assert quirks_mode_of("html", "-//W3C//DTD HTML 4.01 Transitional//EN", "", false) == .Quirks
+  assert quirks_mode_of("html", "-//W3C//DTD HTML 4.01 Transitional//EN", "http://www.w3.org/TR/html4/loose.dtd", false) == .LimitedQuirks
+}
+
+test "XHTML 1.0 Transitionalは準標準モードになる" {
+  assert quirks_mode_of("html", "-//W3C//DTD XHTML 1.0 Transitional//EN", "", false) == .LimitedQuirks
+  assert quirks_mode_of("html", "-//W3C//DTD XHTML 1.0 Strict//EN", "", false) == .NoQuirks
+}

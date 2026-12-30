@@ -19,7 +19,7 @@ pub fn Namespace.prefix(ns: Namespace) -> str {
 @derive(Eq, Show)
 pub enum NodeData {
   Document,
-  Doctype { name: str },
+  Doctype { name: str, public_id: str = "", system_id: str = "" },
   // `name` is in lowercase for HTML elements.
   Element { name: str, ns: Namespace, attrs: Vec<html_parser.Attr> },
   Text { value: str },

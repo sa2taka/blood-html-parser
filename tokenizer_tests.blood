@@ -16,6 +16,10 @@ priv fn t_doctype(name: str, force_quirks: bool) -> Token {
   .Doctype { name: .Some(name.clone()), force_quirks: force_quirks }
 }
 
+priv fn t_doctype_ids(public_id: Option<str>, system_id: Option<str>, force_quirks: bool) -> Token {
+  .Doctype { name: .Some("html"), public_id: public_id.clone(), system_id: system_id.clone(), force_quirks: force_quirks }
+}
+
 priv fn assert_tokens(left: Vec<Token>, right: Vec<Token>)
   needs { std.test.Asserts }
 {
@@ -297,10 +301,58 @@ test "DOCTYPEの後に空白がない" {
   assert errors.len() == 1
 }
 
-test "古いDOCTYPEの識別子は読み飛ばす" {
+test "古いDOCTYPEの識別子を読む" {
   let (tokens, errors) = tokenize(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">"#)
-  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert_tokens(tokens, [t_doctype_ids(.Some("-//W3C//DTD HTML 4.01//EN"), .None, false), .EOF])
   assert errors.is_empty()
+}
+
+test "DOCTYPEの識別子は2つまで書ける" {
+  let (tokens, errors) = tokenize(r#"<!DOCTYPE html public "a'b" 'C"d' >"#)
+  assert_tokens(tokens, [t_doctype_ids(.Some("a'b"), .Some("C\"d"), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "SYSTEMだけのDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html SYSTEM 'about:legacy-compat'>")
+  assert_tokens(tokens, [t_doctype_ids(.None, .Some("about:legacy-compat"), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "空の識別子はないのとは違う" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC '' \"\">")
+  assert_tokens(tokens, [t_doctype_ids(.Some(""), .Some(""), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "識別子の前に空白がなくても読む" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC'a''b'>")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .Some("b"), false), .EOF])
+  assert errors.len() == 2
+}
+
+test "識別子の引用符の中でもDOCTYPEは終わる" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC 'a>b'>")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .None, true), .Text("b'>"), .EOF])
+  assert errors.len() == 1
+}
+
+test "識別子のないPUBLICやSYSTEM" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC><!DOCTYPE html SYSTEM a>")
+  assert_tokens(tokens, [t_doctype("html", true), t_doctype("html", true), .EOF])
+  assert errors.len() == 2
+}
+
+test "DOCTYPEの名前の後の余計な文字" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html foo 'a'><!DOCTYPE html SYSTEM 'a' foo>")
+  assert_tokens(tokens, [t_doctype("html", true), t_doctype_ids(.None, .Some("a"), false), .EOF])
+  assert errors.len() == 2
+}
+
+test "識別子の途中で終わったDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC 'a' 'b")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .Some("b"), true), .EOF])
+  assert errors.len() == 1
 }
 
 test "途中で終わったDOCTYPEも出す" {

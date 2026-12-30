@@ -8,6 +8,6 @@ struct StepResult {
   error: Option<html_parser.ParseError>,
   // An error about the current tag, reported on top of `error`.
   tag_error: Option<html_parser.ParseError> = .None,
-  // Errors of the character references in the text that was just read, reported before the others.
-  reference_errors: Vec<html_parser.ParseError> = [],
+  // Errors inside what was just read, such as in its character references, reported before the others.
+  inner_errors: Vec<html_parser.ParseError> = [],
 }

@@ -11,7 +11,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: if at < src.len() { .Some(html_parser.Token.Text { value: move text }) } else { .None },
         error: .None,
-        reference_errors: move errors,
+        inner_errors: move errors,
       }
     },
     State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } | State.Plaintext { at } => {
@@ -22,7 +22,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         is_reconsume: false,
         token: html_parser.state_machine.util.raw_text_token(src[at..], at, raw_text_name, mut errors),
         error: .None,
-        reference_errors: move errors,
+        inner_errors: move errors,
       }
     },
     State.CdataSection { at } => {
@@ -126,9 +126,17 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
     State.CommentStart { at } | State.Comment { at } => eof_in_comment(state, src, at, 0),
     State.CommentStartDash { at } | State.CommentEndDash { at } => eof_in_comment(state, src, at, 1),
     State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
-    State.Doctype { at } | State.BeforeDoctypeName { at } => eof_in_doctype(state, .None, at),
-    State.DoctypeName { at } => eof_in_doctype(state, .Some(html_parser.util.ascii_lower_name(src[at..])), at),
-    State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, .Some(html_parser.util.ascii_lower_name(src[at..name_end])), at),
+    State.Doctype { at } | State.BeforeDoctypeName { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Doctype { name: .None, force_quirks: true }),
+        error: .Some(html_parser.ParseError { kind: .EofInDoctype, at: at }),
+      }
+    },
+    State.DoctypeName { at } => eof_in_doctype(state, src, at, src.len()),
+    State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, src, at, name_end),
   }
 }
 
@@ -144,13 +152,16 @@ fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepRes
   }
 }
 
-// An unclosed DOCTYPE is emitted too, but it always forces quirks mode.
-fn eof_in_doctype(state: State, move name: Option<str>, at: u64) -> StepResult {
+// An unclosed DOCTYPE is emitted too.
+fn eof_in_doctype(state: State, src: [u8], at: u64, name_end: u64) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let token = util.doctype_token(src, at, name_end, src.len(), mut errors)
   StepResult {
     next: state,
     tag_draft: .None,
     is_reconsume: false,
-    token: .Some(html_parser.Token.Doctype { name: move name, force_quirks: true }),
-    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInDoctype, at: at }),
+    token: .Some(move token),
+    error: .None,
+    inner_errors: move errors,
   }
 }

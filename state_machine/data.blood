@@ -13,7 +13,7 @@ pub fn data(str: [u8], pos: u64, at: u64) -> StepResult {
         .Some(html_parser.Token.Text { value: move text })
       } else { .None },
       error: .None,
-      reference_errors: move errors,
+      inner_errors: move errors,
     }
   }
 

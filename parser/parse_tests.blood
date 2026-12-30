@@ -2819,3 +2819,37 @@ test "svgの中に文字があればframesetは無視する" {
     ],
   )
 }
+
+test "古いDOCTYPEは互換モードになり表がpの中に入る" {
+  let (document, errors) = parse("<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 3.2//EN\"><p>One<table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html \"-//W3C//DTD HTML 3.2//EN\" \"\">",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <table>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "準標準モードでは表がpの外に出る" {
+  let (document, errors) = parse("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"a\"><p>One<table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"a\">",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <table>",
+    ],
+  )
+  assert errors.is_empty()
+}

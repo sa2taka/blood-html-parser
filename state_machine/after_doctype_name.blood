@@ -6,16 +6,17 @@ pub fn after_doctype_name(str: [u8], pos: u64, at: u64, name_end: u64) -> StepRe
 
   // '>' closes a DOCTYPE even inside a quoted identifier.
   if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
+    let token = util.doctype_token(str, at, name_end, pos, mut errors)
     return StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
-      token: .Some(html_parser.Token.Doctype { name: .Some(html_parser.util.ascii_lower_name(str[at..name_end])), force_quirks: false }),
+      token: .Some(move token),
       error: .None,
+      inner_errors: move errors,
     }
   }
-
-  // TODO: read the PUBLIC and SYSTEM identifiers. Anything else here is a parse error
 
   return StepResult {
     next: State.AfterDoctypeName { at: at, name_end: name_end },

@@ -6,6 +6,7 @@ pub enum Token {
   StartTag { name: str, attrs: Vec<Attr>, is_self_closing: bool },
   EndTag { name: str },
   Comment { value: str },
-  Doctype { name: Option<str>, force_quirks: bool },
+  // An identifier that is missing is different from an empty one.
+  Doctype { name: Option<str>, public_id: Option<str> = .None, system_id: Option<str> = .None, force_quirks: bool },
   EOF,
 }

@@ -9,7 +9,8 @@
   },
   "excludes": [
     "**/*-lock.json",
-    "wpt/data/**"
+    "wpt/data/**",
+    "html5lib/data/**"
   ],
   "plugins": [
     "npm:@dprint/json@0.28.3",

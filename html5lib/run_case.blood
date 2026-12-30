@@ -1,0 +1,62 @@
+namespace html_parser.html5lib
+
+enum Outcome {
+  Passed,
+  // It has a surrogate, which only a script can put into a page.
+  Skipped,
+  Failed { message: str },
+}
+
+fn run_case(test_case: TestCase, state: str) -> Outcome {
+  let src = test_case.input.clone()
+  if test_case.double_escaped {
+    if unescape(src) is .Some(unescaped) { src = unescaped } else { return .Skipped }
+  }
+  let expected_tokens: Vec<html_parser.Token> = []
+  for value in test_case.output { expected_tokens.push(expected_token(value, test_case.double_escaped)) }
+  expected_tokens.push(.EOF)
+
+  let tokenizer = html_parser.Tokenizer.new()
+  // Nothing but the parser reads CDATA from the beginning, so it is opened here.
+  let prefix = if state == "CDATA section state" { "<![CDATA[" } else { "" }
+  match state {
+    "RCDATA state" => tokenizer.read_raw_text(.Rcdata, test_case.last_start_tag),
+    "RAWTEXT state" => tokenizer.read_raw_text(.RawText, test_case.last_start_tag),
+    "Script data state" => tokenizer.read_raw_text(.Script, test_case.last_start_tag),
+    "PLAINTEXT state" => tokenizer.read_plaintext(),
+    "CDATA section state" => tokenizer.allows_cdata = true,
+    _ => {},
+  }
+  let full_src = "$prefix$src"
+  let (tokens, errors) = html_parser.read_tokens(move tokenizer, full_src)
+
+  let found_errors: Vec<TestError> = []
+  for error in errors {
+    let (line, col) = line_and_column(full_src, error.at)
+    found_errors.push(TestError { code: error.kind.code(), line: line, col: if line == 1 { col - prefix.len } else { col } })
+  }
+
+  if tokens == expected_tokens && found_errors == test_case.errors { return .Passed }
+  .Failed {
+    message: "${test_case.description} ($state)\n${std.json.encode(src)}\n\nexpected:\n$expected_tokens\n${test_case.errors}\n\ngot:\n$tokens\n$found_errors\n",
+  }
+}
+
+// Both begin at 1. Like in JavaScript, a character above U+FFFF takes two columns.
+fn line_and_column(src: [u8], at: u64) -> (u64, u64) {
+  let line: u64 = 1
+  let col: u64 = 1
+  for i in 0..at {
+    let c = src[i]
+    let is_line_break = c == '\n' || (c == '\r' && !(i + 1 < src.len() && src[i + 1] == '\n'))
+    if is_line_break {
+      line += 1
+      col = 1
+    } else if c >= 0xF0 {
+      col += 2
+    } else if c < 0x80 || c >= 0xC0 {
+      col += 1
+    }
+  }
+  (line, col)
+}

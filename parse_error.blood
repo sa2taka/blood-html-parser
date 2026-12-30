@@ -52,7 +52,6 @@ pub enum ParseErrorKind {
   UnexpectedNullCharacter,
   UnexpectedSolidusInTag,
   UnknownNamedCharacterReference,
-  Unexpected,
 }
 
 pub struct ParseError {

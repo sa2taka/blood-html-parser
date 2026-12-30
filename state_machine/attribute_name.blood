@@ -8,7 +8,7 @@ pub fn attribute_name(
 ) -> StepResult
 {
   let c = str[pos]
-  if html_parser.util.is_whitespace(c) || c == '>' || c == '=' {
+  if html_parser.util.is_whitespace(c) || c == '/' || c == '>' || c == '=' {
     let attr_name = html_parser.util.ascii_lower_name(str[at..pos])
     let duplicate_error = html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at)
     return StepResult {
@@ -30,8 +30,6 @@ pub fn attribute_name(
       error: move duplicate_error,
     }
   }
-
-  // TODO: / to after attribute name
 
   return StepResult {
     next: State.AttributeName { at: at },

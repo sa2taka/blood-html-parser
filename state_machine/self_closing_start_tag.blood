@@ -1,0 +1,23 @@
+namespace html_parser.state_machine
+
+pub fn self_closing_start_tag(str: [u8], pos: u64, at: u64, move tag_draft: Option<html_parser.TagDraft>) -> StepResult {
+  let c = str[pos]
+
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: html_parser.state_machine.util.emit_current_tag(tag_draft, true),
+      error: .None,
+    }
+  }
+
+  return StepResult {
+    next: State.BeforeAttributeName { at: at },
+    tag_draft: tag_draft,
+    is_reconsume: true,
+    token: .None,
+    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.UnexpectedSolidusInTag, at: at }),
+  }
+}

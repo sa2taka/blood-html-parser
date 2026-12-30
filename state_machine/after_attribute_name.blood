@@ -18,7 +18,15 @@ pub fn after_attribute_name(
     }
   }
 
-  // TODO: / to self-closing tag
+  if c == '/' {
+    return StepResult {
+      next: State.SelfClosingStartTag { at: at },
+      tag_draft: move tag_draft,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
 
   if c == '=' {
     return StepResult {
@@ -36,7 +44,7 @@ pub fn after_attribute_name(
       tag_draft: .None,
       is_reconsume: false,
       tag_error: html_parser.state_machine.util.end_tag_attrs_error(tag_draft, pos),
-      token: html_parser.state_machine.util.emit_current_tag(move tag_draft),
+      token: html_parser.state_machine.util.emit_current_tag(move tag_draft, false),
       error: .None,
     }
   }

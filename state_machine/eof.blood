@@ -32,7 +32,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
         is_reconsume: false,
         token: .None,
         error: .Some(
-          html_parser.ParseError { kind: html_parser.ParseErrorKind.EndInTag, at: at },
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at },
         ),
         tag_error: html_parser.state_machine.util.duplicate_attr_error(tag_draft, attr_name, at),
       }
@@ -51,7 +51,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
         is_reconsume: false,
         token: .None,
         error: .Some(
-          html_parser.ParseError { kind: html_parser.ParseErrorKind.EndInTag, at: at },
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at },
         ),
       }
     },
@@ -81,6 +81,15 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
             at: at,
           },
         ),
+      }
+    },
+    State.SelfClosingStartTag { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at }),
       }
     },
   }

@@ -59,13 +59,13 @@ fn remove_duplicate_attrs(move attrs: Vec<html_parser.Attr>) -> Vec<html_parser.
   unique
 }
 
-fn emit_current_tag(move tag_draft: Option<html_parser.TagDraft>) -> Option<html_parser.Token> {
+fn emit_current_tag(move tag_draft: Option<html_parser.TagDraft>, is_self_closing: bool) -> Option<html_parser.Token> {
   match move tag_draft {
     .Some(html_parser.TagDraft { name, is_end_tag, attrs }) => .Some(
       if is_end_tag {
         html_parser.Token.EndTag { name: move name }
       } else {
-        html_parser.Token.StartTag { name: move name, attrs: remove_duplicate_attrs(move attrs) }
+        html_parser.Token.StartTag { name: move name, attrs: remove_duplicate_attrs(move attrs), is_self_closing: is_self_closing }
       },
     ),
     .None => .None,

@@ -3,7 +3,7 @@ namespace html_parser
 @derive(Eq, Show)
 pub enum Token {
   Text { value: str },
-  StartTag { name: str, attrs: Vec<Attr> },
+  StartTag { name: str, attrs: Vec<Attr>, is_self_closing: bool },
   EndTag { name: str },
   EOF,
 }

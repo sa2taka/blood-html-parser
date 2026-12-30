@@ -18,9 +18,7 @@ pub fn before_attribute_name(
     }
   }
 
-  // TODO: / to after attribute name
-
-  if c == '>' {
+  if c == '/' || c == '>' {
     return StepResult {
       next: State.AfterAttributeName { at: at },
       tag_draft: move tag_draft,

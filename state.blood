@@ -14,6 +14,7 @@ pub enum State {
   AttributeValueDoubleQuoted { at: u64 },
   AttributeValueUnquoted { at: u64 },
   AfterAttributeValueQuoted { at: u64 },
+  SelfClosingStartTag { at: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -37,5 +38,6 @@ fn next_state(
     State.AttributeValueDoubleQuoted { at } => attribute_value_double_quoted(str, pos, at, move tag_draft),
     State.AttributeValueUnquoted { at } => attribute_value_unquoted(str, pos, at, move tag_draft),
     State.AfterAttributeValueQuoted { at } => after_attribute_value_quated(str, pos, at, move tag_draft),
+    State.SelfClosingStartTag { at } => self_closing_start_tag(str, pos, at, move tag_draft),
   }
 }

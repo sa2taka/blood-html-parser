@@ -12,7 +12,15 @@ pub fn tag_name(str: [u8], pos: u64, at: u64, is_end_tag: bool) -> StepResult {
     }
   }
 
-  // TODO: / to self-closing tag
+  if c == '/' {
+    return StepResult {
+      next: State.SelfClosingStartTag { at: at },
+      tag_draft: .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
 
   if c == '>' {
     return StepResult {
@@ -21,6 +29,7 @@ pub fn tag_name(str: [u8], pos: u64, at: u64, is_end_tag: bool) -> StepResult {
       is_reconsume: false,
       token: html_parser.state_machine.util.emit_current_tag(
         .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+        false,
       ),
       error: .None,
     }

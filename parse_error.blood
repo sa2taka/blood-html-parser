@@ -53,6 +53,22 @@ pub enum ParseErrorKind {
   UnexpectedNullCharacter,
   UnexpectedSolidusInTag,
   UnknownNamedCharacterReference,
+
+  // These are about how the tags fit together. The spec does not name them, so the names are our own.
+
+  // The page does not start with a DOCTYPE.
+  MissingDoctype,
+  // The DOCTYPE is not <!DOCTYPE html>, but one of the older and longer ones.
+  ObsoleteDoctype,
+  // It cannot come here. Most of the time it is dropped, but sometimes it is moved, or closes something.
+  UnexpectedDoctype,
+  UnexpectedStartTag,
+  UnexpectedEndTag,
+  UnexpectedText,
+  // An element is closed while another one inside it is still open.
+  UnclosedElement,
+  // The page ends inside an element that needs an end tag.
+  EofInElement,
 }
 
 pub struct ParseError {

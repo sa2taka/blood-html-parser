@@ -9,6 +9,7 @@ fn after_after_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     .Text(text) => {
+      if !is_all_whitespace(text) { report_unexpected(mut parser, token) }
       let whitespace = keep_whitespace(text)
       !whitespace.is_empty() && in_body(mut parser, .Text(whitespace))
     },

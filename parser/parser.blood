@@ -17,6 +17,10 @@ struct Parser {
   // Whether the page is for a browser that runs scripts. The content of <noscript> is then only text.
   scripting: bool,
   errors: Vec<html_parser.ParseError>,
+  // Where the current token is, for the errors about it.
+  token_at: u64,
+  // How many errors there were before it, including the ones of the tokenizer.
+  token_errors_from: u64,
   tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
@@ -30,6 +34,7 @@ struct Parser {
   form: Option<html_parser.dom.NodeId>,
   // Text directly inside a table, collected by InTableText.
   table_text: str,
+  table_text_at: u64,
   // While this is on, what would go directly into a table goes before it instead.
   foster_parenting: bool,
   // Set by <pre> and <textarea>, which drop a newline just after their start tag.
@@ -47,6 +52,8 @@ fn Parser.new(scripting: bool) -> Parser {
     context: .None,
     scripting: scripting,
     errors: [],
+    token_at: 0,
+    token_errors_from: 0,
     tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,
     original_mode: .None,
@@ -56,6 +63,7 @@ fn Parser.new(scripting: bool) -> Parser {
     head: .None,
     form: .None,
     table_text: "",
+    table_text_at: 0,
     foster_parenting: false,
     skip_newline: false,
     frameset_ok: true,

@@ -11,11 +11,16 @@ fn after_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
     .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
     .EndTag { name } if name == "html" => {
-      if parser.context is .None { parser.mode = .AfterAfterBody }
+      if parser.context is .None { parser.mode = .AfterAfterBody } else { report_unexpected(mut parser, token) }
       false
     },
-    .Doctype { .. } | .EOF => false,
+    .Doctype { .. } => {
+      report_unexpected(mut parser, token)
+      false
+    },
+    .EOF => false,
     _ => {
+      report_unexpected(mut parser, token)
       parser.mode = .InBody
       true
     },

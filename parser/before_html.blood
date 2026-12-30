@@ -2,6 +2,7 @@ namespace html_parser.parser
 
 fn before_html(mut parser: Parser, token: html_parser.Token) -> bool {
   if is_ignored_before_body(token) {
+    report_unexpected(mut parser, token)
     return false
   }
 

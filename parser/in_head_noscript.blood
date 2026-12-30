@@ -3,19 +3,29 @@ namespace html_parser.parser
 // Inside <noscript> in <head>, for a browser that does not run scripts.
 fn in_head_noscript(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Doctype { .. } => false,
     .Comment(_) | .ProcessingInstruction { .. } => in_head(mut parser, token),
     .Text(text) if is_all_whitespace(text) => in_head(mut parser, token),
     .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
-    .StartTag { name, .. } if name == "head" || name == "noscript" => false,
     .StartTag { name, .. } if is_allowed_in_head_noscript(name) => in_head(mut parser, token),
+    .StartTag { name, .. } if name == "head" || name == "noscript" => {
+      report_unexpected(mut parser, token)
+      false
+    },
     .EndTag { name } if name == "noscript" => {
       leave_head_noscript(mut parser)
       false
     },
-    .EndTag { name } if name != "br" => false,
+    .EndTag { name } if name != "br" => {
+      report_unexpected(mut parser, token)
+      false
+    },
+    .Doctype { .. } => {
+      report_unexpected(mut parser, token)
+      false
+    },
     // Closes <noscript>
     _ => {
+      report_unexpected(mut parser, token)
       leave_head_noscript(mut parser)
       true
     },

@@ -55,5 +55,13 @@ pub fn ParseErrorKind.code(kind: ParseErrorKind) -> str {
     .UnexpectedNullCharacter => "unexpected-null-character",
     .UnexpectedSolidusInTag => "unexpected-solidus-in-tag",
     .UnknownNamedCharacterReference => "unknown-named-character-reference",
+    .MissingDoctype => "missing-doctype",
+    .ObsoleteDoctype => "obsolete-doctype",
+    .UnexpectedDoctype => "unexpected-doctype",
+    .UnexpectedStartTag => "unexpected-start-tag",
+    .UnexpectedEndTag => "unexpected-end-tag",
+    .UnexpectedText => "unexpected-text",
+    .UnclosedElement => "unclosed-element",
+    .EofInElement => "eof-in-element",
   }
 }

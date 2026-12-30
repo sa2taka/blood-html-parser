@@ -11,20 +11,30 @@ fn in_row(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     .EndTag { name } if name == "tr" => {
-      leave_row(mut parser)
+      leave_row(mut parser, token)
       false
     },
     // The next row or part, or the end of the table, closes this row.
-    .StartTag { name, .. } if is_table_part(name) => leave_row(mut parser),
-    .EndTag { name } if name == "table" => leave_row(mut parser),
-    .EndTag { name } if name == "tbody" || name == "tfoot" || name == "thead" => has_in_table_scope(parser, name) && leave_row(mut parser),
-    .EndTag { name } if is_table_part(name) => false,
+    .StartTag { name, .. } if is_table_part(name) => leave_row(mut parser, token),
+    .EndTag { name } if name == "table" => leave_row(mut parser, token),
+    .EndTag { name } if name == "tbody" || name == "tfoot" || name == "thead" => {
+      if has_in_table_scope(parser, name) { return has_in_table_scope(parser, "tr") && leave_row(mut parser, token) }
+      report_unexpected(mut parser, token)
+      false
+    },
+    .EndTag { name } if is_table_part(name) => {
+      report_unexpected(mut parser, token)
+      false
+    },
     _ => in_table(mut parser, token),
   }
 }
 
-fn leave_row(mut parser: Parser) -> bool {
-  if !has_in_table_scope(parser, "tr") { return false }
+fn leave_row(mut parser: Parser, token: html_parser.Token) -> bool {
+  if !has_in_table_scope(parser, "tr") {
+    report_unexpected(mut parser, token)
+    return false
+  }
   close_element(mut parser, "tr")
   parser.mode = .InTableBody
   true

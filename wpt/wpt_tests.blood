@@ -11,15 +11,17 @@ test ".datファイルを読む" {
   assert cases[0].context == ""
   assert cases[0].scripting == .None
   assert cases[0].expected == "| <p>\n|   \"One\n\nTwo\""
+  assert cases[0].has_errors
   assert cases[1].line == 13
   assert cases[1].src == ""
   assert cases[1].context == "svg g"
   assert cases[1].scripting == .Some(true)
+  assert !cases[1].has_errors
   assert cases[1].expected == ""
 }
 
 // When this fails, `blood run html_parser.wpt.main` shows the trees.
-test "共通テストの木が一致する" {
+test "共通テストの木が一致し、エラーの有無も合う" {
   let failed: Vec<str> = []
   let total: u64 = 0
   provide { std.sys.SystemFs } {

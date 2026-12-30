@@ -73,6 +73,13 @@ fn close_implied(mut parser: Parser, kept: str = "") {
   }
 }
 
+// Closes the innermost element named `name`. Only the elements whose end tags can be left out may still be open inside it.
+fn close_with_implied(mut parser: Parser, name: str) {
+  close_implied(mut parser, name)
+  if element_name(parser, current_node(parser)) != name { report(mut parser, .UnclosedElement) }
+  close_element(mut parser, name)
+}
+
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: str) {
   while pop_element(mut parser) is .Some(closed) {

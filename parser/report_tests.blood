@@ -1,0 +1,116 @@
+namespace html_parser.parser
+
+// Each error as "name@position".
+priv fn t_errors(src: [u8]) -> Vec<str> {
+  let (_, errors) = parse(src)
+  t_list(errors)
+}
+
+priv fn t_fragment_errors(src: [u8], context: str) -> Vec<str> {
+  let (_, errors) = parse_fragment(src, FragmentContext { name: context.clone() })
+  t_list(errors)
+}
+
+priv fn t_list(errors: Vec<html_parser.ParseError>) -> Vec<str> {
+  let list: Vec<str> = []
+  for error in errors { list.push("${error.kind.code()}@${error.at}") }
+  list
+}
+
+// After a DOCTYPE, which takes 15 bytes.
+priv fn t_page_errors(src: str) -> Vec<str> {
+  t_errors("<!DOCTYPE html>$src")
+}
+
+test "正しいページにはエラーがない" {
+  assert t_page_errors("").is_empty()
+  assert t_page_errors(
+    "\n<!--a-->\n<html lang=ja>\n<head>\n<title>a</title>\n<meta charset=utf-8>\n</head>\n<body>\n<p>a\n</body>\n</html>\n<!--b-->\n",
+  ).is_empty()
+  // The end tags that can be left out.
+  assert t_page_errors("<p>a<p>b<ul><li>c<li>d</ul><dl><dt>e<dd>f</dl><select><option>g<option>h</select><ruby>i<rt>j</ruby>").is_empty()
+  assert t_page_errors("<table><caption>a<colgroup><col><thead><tr><th>b<tbody><tr><td>c<td>d<tr><td>e</table>").is_empty()
+  assert t_page_errors("<svg viewBox='0 0 9 9'><circle/><g></g><foreignObject><p>a</p></foreignObject></svg>").is_empty()
+  assert t_page_errors("<template><tr><td>a</template><template><li>b</template><script>a<b</script>").is_empty()
+}
+
+test "DOCTYPEがないか古いとエラーになる" {
+  assert t_errors("<p>a") == ["missing-doctype@2"]
+  assert t_errors(" \n a") == ["missing-doctype@3"]
+  assert t_errors("") == ["missing-doctype@0"]
+  assert t_errors("<!DOCTYPE html PUBLIC '-//W3C//DTD HTML 4.01//EN' 'a'>") == ["obsolete-doctype@53"]
+  assert t_errors("<!DOCTYPE a>") == ["obsolete-doctype@11"]
+  assert t_errors("<!DOCTYPE html SYSTEM 'about:legacy-compat'>").is_empty()
+  assert t_page_errors("a<!DOCTYPE html>") == ["unexpected-doctype@30"]
+}
+
+test "置けない場所のタグはエラーになる" {
+  assert t_page_errors("</p>") == ["unexpected-end-tag@18"]
+  assert t_page_errors("<head></head><title></title>") == ["unexpected-start-tag@34"]
+  assert t_page_errors("<body><head>") == ["unexpected-start-tag@26"]
+  assert t_page_errors("a<html><body>") == ["unexpected-start-tag@21", "unexpected-start-tag@27"]
+  assert t_page_errors("<td>") == ["unexpected-start-tag@18"]
+  assert t_page_errors("<h1>a<h2>b</h2>") == ["unexpected-start-tag@23"]
+  assert t_page_errors("<a>a<a>b</a>") == ["unexpected-start-tag@21"]
+  assert t_page_errors("<button>a<button>b</button>") == ["unexpected-start-tag@31"]
+  assert t_page_errors("<form><form></form>") == ["unexpected-start-tag@26"]
+  assert t_page_errors("<select><input>") == ["unexpected-start-tag@29"]
+  assert t_page_errors("<rt></rt><image>") == ["unexpected-start-tag@18", "unexpected-start-tag@30"]
+  assert t_page_errors("a</br></b></div></li>")
+    == [
+      "unexpected-end-tag@20",
+      "unexpected-end-tag@24",
+      "unexpected-end-tag@30",
+      "unexpected-end-tag@35",
+    ]
+}
+
+test "閉じ忘れはエラーになる" {
+  assert t_page_errors("<div><span></div>") == ["unclosed-element@31"]
+  // Afterwards, </i> has nothing left to close.
+  assert t_page_errors("<b><i></b></i>") == ["unclosed-element@24", "unexpected-end-tag@28"]
+  assert t_page_errors("<h1></h2>") == ["unclosed-element@23"]
+  assert t_page_errors("<p><b>a<p>b</b>") == ["unclosed-element@24"]
+  assert t_page_errors("<ul><li><b>a<li>b</b></ul>") == ["unclosed-element@30"]
+  assert t_page_errors("<form><div></form></div>") == ["unclosed-element@32"]
+  assert t_page_errors("<div></body>") == ["unclosed-element@26"]
+  assert t_page_errors("<template><b></template>") == ["unclosed-element@38"]
+  assert t_page_errors("<svg><g></svg>") == ["unclosed-element@28"]
+}
+
+test "閉じないまま終わるとエラーになる" {
+  assert t_page_errors("<div>") == ["eof-in-element@20"]
+  assert t_page_errors("<title>a") == ["eof-in-element@23"]
+  assert t_page_errors("<table>") == ["eof-in-element@22"]
+  assert t_page_errors("<template><template>") == ["eof-in-element@35"]
+  assert t_page_errors("<frameset>") == ["eof-in-element@25"]
+}
+
+test "表の中の余計なものはエラーになる" {
+  // One for the text, however long it is, at its first letter.
+  assert t_page_errors("<table> \n abc</table>") == ["unexpected-text@25"]
+  assert t_page_errors("<table><tr><p>a</table>") == ["unexpected-start-tag@28", "unexpected-text@29"]
+  assert t_page_errors("<table><td></table>") == ["unexpected-start-tag@25"]
+  assert t_page_errors("<table><tr></td></tr></table></table>") == ["unexpected-end-tag@30", "unexpected-end-tag@51"]
+  assert t_page_errors("<table><input type=hidden><form></table>") == ["unexpected-start-tag@40", "unexpected-start-tag@46"]
+  assert t_page_errors("<table><tr><td><b></table>") == ["unclosed-element@40"]
+}
+
+test "bodyの後やframesetの中の余計なものはエラーになる" {
+  assert t_page_errors("</body>a") == ["unexpected-text@22"]
+  assert t_page_errors("</html><p>") == ["unexpected-start-tag@24"]
+  assert t_page_errors("<frameset>a<p></frameset> b") == ["unexpected-text@25", "unexpected-start-tag@28", "unexpected-text@41"]
+}
+
+test "CDATAの中のNULも報告する" {
+  assert t_page_errors("<svg><![CDATA[a\0]]></svg>") == ["unexpected-null-character@30"]
+  assert t_page_errors("<svg>a\0</svg>") == ["unexpected-null-character@21"]
+}
+
+test "断片ではDOCTYPEはいらず外側は閉じられない" {
+  assert t_fragment_errors("<p>a", "div").is_empty()
+  assert t_fragment_errors("a</div>", "div") == ["unexpected-end-tag@6"]
+  assert t_fragment_errors("<td>a", "tr").is_empty()
+  assert t_fragment_errors("<tr>", "td") == ["unexpected-start-tag@3"]
+  assert t_fragment_errors("a<select>", "select") == ["unexpected-start-tag@8"]
+}

@@ -7,11 +7,12 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 
   if token is .EndTag { name, .. } && name == "template" {
-    close_template(mut parser)
+    end_template(mut parser)
     return false
   }
 
   if is_ignored_before_body(token) || token is .StartTag { name, .. } && name == "head" {
+    report_unexpected(mut parser, token)
     return false
   }
 

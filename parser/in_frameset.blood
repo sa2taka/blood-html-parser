@@ -9,10 +9,14 @@ fn in_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, attrs, .. } if name == "frame" => insert_void_element(mut parser, name, attrs),
     .EndTag { name } if name == "frameset" => {
       // The outermost one of a fragment is not closed, because it is not in the fragment.
-      if element_name(parser, current_node(parser)) != "frameset" { return false }
+      if element_name(parser, current_node(parser)) != "frameset" {
+        report_unexpected(mut parser, token)
+        return false
+      }
       let _ = pop_element(mut parser)
       if parser.context is .None && element_name(parser, current_node(parser)) != "frameset" { parser.mode = .AfterFrameset }
     },
+    .EOF => if element_name(parser, current_node(parser)) == "frameset" { report(mut parser, .EofInElement) },
     _ => return around_frames(mut parser, token),
   }
   false
@@ -22,13 +26,15 @@ fn in_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
 fn around_frames(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => {
+      if !is_all_whitespace(text) { report_unexpected(mut parser, token) }
       let whitespace = keep_whitespace(text)
       if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
     .StartTag { name, .. } if name == "noframes" => return in_head(mut parser, token),
-    _ => {},
+    .EOF => {},
+    _ => report_unexpected(mut parser, token),
   }
   false
 }

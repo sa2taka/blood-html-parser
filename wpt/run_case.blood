@@ -8,20 +8,20 @@ fn scripting_modes(test_case: TestCase) -> Vec<bool> {
   }
 }
 
-// Returns the tree of the parser when it is not the expected one.
+// Returns the tree of the parser when it is not the expected one, or when an error was missed.
+// The number of errors is not compared: the spec only asks for at least one, and the files count them in different ways.
+// https://html.spec.whatwg.org/multipage/parsing.html#parse-errors
 fn run_case(test_case: TestCase, scripting: bool) -> Option<str> {
-  let tree = read_tree(test_case, scripting)
-  if tree == test_case.expected { .None } else { .Some(tree) }
+  let (document, errors) = read(test_case, scripting)
+  let tree = document.dump()
+  if tree != test_case.expected { return .Some(tree) }
+  if test_case.has_errors && errors.is_empty() { return .Some("$tree\n(no errors, but there should be some)") }
+  .None
 }
 
-fn read_tree(test_case: TestCase, scripting: bool) -> str {
-  if test_case.context.is_empty() {
-    let (document, _) = html_parser.parser.parse(test_case.src, scripting)
-    return document.dump()
-  }
-
-  let (document, _) = html_parser.parser.parse_fragment(test_case.src, fragment_context(test_case.context), scripting)
-  document.dump()
+fn read(test_case: TestCase, scripting: bool) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  if test_case.context.is_empty() { return html_parser.parser.parse(test_case.src, scripting) }
+  html_parser.parser.parse_fragment(test_case.src, fragment_context(test_case.context), scripting)
 }
 
 fn fragment_context(name: str) -> html_parser.parser.FragmentContext {

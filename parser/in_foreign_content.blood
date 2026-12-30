@@ -9,15 +9,22 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
       insert_text(mut parser, html_parser.util.replace_nul(text))
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .StartTag { name, attrs, .. } if is_only_html(name, attrs) => return leave_foreign_content(mut parser, token),
-    .EndTag { name } if name == "br" || name == "p" => return leave_foreign_content(mut parser, token),
+    .StartTag { name, attrs, .. } if is_only_html(name, attrs) => {
+      report_unexpected(mut parser, token)
+      return leave_foreign_content(mut parser, token)
+    },
+    .EndTag { name } if name == "br" || name == "p" => {
+      report_unexpected(mut parser, token)
+      return leave_foreign_content(mut parser, token)
+    },
     .StartTag { name, attrs, is_self_closing } => {
       let ns = element_namespace(parser, adjusted_current_node(parser))
       let name = if ns == .Svg { svg_element_name(name) } else { name.clone() }
       insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
-    .Doctype { .. } | .EOF => {},
+    .Doctype { .. } => report_unexpected(mut parser, token),
+    .EOF => {},
   }
   false
 }
@@ -76,6 +83,10 @@ fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
 // Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
 fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name: str) -> bool {
   let i = parser.open_elements.len()
+  let ns = element_namespace(parser, current_node(parser))
+  if std.text.ascii_lower_str(element_name(parser, current_node(parser))) != "${ns.prefix()}$name" {
+    report(mut parser, .UnclosedElement)
+  }
   // At the top of a fragment, there is nothing to close.
   if i == 1 { return false }
   while i > 0 {

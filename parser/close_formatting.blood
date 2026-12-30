@@ -17,10 +17,15 @@ fn close_formatting(mut parser: Parser, name: str) {
       return
     }
     if !parser.open_elements.contains(element) {
+      report(mut parser, .UnexpectedEndTag)
       forget_formatting(mut parser, element)
       return
     }
-    if !is_in_scope(parser, element) { return }
+    if !is_in_scope(parser, element) {
+      report(mut parser, .UnexpectedEndTag)
+      return
+    }
+    if current_node(parser) != element { report(mut parser, .UnclosedElement) }
 
     let .Some(block) = outermost_block_inside(parser, element) else {
       while pop_element(mut parser) is .Some(closed) {

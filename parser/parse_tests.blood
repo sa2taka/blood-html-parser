@@ -649,3 +649,20 @@ test "headが書いていなくてもmetaはheadに入る" {
   )
   assert errors.is_empty()
 }
+
+test "headの終了タグの後のmetaもheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html><head></head>\n<meta charset=utf-8>\n<body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|   \"\n\n\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}

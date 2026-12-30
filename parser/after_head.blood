@@ -11,6 +11,14 @@ fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
+  // Too late for <head>, but it still goes there. Opens <head> again only for this token.
+  if token is .StartTag { name, .. } && is_void_in_head(name) && parser.head is .Some(head) {
+    parser.open_elements.push(head)
+    let again = in_head(mut parser, token)
+    parser.open_elements.retain { open => open != head }
+    return again
+  }
+
   if token is .StartTag { name, attrs, .. } && name == "body" {
     insert_element(mut parser, name, attrs)
     parser.mode = .InBody

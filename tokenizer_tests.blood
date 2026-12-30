@@ -12,6 +12,10 @@ priv fn t_self_closing(name: str, move attrs: Vec<Attr>) -> Token {
   .StartTag { name: name.clone(), attrs: move attrs, is_self_closing: true }
 }
 
+priv fn t_doctype(name: str, force_quirks: bool) -> Token {
+  .Doctype { name: .Some(name.clone()), force_quirks: force_quirks }
+}
+
 priv fn assert_tokens(left: Vec<Token>, right: Vec<Token>)
   needs { std.test.Asserts }
 {
@@ -252,5 +256,47 @@ test "コメントもどき ハイフン1つ" {
 test "コメントもどき ?" {
   let (tokens, errors) = tokenize("<?x>")
   assert_tokens(tokens, [.Comment("?x"), .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html><p>")
+  assert_tokens(tokens, [t_doctype("html", false), t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "DOCTYPEは大文字小文字を区別しない" {
+  let (tokens, errors) = tokenize("<!docTYPE HTML >")
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.is_empty()
+}
+
+test "名前のないDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE>")
+  assert_tokens(tokens, [.Doctype { name: .None, force_quirks: true }, .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPEの後に空白がない" {
+  let (tokens, errors) = tokenize("<!DOCTYPEhtml>")
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.len() == 1
+}
+
+test "古いDOCTYPEの識別子は読み飛ばす" {
+  let (tokens, errors) = tokenize(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">"#)
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.is_empty()
+}
+
+test "途中で終わったDOCTYPEも出す" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html")
+  assert_tokens(tokens, [t_doctype("html", true), .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPEになりきれないものはコメント" {
+  let (tokens, errors) = tokenize("<!doc>")
+  assert_tokens(tokens, [.Comment("doc"), .EOF])
   assert errors.len() == 1
 }

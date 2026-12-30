@@ -12,9 +12,14 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+  // The end tag of <p> can be left out.
+  if closes_p(name) {
+    close_in_scope(mut parser, "p", ["button"])
+  }
+
   match name {
     "image" => insert_void_element(mut parser, "img", attrs),
-    // TODO: <hr> also closes an open <p>, and <input> an open <select>
+    // TODO: <input> also closes an open <select>
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
     _ => {
       let _ = insert_element(mut parser, name, attrs)
@@ -24,8 +29,13 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
 
 fn end_tag_in_body(mut parser: Parser, name: str) {
   match name {
-    // TODO: </p> without an open <p> adds an empty one
-    "p" => close_in_scope(mut parser, name, ["button"]),
+    // Without an open <p>, </p> adds an empty one.
+    "p" => {
+      if !has_in_scope(parser, "p", ["button"]) {
+        insert_element(mut parser, "p", [])
+      }
+      close_element(mut parser, "p")
+    },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     // TODO: </h2> also closes <h1>, and </form> only closes the <form> itself
     _ if is_block(name) => close_in_scope(mut parser, name, []),

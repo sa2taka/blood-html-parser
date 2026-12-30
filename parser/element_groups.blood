@@ -47,6 +47,16 @@ fn is_block(name: str) -> bool {
   }
 }
 
+// Elements that cannot be inside <p>, so that their start tags close it.
+// TODO: <table> too, except in quirks mode
+fn closes_p(name: str) -> bool {
+  match name {
+    "p" | "li" | "hr" | "plaintext" | "xmp" => true,
+    "button" | "select" | "applet" | "marquee" | "object" => false,
+    _ => is_block(name),
+  }
+}
+
 // Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
 fn is_void(name: str) -> bool {
   match name {

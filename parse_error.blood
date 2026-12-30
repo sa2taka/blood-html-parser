@@ -69,6 +69,8 @@ pub enum ParseErrorKind {
   UnclosedElement,
   // The page ends inside an element that needs an end tag.
   EofInElement,
+  // <svg xmlns="..."> with the name of something else. It is an SVG element all the same.
+  WrongNamespace,
 }
 
 pub struct ParseError {

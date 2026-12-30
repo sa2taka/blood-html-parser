@@ -114,3 +114,12 @@ test "断片ではDOCTYPEはいらず外側は閉じられない" {
   assert t_fragment_errors("<tr>", "td") == ["unexpected-start-tag@3"]
   assert t_fragment_errors("a<select>", "select") == ["unexpected-start-tag@8"]
 }
+
+test "xmlnsが要素の名前空間と違うとエラーになる" {
+  assert t_page_errors("<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'></svg>").is_empty()
+  assert t_page_errors("<math xmlns='http://www.w3.org/1998/Math/MathML'></math>").is_empty()
+  assert t_page_errors("<svg xmlns='a'></svg>") == ["wrong-namespace@29"]
+  assert t_page_errors("<svg xmlns:xlink='a'><g xmlns='a'/></svg>") == ["wrong-namespace@35", "wrong-namespace@49"]
+  // In HTML, it is an attribute like any other.
+  assert t_page_errors("<p xmlns='a'>").is_empty()
+}

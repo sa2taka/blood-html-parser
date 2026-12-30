@@ -16,6 +16,14 @@ pub fn Namespace.prefix(ns: Namespace) -> str {
   }
 }
 
+pub fn Namespace.uri(ns: Namespace) -> str {
+  match ns {
+    .Html => "http://www.w3.org/1999/xhtml",
+    .MathMl => "http://www.w3.org/1998/Math/MathML",
+    .Svg => "http://www.w3.org/2000/svg",
+  }
+}
+
 // Whether scripts of the page can reach the shadow root from its element.
 @derive(Copy, Eq, Show)
 pub enum ShadowRootMode { Open, Closed }

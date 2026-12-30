@@ -124,9 +124,17 @@ fn insert_foreign_element(
   is_self_closing: bool,
 )
 {
-  let element = parser.document.create_element(name, ns, foreign_attrs(ns, attrs))
+  let adjusted = foreign_attrs(ns, attrs)
+  if adjusted.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
+  let element = parser.document.create_element(name, ns, move adjusted)
   insert_node(mut parser, element)
   if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element) }
+}
+
+// These attributes can only repeat what the parser already knows.
+priv fn is_wrong_namespace(attr: html_parser.Attr, ns: html_parser.dom.Namespace) -> bool {
+  if attr.ns != .Xmlns { return false }
+  attr.value != if attr.name == "xlink" { "http://www.w3.org/1999/xlink" } else { ns.uri() }
 }
 
 // The tags that nobody would write inside <svg> or <math>.

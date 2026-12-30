@@ -97,6 +97,21 @@ pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
   }
 }
 
+// Adds the attributes that an element does not have yet. Does nothing to other nodes.
+pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec<html_parser.Attr>) {
+  document.nodes.update_at(id) { mut node =>
+    if node.data is .Element { name, ns, attrs: current } {
+      let merged = current.clone()
+      for attr in attrs {
+        if !merged.any({ x => x.name == attr.name }) {
+          merged.push(attr.clone())
+        }
+      }
+      node.data = .Element { name: name.clone(), ns: ns, attrs: move merged }
+    }
+  }
+}
+
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
   document.nodes.alloc(Node { parent: .None, children: [], data: move data })
 }

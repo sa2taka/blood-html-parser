@@ -1,6 +1,14 @@
 namespace html_parser.parser
 
 fn before_head(mut parser: Parser, token: html_parser.Token) -> bool {
+  if is_ignored_before_body(token) {
+    return false
+  }
+
+  if token is .StartTag { name, .. } && name == "html" {
+    return in_body(mut parser, token)
+  }
+
   if token is .Comment(text) {
     insert_comment(mut parser, text)
     return false

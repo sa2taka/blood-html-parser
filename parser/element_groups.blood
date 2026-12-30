@@ -64,26 +64,19 @@ fn is_heading(name: str) -> bool {
   }
 }
 
+// The elements of <head> that never have content.
+fn is_void_in_head(name: str) -> bool {
+  match name {
+    "base" | "basefont" | "bgsound" | "link" | "meta" => true,
+    _ => false,
+  }
+}
+
 // Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
 fn is_void(name: str) -> bool {
   match name {
-    "area"
-    | "base"
-    | "basefont"
-    | "bgsound"
-    | "br"
-    | "embed"
-    | "hr"
-    | "img"
-    | "input"
-    | "keygen"
-    | "link"
-    | "meta"
-    | "param"
-    | "source"
-    | "track"
-    | "wbr" => true,
-    _ => false,
+    "area" | "br" | "embed" | "hr" | "img" | "input" | "keygen" | "param" | "source" | "track" | "wbr" => true,
+    _ => is_void_in_head(name),
   }
 }
 

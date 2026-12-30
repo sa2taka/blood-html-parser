@@ -612,3 +612,124 @@ test "bodyとhtmlの終了タグの後の中身はbodyに戻る" {
     ],
   )
 }
+
+test "metaとlinkはheadに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><html><head><meta charset=utf-8><link rel=icon></head><body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|     <link>",
+      "|       rel=\"icon\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headが書いていなくてもmetaはheadに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><meta charset=utf-8><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headの終了タグの後のmetaもheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html><head></head>\n<meta charset=utf-8>\n<body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|   \"\n\n\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "bodyより前の余計な終了タグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html></p><html lang=ja></p><head></p><meta></head></p><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|     <meta>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "2つ目のDOCTYPEやheadは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><!DOCTYPE foo><html><!DOCTYPE foo><head><head id=a></head><head></head><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "2つ目のhtmlとbodyは足りない属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html lang=ja><body class=a>One<html lang=en id=x><body class=b title=y>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   id=\"x\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     title=\"y\"",
+      "|     \"OneTwo\"",
+    ],
+  )
+}
+
+test "headの前と中と後のhtmlも属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html><html lang=ja><head><html id=a></head><html class=b><body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   class=\"b\"",
+      "|   id=\"a\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}

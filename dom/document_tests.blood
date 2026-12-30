@@ -122,3 +122,11 @@ test "push_textはTextの後ろに足す" {
   document.push_text(text, "b")
   assert_tree(document, ["| \"ab\""])
 }
+
+test "add_missing_attrsは同じ名前の属性を変えない" {
+  let document = Document.new()
+  let a = document.create_element("a", .Html, [html_parser.Attr { name: "id", value: "1" }])
+  document.append(document.root(), a)
+  document.add_missing_attrs(a, [html_parser.Attr { name: "id", value: "2" }, html_parser.Attr { name: "lang", value: "ja" }])
+  assert_tree(document, ["| <a>", "|   id=\"1\"", "|   lang=\"ja\""])
+}

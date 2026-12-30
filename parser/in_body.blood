@@ -15,6 +15,8 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
       }
     },
     .StartTag { name, .. } if name == "head" || is_table_part(name) => {},
+    // A form cannot be inside another.
+    .StartTag { name, .. } if name == "form" && parser.form.is_some() => {},
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
     // </html> may come without </body>, and AfterBody takes it from there.
@@ -51,6 +53,7 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       insert_element(mut parser, name, attrs)
       parser.mode = .InTable
     },
+    "form" => parser.form = .Some(insert_element(mut parser, name, attrs)),
     "image" => insert_void_element(mut parser, "img", attrs),
     // TODO: <input> also closes an open <select>
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
@@ -71,13 +74,23 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
       close_element(mut parser, "p")
     },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
-    // TODO: </h2> also closes <h1>, and </form> only closes the <form> itself
+    "form" => close_form(mut parser),
+    // TODO: </h2> also closes <h1>
     _ if is_block(name) => close_in_scope(mut parser, name, []),
     "br" => insert_void_element(mut parser, "br", []),
     // <body> is not in scope
     "body" | "html" => {},
     // TODO: </b> and other formatting elements need the adoption agency algorithm
     _ => close_inline(mut parser, name),
+  }
+}
+
+// Unlike other end tags, </form> leaves what is still open inside it open.
+fn close_form(mut parser: Parser) {
+  let .Some(form) = parser.form.take() else { return }
+  if has_in_scope(parser, "form", []) {
+    close_implied(mut parser)
+    parser.open_elements.retain { open => open != form }
   }
 }
 

@@ -1306,3 +1306,61 @@ test "隠したinputとscriptは表の中に残す" {
     ],
   )
 }
+
+test "formの中のformは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><form><div><form class=a>One</form>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <div>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "formの終了タグは中の要素を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><form><p>One</form>Two<form><div>Three</form>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <p>",
+      "|         \"One\"",
+      "|     \"Two\"",
+      "|     <form>",
+      "|       <div>",
+      "|         \"ThreeFour\"",
+    ],
+  )
+}
+
+test "表の中のformは空のまま表に残る" {
+  let (document, _) = parse("<!DOCTYPE html><table><form class=a><tr><td>One<form></table></form><form>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <form>",
+      "|         class=\"a\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+      "|     <form>",
+      "|       \"Two\"",
+    ],
+  )
+}

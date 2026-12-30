@@ -34,6 +34,14 @@ fn close_until(mut parser: Parser, names: Vec<str>) {
   }
 }
 
+// Closes the elements whose end tags can be left out.
+// https://html.spec.whatwg.org/multipage/parsing.html#generate-implied-end-tags
+fn close_implied(mut parser: Parser) {
+  while has_implied_end(element_name(parser, current_node(parser))) {
+    let _ = parser.open_elements.try_pop()
+  }
+}
+
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: str) {
   while parser.open_elements.try_pop() is .Some(closed) {

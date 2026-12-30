@@ -57,6 +57,14 @@ fn closes_p(name: str) -> bool {
   }
 }
 
+// Elements that other end tags close on their own.
+fn has_implied_end(name: str) -> bool {
+  match name {
+    "dd" | "dt" | "li" | "optgroup" | "option" | "p" | "rb" | "rp" | "rt" | "rtc" => true,
+    _ => false,
+  }
+}
+
 fn is_heading(name: str) -> bool {
   match name {
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => true,

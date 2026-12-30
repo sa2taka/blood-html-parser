@@ -67,6 +67,14 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
     },
     // TODO: <template>
     "style" | "script" => in_head(mut parser, token),
+    // Stays empty, but the parser remembers it until </form>.
+    "form" => {
+      if parser.form is .None {
+        parser.form = .Some(insert_element(mut parser, name, attrs))
+        let _ = parser.open_elements.try_pop()
+      }
+      false
+    },
     // Draws nothing, so it can stay.
     "input" if is_hidden(attrs) => {
       insert_void_element(mut parser, name, attrs)

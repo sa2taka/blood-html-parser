@@ -85,7 +85,7 @@ fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Att
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
 fn insert_raw_text_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
-  parser.tokenizer.read_raw_text(name)
+  parser.tokenizer.read_raw_text(raw_text_kind(name) ?? .RawText, name)
   parser.original_mode = .Some(parser.mode)
   parser.mode = .Text
 }

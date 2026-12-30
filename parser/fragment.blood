@@ -28,8 +28,9 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
   if context.is_in_form || (context.name == "form" && context.ns == .Html) { parser.form = .Some(element) }
 
   // The end tag of the element is not in the fragment, so nothing ends the text.
-  if context.ns == .Html && (is_raw_text(context.name) || context.name == "plaintext") {
-    parser.tokenizer.read_plaintext(context.name)
+  if context.ns == .Html {
+    if context.name == "plaintext" { parser.tokenizer.read_plaintext() }
+    if raw_text_kind(context.name) is .Some(kind) { parser.tokenizer.read_raw_text(kind) }
   }
 
   reset_mode(mut parser)

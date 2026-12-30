@@ -117,11 +117,13 @@ fn is_raw_text_in_head(name: str) -> bool {
   }
 }
 
-// Elements whose content is only text.
-fn is_raw_text(name: str) -> bool {
+// How to read the content of an element that has only text. None for the others.
+fn raw_text_kind(name: str) -> Option<html_parser.state_machine.RawTextKind> {
   match name {
-    "textarea" | "xmp" | "iframe" | "noembed" => true,
-    _ => is_raw_text_in_head(name),
+    "title" | "textarea" => .Some(.Rcdata),
+    "script" => .Some(.Script),
+    "style" | "xmp" | "iframe" | "noembed" | "noframes" => .Some(.RawText),
+    _ => .None,
   }
 }
 

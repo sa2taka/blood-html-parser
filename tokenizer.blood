@@ -6,15 +6,21 @@ struct Tokenizer {
   priv state: state_machine.State,
   priv pos: u64,
   priv tag_draft: Option<TagDraft>,
-  // The element whose content is being read as raw text.
-  priv raw_text_name: str,
+  priv raw_text: state_machine.RawTextElement,
   // Whether <![CDATA[ starts a CDATA section. This is only so inside <svg> and <math>, so the parser keeps it up to date.
   allows_cdata: bool,
   priv is_finished: bool,
 }
 
 fn Tokenizer.new() -> Tokenizer {
-  Tokenizer { state: .Data { at: 0 }, pos: 0, tag_draft: .None, raw_text_name: "", allows_cdata: false, is_finished: false }
+  Tokenizer {
+    state: .Data { at: 0 },
+    pos: 0,
+    tag_draft: .None,
+    raw_text: state_machine.RawTextElement { kind: .RawText, name: "" },
+    allows_cdata: false,
+    is_finished: false,
+  }
 }
 
 // Some editors put a byte order mark at the beginning of a file. It is not part of the page.
@@ -26,15 +32,15 @@ fn Tokenizer.skip_byte_order_mark(mut tokenizer: Tokenizer, src: [u8]) {
 }
 
 // Reads what follows as text, until the end tag of `name`. Call this just after its start tag.
-fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, name: str) {
+// Without a name, as in a fragment inside <title>, nothing ends the text.
+fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, kind: state_machine.RawTextKind, name: str = "") {
   tokenizer.state = .RawText { at: tokenizer.pos }
-  tokenizer.raw_text_name = name.clone()
+  tokenizer.raw_text = state_machine.RawTextElement { kind: kind, name: name.clone() }
 }
 
-// Reads everything that follows as text. Call this just after <plaintext>, or for a fragment inside `name`, such as <title>.
-fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer, name: str = "plaintext") {
-  tokenizer.state = .Plaintext { at: tokenizer.pos }
-  tokenizer.raw_text_name = name.clone()
+// Reads everything that follows as text. Call this just after <plaintext>.
+fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer) {
+  tokenizer.read_raw_text(.RawText)
 }
 
 // Returns EOF at the end, and again after that. Text may come in several pieces.
@@ -53,7 +59,7 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
       src,
       tokenizer.pos,
       tokenizer.tag_draft.take(),
-      tokenizer.raw_text_name,
+      tokenizer.raw_text,
       tokenizer.allows_cdata,
     )
     tokenizer.state = next
@@ -84,7 +90,7 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseErro
     tokenizer.state,
     src,
     tokenizer.tag_draft,
-    tokenizer.raw_text_name,
+    tokenizer.raw_text,
   )
   for inner_error in move inner_errors {
     errors.push(inner_error)

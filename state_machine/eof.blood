@@ -1,6 +1,6 @@
 namespace html_parser.state_machine
 
-pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw_text_name: str) -> StepResult {
+pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, element: RawTextElement) -> StepResult {
   match state {
     State.Data { at } => {
       let errors: Vec<html_parser.ParseError> = []
@@ -15,9 +15,8 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
       }
     },
     State.RawText { at, escape } | State.RawTextLessThan { at, escape } | State.RawTextEndTag { at, escape, .. } => {
-      eof_in_raw_text(state, src, at, escape, raw_text_name)
+      eof_in_raw_text(state, src, at, escape, element.kind)
     },
-    State.Plaintext { at } => eof_in_raw_text(state, src, at, .None, raw_text_name),
     State.CdataSection { at } => {
       return StepResult {
         next: state,
@@ -124,9 +123,9 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
   }
 }
 
-fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
+fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, kind: RawTextKind) -> StepResult {
   let errors: Vec<html_parser.ParseError> = []
-  let token = util.raw_text_token(src[at..], at, raw_text_name, mut errors)
+  let token = util.raw_text_token(src[at..], at, kind, mut errors)
   if escape != .None {
     errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: at })
   }

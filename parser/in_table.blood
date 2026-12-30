@@ -1,0 +1,50 @@
+namespace html_parser.parser
+
+// Just inside <table>, where only parts of the table can come. The modes for its parts also use this for what they do not handle.
+fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Comment(text) => insert_comment(mut parser, text),
+    .Doctype { .. } => {},
+    .StartTag { name, attrs, .. } => return start_tag_in_table(mut parser, token, name, attrs),
+    .EndTag { name } if name == "table" => {
+      if has_in_table_scope(parser, name) {
+        close_element(mut parser, name)
+        reset_mode(mut parser)
+      }
+    },
+    .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => {},
+    // TODO: what cannot be in a table belongs before it
+    _ => return in_body(mut parser, token),
+  }
+  false
+}
+
+fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, attrs: Vec<html_parser.Attr>) -> bool {
+  match name {
+    // TODO: <caption>, <colgroup> and <col>
+    "tbody" | "tfoot" | "thead" => {
+      close_until(mut parser, ["table"])
+      insert_element(mut parser, name, attrs)
+      parser.mode = .InTableBody
+      false
+    },
+    // <tbody> can be left out.
+    "td" | "th" | "tr" => {
+      close_until(mut parser, ["table"])
+      insert_element(mut parser, "tbody", [])
+      parser.mode = .InTableBody
+      true
+    },
+    // Without </table>, the next <table> closes this one. A nested table is always inside a cell.
+    "table" => {
+      if !has_in_table_scope(parser, name) { return false }
+      close_element(mut parser, name)
+      reset_mode(mut parser)
+      true
+    },
+    // TODO: <template>
+    "style" | "script" => in_head(mut parser, token),
+    // TODO: what cannot be in a table belongs before it
+    _ => in_body(mut parser, token),
+  }
+}

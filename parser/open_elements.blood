@@ -13,6 +13,27 @@ fn has_in_scope(parser: Parser, name: str, extra_limits: Vec<str>) -> bool {
   false
 }
 
+// Like has_in_scope, but only a table limits the search. This is how the parts of a table look for each other.
+// https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-table-scope
+fn has_in_table_scope(parser: Parser, name: str) -> bool {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if open == name { return true }
+    if is_table_scope_limit(open) { return false }
+  }
+  false
+}
+
+// Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".
+fn close_until(mut parser: Parser, names: Vec<str>) {
+  loop {
+    let open = element_name(parser, current_node(parser))
+    if names.contains(open) || open == "template" || open == "html" { return }
+    if parser.open_elements.try_pop() is .None { return }
+  }
+}
+
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: str) {
   while parser.open_elements.try_pop() is .Some(closed) {

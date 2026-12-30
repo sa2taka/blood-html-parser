@@ -1,0 +1,26 @@
+namespace html_parser.parser
+
+// Inside <td> or <th>, where anything that <body> can have may come.
+fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .EndTag { name } if name == "td" || name == "th" => {
+      if has_in_table_scope(parser, name) {
+        close_element(mut parser, name)
+        parser.mode = .InRow
+      }
+      false
+    },
+    // The next cell, row or part closes this cell.
+    .StartTag { name, .. } if is_table_part(name) => leave_cell(mut parser),
+    .EndTag { name } if name == "caption" || name == "col" || name == "colgroup" || name == "body" || name == "html" => false,
+    // Only the end tag of something that is really open closes this cell.
+    .EndTag { name } if name == "table" || is_table_part(name) => has_in_table_scope(parser, name) && leave_cell(mut parser),
+    _ => in_body(mut parser, token),
+  }
+}
+
+fn leave_cell(mut parser: Parser) -> bool {
+  close_element(mut parser, if has_in_table_scope(parser, "td") { "td" } else { "th" })
+  parser.mode = .InRow
+  true
+}

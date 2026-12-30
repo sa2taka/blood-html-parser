@@ -44,6 +44,7 @@ pub fn ParseErrorKind.code(kind: ParseErrorKind) -> str {
     .MissingWhiteSpaceBetweenDoctypePublicAndSystemIdentifiers => "missing-whitespace-between-doctype-public-and-system-identifiers",
     .NestedComment => "nested-comment",
     .NoncharacterCharacterReference => "noncharacter-character-reference",
+    .NonVoidElementWithTrailingSolidus => "non-void-html-element-start-tag-with-trailing-solidus",
     .NoncharacterInInputStream => "noncharacter-in-input-stream",
     .NullCharacterReference => "null-character-reference",
     .SurrogateCharacterReference => "surrogate-character-reference",

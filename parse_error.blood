@@ -41,6 +41,7 @@ pub enum ParseErrorKind {
   MissingWhiteSpaceBetweenAttributes,
   MissingWhiteSpaceBetweenDoctypePublicAndSystemIdentifiers,
   NestedComment,
+  NonVoidElementWithTrailingSolidus,
   NoncharacterCharacterReference,
   NoncharacterInInputStream,
   NullCharacterReference,

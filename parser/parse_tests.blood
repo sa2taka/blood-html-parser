@@ -2998,3 +2998,14 @@ test "scriptが動くならnoscriptの中身は文字" {
     ],
   )
 }
+
+test "閉じない要素の / はエラーになる" {
+  let (document, errors) = parse("<!DOCTYPE html><div/><p>One")
+  assert document.inner_html(document.root()) == "<!DOCTYPE html><html><head></head><body><div><p>One</p></div></body></html>"
+  assert errors.len() == 1
+  assert errors[0].kind == .NonVoidElementWithTrailingSolidus
+  assert errors[0].at == 20
+
+  let (_, errors) = parse("<!DOCTYPE html><meta/><p>a<br/><image/><svg/><math><mi/></math><table><col/></table>")
+  assert errors.is_empty()
+}

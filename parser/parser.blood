@@ -37,6 +37,8 @@ struct Parser {
   // Whether a <frameset> can still replace <body>. Not after a written <body>, or after anything that shows.
   frameset_ok: bool,
   selection: Selection,
+  // Whether the `/` of the current start tag has a meaning, like in <br/> and in SVG, but not in <div/>.
+  allows_self_closing: bool,
 }
 
 fn Parser.new(scripting: bool) -> Parser {
@@ -58,5 +60,6 @@ fn Parser.new(scripting: bool) -> Parser {
     skip_newline: false,
     frameset_ok: true,
     selection: Selection.new(),
+    allows_self_closing: false,
   }
 }

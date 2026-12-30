@@ -95,6 +95,7 @@ fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -
 fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
   let _ = pop_element(mut parser)
+  parser.allows_self_closing = true
 }
 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.

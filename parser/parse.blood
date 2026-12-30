@@ -39,7 +39,12 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
 }
 
 fn process(mut parser: Parser, token: html_parser.Token) {
+  parser.allows_self_closing = false
   while step(mut parser, token) {}
+  if token is .StartTag { is_self_closing: true, .. } && !parser.allows_self_closing {
+    // The tokenizer is just past the `>`.
+    parser.errors.push(html_parser.ParseError { kind: .NonVoidElementWithTrailingSolidus, at: parser.tokenizer.position() - 1 })
+  }
 }
 
 // Each mode returns true to have the same token processed again, usually after switching the mode.

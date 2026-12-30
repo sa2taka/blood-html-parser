@@ -12,12 +12,11 @@ fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
 
   if token is .Doctype { name, public_id, system_id, force_quirks } {
     let doctype_name = name ?? ""
-    let doctype = parser.document.create_doctype(doctype_name, public_id ?? "", system_id ?? "")
+    let public_id = public_id ?? ""
+    let system_id = system_id ?? ""
+    let doctype = parser.document.create_doctype(doctype_name, public_id, system_id)
     parser.document.append(parser.document.root(), doctype)
-    // TODO: some PUBLIC and SYSTEM identifiers also decide the mode
-    if force_quirks || doctype_name != "html" {
-      parser.document.quirks_mode = .Quirks
-    }
+    parser.document.quirks_mode = quirks_mode_of(doctype_name, public_id, system_id, force_quirks)
     parser.mode = .BeforeHtml
     return false
   }

@@ -28,7 +28,15 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
     }
   }
 
-  // TODO: --!> also closes a comment
+  if c == '!' {
+    return StepResult {
+      next: State.CommentEndBang { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
 
   return StepResult {
     next: State.Comment { at: at },

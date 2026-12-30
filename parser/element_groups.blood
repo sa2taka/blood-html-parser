@@ -97,6 +97,11 @@ fn is_void_in_head(name: str) -> bool {
   }
 }
 
+// These go into <head> even when they come just after it.
+fn is_allowed_in_head(name: str) -> bool {
+  name == "template" || is_void_in_head(name) || is_raw_text_in_head(name)
+}
+
 fn is_allowed_in_head_noscript(name: str) -> bool {
   match name {
     "basefont" | "bgsound" | "link" | "meta" | "noframes" | "style" => true,

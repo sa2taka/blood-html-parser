@@ -7,6 +7,7 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
       insert_text(mut parser, text)
     },
     // A second <html> or <body> only adds the attributes that are not there yet.
+    .StartTag { name, .. } if (name == "html" || name == "body") && is_in_template(parser) => {},
     .StartTag { name, attrs, .. } if name == "html" => {
       let html = parser.open_elements[0]
       parser.document.add_missing_attrs(html, attrs)
@@ -18,6 +19,8 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
       }
     },
     .StartTag { name, .. } if name == "head" || is_table_part(name) => {},
+    .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
+    .EOF if is_in_template(parser) => return in_template(mut parser, token),
     // A form cannot be inside another.
     .StartTag { name, .. } if name == "form" && parser.form.is_some() => {},
     // Nor a <select>. There, the second start tag works like an end tag.

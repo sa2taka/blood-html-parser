@@ -1,0 +1,50 @@
+namespace html_parser.parser
+
+// Inside <template>, until the first tag shows what kind of content it has.
+fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Text(_) | .Comment(_) | .Doctype { .. } => in_body(mut parser, token),
+    .StartTag { name, .. } if is_allowed_in_head(name) => in_head(mut parser, token),
+    .StartTag { name, .. } => {
+      // From here on, the content is read as if it were in the place where this tag belongs.
+      let mode = mode_for_content(name)
+      let _ = parser.template_modes.try_pop()
+      parser.template_modes.push(mode)
+      parser.mode = mode
+      true
+    },
+    .EndTag { name } if name == "template" => in_head(mut parser, token),
+    .EndTag { .. } => false,
+    // Closes the templates that are still open, one at a time.
+    .EOF => {
+      close_template(mut parser)
+      true
+    },
+  }
+}
+
+fn mode_for_content(name: str) -> InsertionMode {
+  match name {
+    _ => .InBody,
+  }
+}
+
+fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
+  insert_element(mut parser, "template", attrs)
+  push_marker(mut parser)
+  parser.mode = .InTemplate
+  parser.template_modes.push(.InTemplate)
+}
+
+fn close_template(mut parser: Parser) {
+  if !is_in_template(parser) { return }
+  close_element(mut parser, "template")
+  clear_to_marker(mut parser)
+  let _ = parser.template_modes.try_pop()
+  reset_mode(mut parser)
+}
+
+// Each open <template> has one mode, so there is no need to look through the open elements.
+fn is_in_template(parser: Parser) -> bool {
+  !parser.template_modes.is_empty()
+}

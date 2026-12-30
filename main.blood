@@ -1,12 +1,13 @@
 namespace html_parser
 
-pub fn greet() -> str {
-  "hello from blood_body_parser\n"
-}
-
+// Prints the tree of the page that comes in through standard input.
+//   echo '<p>One' | blood run
 pub fn main()
   needs { std.sys.Stdio }
   fails { std.sys.IoError }
 {
-  std.sys.Stdio.write_out(greet())?
+  let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+  // The parser expects valid UTF-8, but a file can have anything in it.
+  let (document, _) = html_parser.parser.parse(std.text.from_utf8_lossy(input.view_of()))
+  std.sys.Stdio.write_out("${document.dump()}\n")?
 }

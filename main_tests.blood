@@ -1,0 +1,17 @@
+namespace html_parser
+
+test "標準入力のHTMLの木を表示する" {
+  provide { std.sys.Stdio.Capture } {
+    std.sys.Stdio.Capture.feed_text("<p>One")
+    main()?
+    assert std.sys.Stdio.Capture.stdout_text()? == "| <html>\n|   <head>\n|   <body>\n|     <p>\n|       \"One\"\n"
+  }
+}
+
+test "UTF-8として読めないバイトがあっても表示する" {
+  provide { std.sys.Stdio.Capture } {
+    std.sys.Stdio.Capture.feed([60, 112, 62, 255])
+    main()?
+    assert std.sys.Stdio.Capture.stdout_text()?.contains("\"\u{fffd}\"")
+  }
+}

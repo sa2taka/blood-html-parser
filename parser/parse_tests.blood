@@ -63,3 +63,34 @@ test "名前がhtmlでないDOCTYPEもquirks modeになる" {
   )
   assert document.quirks_mode == .Quirks
 }
+
+test "文字はbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "タグもbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

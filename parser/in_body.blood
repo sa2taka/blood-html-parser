@@ -1,6 +1,13 @@
 namespace html_parser.parser
 
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: text, comments and tags
+  match token {
+    .Text(text) => insert_text(mut parser, text),
+    .StartTag { name, attrs, .. } => {
+      insert_element(mut parser, name, attrs)
+    },
+    // TODO: comments and end tags
+    _ => {},
+  }
   false
 }

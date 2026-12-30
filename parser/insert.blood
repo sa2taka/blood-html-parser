@@ -18,3 +18,10 @@ fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -
   parser.open_elements.push(element)
   element
 }
+
+fn insert_text(mut parser: Parser, value: str) {
+  // TODO: join with the Text node just before
+  let parent = current_node(parser)
+  let text = parser.document.create_text(value)
+  parser.document.append(parent, text)
+}

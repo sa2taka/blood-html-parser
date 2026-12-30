@@ -21,7 +21,25 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
 
 fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, attrs: Vec<html_parser.Attr>) -> bool {
   match name {
-    // TODO: <caption>, <colgroup> and <col>
+    "caption" => {
+      close_until(mut parser, ["table"])
+      insert_element(mut parser, name, attrs)
+      parser.mode = .InCaption
+      false
+    },
+    "colgroup" => {
+      close_until(mut parser, ["table"])
+      insert_element(mut parser, name, attrs)
+      parser.mode = .InColumnGroup
+      false
+    },
+    // <colgroup> can be left out.
+    "col" => {
+      close_until(mut parser, ["table"])
+      insert_element(mut parser, "colgroup", [])
+      parser.mode = .InColumnGroup
+      true
+    },
     "tbody" | "tfoot" | "thead" => {
       close_until(mut parser, ["table"])
       insert_element(mut parser, name, attrs)

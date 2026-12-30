@@ -1070,3 +1070,95 @@ test "閉じていない表の中の表は前の表を閉じる" {
     ],
   )
 }
+
+test "captionの中には本文と同じものが入る" {
+  let (document, errors) = parse("<!DOCTYPE html><table><caption>A<p>B</caption><tr><td>C</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <caption>",
+      "|         \"A\"",
+      "|         <p>",
+      "|           \"B\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"C\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "captionの終了タグは省略できる" {
+  let (document, _) = parse("<!DOCTYPE html><table><caption>A<tr><td>B<table><caption>C</table>D")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <caption>",
+      "|         \"A\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"B\"",
+      "|             <table>",
+      "|               <caption>",
+      "|                 \"C\"",
+      "|             \"D\"",
+    ],
+  )
+}
+
+test "省略したcolgroupを補う" {
+  let (document, errors) = parse("<!DOCTYPE html><table><col span=2><col><tr><td>A</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <colgroup>",
+      "|         <col>",
+      "|           span=\"2\"",
+      "|         <col>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"A\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "colgroupは次の部品で閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><table><colgroup class=a> <col><!--b--><colgroup><tbody></table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <colgroup>",
+      "|         class=\"a\"",
+      "|         \" \"",
+      "|         <col>",
+      "|         <!-- b -->",
+      "|       <colgroup>",
+      "|       <tbody>",
+    ],
+  )
+  assert errors.is_empty()
+}

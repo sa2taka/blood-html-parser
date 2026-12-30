@@ -40,6 +40,8 @@ fn step(mut parser: Parser, token: html_parser.Token) -> bool {
     .InBody => in_body(mut parser, token),
     .Text => text(mut parser, token),
     .InTable => in_table(mut parser, token),
+    .InCaption => in_caption(mut parser, token),
+    .InColumnGroup => in_column_group(mut parser, token),
     .InTableBody => in_table_body(mut parser, token),
     .InRow => in_row(mut parser, token),
     .InCell => in_cell(mut parser, token),

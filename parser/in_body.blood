@@ -51,7 +51,14 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     parser.skip_newline = true
   }
 
+  if name == "a" {
+    close_previous_link(mut parser)
+  }
   if !leaves_formatting_closed(name) {
+    reopen_formatting(mut parser)
+  }
+  if name == "nobr" && has_in_scope(parser, name, []) {
+    close_formatting(mut parser, name)
     reopen_formatting(mut parser)
   }
 
@@ -60,7 +67,6 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       insert_element(mut parser, name, attrs)
       parser.mode = .InTable
     },
-    // TODO: <a> and <nobr> cannot be inside another one
     _ if is_formatting(name) => {
       let element = insert_element(mut parser, name, attrs)
       push_formatting(mut parser, element)
@@ -78,6 +84,15 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       let _ = insert_element(mut parser, name, attrs)
     },
   }
+}
+
+// A link cannot be inside another, so the next <a> closes it.
+fn close_previous_link(mut parser: Parser) {
+  let .Some(link) = find_formatting(parser, "a") else { return }
+  close_formatting(mut parser, "a")
+  // It is still there when it is out of scope, as in <a><table><a>.
+  forget_formatting(mut parser, link)
+  parser.open_elements.retain { open => open != link }
 }
 
 fn end_tag_in_body(mut parser: Parser, name: str) {

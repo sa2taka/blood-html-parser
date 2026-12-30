@@ -1655,3 +1655,64 @@ test "セルの中の終了タグは外の書式を閉じない" {
     ],
   )
 }
+
+test "aは次のaで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><a href=1>One<a href=2>Two</a>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <a>",
+      "|       href=\"1\"",
+      "|       \"One\"",
+      "|     <a>",
+      "|       href=\"2\"",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "表の中のaも外のaを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><a href=1>One<table><a href=2>Two</table>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <a>",
+      "|       href=\"1\"",
+      "|       \"One\"",
+      "|       <a>",
+      "|         href=\"2\"",
+      "|         \"Two\"",
+      "|       <table>",
+      "|     <a>",
+      "|       href=\"2\"",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "nobrは次のnobrで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><p><nobr>One<nobr>Two</p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <nobr>",
+      "|         \"One\"",
+      "|       <nobr>",
+      "|         \"Two\"",
+    ],
+  )
+}

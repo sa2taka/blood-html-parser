@@ -807,3 +807,39 @@ test "閉じていないtitleでもbodyができる" {
     ],
   )
 }
+
+test "preとtextareaの直後の改行は1つだけ捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html><pre>\nOne</pre><pre>\n\nTwo</pre><textarea>\nThree</textarea>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       \"One\"",
+      "|     <pre>",
+      "|       \"\nTwo\"",
+      "|     <textarea>",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "preのタグの後の改行は捨てない" {
+  let (document, _) = parse("<!DOCTYPE html><pre><b>\nOne")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       <b>",
+      "|         \"\nOne\"",
+    ],
+  )
+}

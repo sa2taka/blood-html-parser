@@ -24,6 +24,8 @@ struct Parser {
   active_formatting: Vec<FormattingEntry>,
   head: Option<html_parser.dom.NodeId>,
   form: Option<html_parser.dom.NodeId>,
+  // Set by <pre> and <textarea>, which drop a newline just after their start tag.
+  skip_newline: bool,
   // Whether a <frameset> can still replace <body>.
   frameset_ok: bool,
 }
@@ -40,6 +42,7 @@ fn Parser.new() -> Parser {
     active_formatting: [],
     head: .None,
     form: .None,
+    skip_newline: false,
     frameset_ok: true,
   }
 }

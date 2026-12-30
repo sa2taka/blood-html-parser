@@ -192,3 +192,20 @@ test "改行を挟んだHTML" {
   )
   assert errors.is_empty()
 }
+
+test "コメントはそのとき開いている要素に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><!--a--><html><!--b--><body><!--c-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <!-- a -->",
+      "| <html>",
+      "|   <!-- b -->",
+      "|   <head>",
+      "|   <body>",
+      "|     <!-- c -->",
+    ],
+  )
+  assert errors.is_empty()
+}

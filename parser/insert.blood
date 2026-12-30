@@ -33,3 +33,9 @@ fn insert_text(mut parser: Parser, value: str) {
   let text = parser.document.create_text(value)
   parser.document.append(parent, text)
 }
+
+fn insert_comment(mut parser: Parser, value: str) {
+  let parent = current_node(parser)
+  let comment = parser.document.create_comment(value)
+  parser.document.append(parent, comment)
+}

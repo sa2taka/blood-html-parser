@@ -1,0 +1,41 @@
+namespace html_parser.dom
+
+priv fn t_page(src: [u8]) -> str {
+  let (document, _) = html_parser.parser.parse(src)
+  document.inner_html(document.root())
+}
+
+priv fn t_fragment(src: [u8]) -> str {
+  let (document, _) = html_parser.parser.parse_fragment(src, html_parser.parser.FragmentContext { name: "div" })
+  document.inner_html(document.root())
+}
+
+test "ページ全体を書き戻す" {
+  assert t_page("<!doctype HTML><title>One</title><p class=a id=b>Two<p>Three")
+    == "<!DOCTYPE html><html><head><title>One</title></head><body><p class=\"a\" id=\"b\">Two</p><p>Three</p></body></html>"
+}
+
+test "要素の中だけを書き戻す" {
+  let document = Document.new()
+  let p = document.create_element("p", .Html, [])
+  let b = document.create_element("b", .Html, [])
+  document.append(document.root(), p)
+  document.append(p, document.create_text("One"))
+  document.append(p, b)
+  document.append(b, document.create_text("Two"))
+  assert document.inner_html(p) == "One<b>Two</b>"
+  assert document.inner_html(b) == "Two"
+}
+
+test "文字の中の記号を文字参照にする" {
+  assert t_fragment("1 < 2 &amp;&amp; 3 &gt; 2 &nbsp; \"a\"") == "1 &lt; 2 &amp;&amp; 3 &gt; 2 &nbsp; \"a\""
+  assert t_fragment("&amp;lt;") == "&amp;lt;"
+}
+
+test "属性値では引用符も文字参照にする" {
+  assert t_fragment("<p title='\"a\" & <b>'></p>") == "<p title=\"&quot;a&quot; &amp; &lt;b&gt;\"></p>"
+}
+
+test "コメントと処理命令を書き戻す" {
+  assert t_fragment("<!--a & b--><?c d?>") == "<!--a & b--><?c d?>"
+}

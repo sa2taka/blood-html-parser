@@ -82,3 +82,28 @@ test "文字だけの要素の断片は最後まで文字" {
   assert_fragment(FragmentContext { name: "script" }, "a&amp;<b></script>c", ["| \"a&amp;<b></script>c\""])
   assert_fragment(FragmentContext { name: "title", ns: .Svg }, "a<b>c", ["| \"a\"", "| <b>", "|   \"c\""])
 }
+
+test "svgの断片の要素はsvgになる" {
+  assert_fragment(
+    FragmentContext { name: "svg", ns: .Svg },
+    "<circle/></svg><![CDATA[<a>]]><g></g><p>One</p><g>",
+    [
+      "| <svg circle>",
+      "| \"<a>\"",
+      "| <svg g>",
+      "| <p>",
+      "|   \"One\"",
+      "| <svg g>",
+    ],
+  )
+}
+
+test "svgの中でもHTMLに戻る場所の断片はHTML" {
+  assert_fragment(FragmentContext { name: "desc", ns: .Svg }, "<circle/>One", ["| <circle>", "|   \"One\""])
+  assert_fragment(
+    FragmentContext { name: "annotation-xml", ns: .MathMl, attrs: [html_parser.Attr { name: "encoding", value: "text/html" }] },
+    "<a>",
+    ["| <a>"],
+  )
+  assert_fragment(FragmentContext { name: "annotation-xml", ns: .MathMl }, "<a>", ["| <math a>"])
+}

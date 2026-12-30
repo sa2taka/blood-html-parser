@@ -10,7 +10,7 @@ fn run(move initial: Parser, src: [u8]) -> (html_parser.dom.Document, Vec<html_p
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
-    parser.tokenizer.allows_cdata = element_namespace(parser, current_node(parser)) != .Html
+    parser.tokenizer.allows_cdata = element_namespace(parser, adjusted_current_node(parser)) != .Html
     let token = parser.tokenizer.next(src, mut parser.errors)
     let skip_newline = std.mem.take(mut parser.skip_newline)
     if token is .Text(raw) {

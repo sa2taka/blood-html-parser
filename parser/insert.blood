@@ -10,6 +10,13 @@ fn current_node(parser: Parser) -> html_parser.dom.NodeId {
   }
 }
 
+// The element that decides whether the rules for SVG and MathML apply. At the top of a fragment, it is the one the fragment is for.
+// https://html.spec.whatwg.org/multipage/parsing.html#adjusted-current-node
+fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
+  if parser.open_elements.len() == 1 && parser.context is .Some(context) { return context }
+  current_node(parser)
+}
+
 // Where a node for `parent` really goes: the parent, and the sibling it goes before. Without one, it goes at the end.
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {

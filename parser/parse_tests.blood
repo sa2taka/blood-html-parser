@@ -1,0 +1,96 @@
+namespace html_parser.parser
+
+priv fn assert_tree(document: html_parser.dom.Document, lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "空の入力でも html と head と body を作る" {
+  let (document, _) = parse("")
+  assert_tree(
+    document,
+    [
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "DOCTYPE" {
+  let (document, errors) = parse("<!DOCTYPE html>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .NoQuirks
+  assert errors.is_empty()
+}
+
+test "壊れたDOCTYPEはquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE >",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "名前がhtmlでないDOCTYPEもquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE foo>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE foo>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "文字はbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "タグもbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

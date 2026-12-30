@@ -1,0 +1,9 @@
+namespace html_parser.parser
+
+fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
+  // TODO: whitespace, comments and <body>
+
+  insert_element(mut parser, "body", [])
+  parser.mode = .InBody
+  true
+}

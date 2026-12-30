@@ -1,0 +1,9 @@
+namespace html_parser.parser
+
+fn before_html(mut parser: Parser, token: html_parser.Token) -> bool {
+  // TODO: whitespace, comments and <html>
+
+  insert_element(mut parser, "html", [])
+  parser.mode = .BeforeHead
+  true
+}

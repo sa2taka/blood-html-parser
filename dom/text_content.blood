@@ -1,0 +1,15 @@
+namespace html_parser.dom
+
+// All text inside a node, joined as it is, like textContent. Comments are left out.
+// It is not what the page shows: the text of <script> is included, and <br> does not become a newline.
+pub fn Document.text_content(document: Document, id: NodeId) -> str {
+  let text = ""
+  match document.data(id) {
+    .Text { value } | .Comment { value } | .ProcessingInstruction { data: value, .. } => return value.clone(),
+    _ => {},
+  }
+  for node in document.descendants(id) {
+    if document.data(node) is .Text { value } { std.text.push(mut text, value) }
+  }
+  text
+}

@@ -1,0 +1,19 @@
+namespace html_parser.parser
+
+// After </html>.
+fn after_after_body(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Comment(text) => {
+      let root = parser.document.root()
+      insert_comment_into(mut parser, root, text)
+      false
+    },
+    .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
+    .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
+    .Doctype { .. } | .EOF => false,
+    _ => {
+      parser.mode = .InBody
+      true
+    },
+  }
+}

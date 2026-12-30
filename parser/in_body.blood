@@ -3,26 +3,59 @@ namespace html_parser.parser
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => insert_text(mut parser, text),
-    .StartTag { name, attrs, .. } => {
-      insert_element(mut parser, name, attrs)
-    },
+    .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
+    // </html> may come without </body>, and AfterBody takes it from there.
+    .EndTag { name } if (name == "body" || name == "html") && has_in_scope(parser, "body", []) => {
+      parser.mode = .AfterBody
+      return name == "html"
+    },
     .EndTag { name } => end_tag_in_body(mut parser, name),
     _ => {},
   }
   false
 }
 
+fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+  // The end tags of list items and <p> can be left out.
+  match name {
+    "li" => close_previous_item(mut parser, ["li"]),
+    "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
+    _ => {},
+  }
+  if closes_p(name) {
+    close_in_scope(mut parser, "p", ["button"])
+  }
+  if is_heading(name) && is_heading(element_name(parser, current_node(parser))) {
+    let _ = parser.open_elements.try_pop()
+  }
+
+  match name {
+    "image" => insert_void_element(mut parser, "img", attrs),
+    // TODO: <input> also closes an open <select>
+    _ if is_void(name) => insert_void_element(mut parser, name, attrs),
+    _ => {
+      let _ = insert_element(mut parser, name, attrs)
+    },
+  }
+}
+
 fn end_tag_in_body(mut parser: Parser, name: str) {
   match name {
-    // TODO: </p> without an open <p> adds an empty one
-    "p" => close_in_scope(mut parser, name, ["button"]),
+    // Without an open <p>, </p> adds an empty one.
+    "p" => {
+      if !has_in_scope(parser, "p", ["button"]) {
+        insert_element(mut parser, "p", [])
+      }
+      close_element(mut parser, "p")
+    },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     // TODO: </h2> also closes <h1>, and </form> only closes the <form> itself
     _ if is_block(name) => close_in_scope(mut parser, name, []),
-    // TODO: switch to AfterBody
+    "br" => insert_void_element(mut parser, "br", []),
+    // <body> is not in scope
     "body" | "html" => {},
-    // TODO: </b> and other formatting elements need the adoption agency algorithm, and </br> adds a <br>
+    // TODO: </b> and other formatting elements need the adoption agency algorithm
     _ => close_inline(mut parser, name),
   }
 }
@@ -44,5 +77,18 @@ fn close_inline(mut parser: Parser, name: str) {
       return
     }
     if is_special(open) { return }
+  }
+}
+
+// Closes the item before a new one. An item outside a nested list stays open, since <ul> and <dl> are special.
+fn close_previous_item(mut parser: Parser, items: Vec<str>) {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if items.contains(open) {
+      close_element(mut parser, open)
+      return
+    }
+    if is_special(open) && open != "address" && open != "div" && open != "p" { return }
   }
 }

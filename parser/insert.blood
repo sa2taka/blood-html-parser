@@ -19,6 +19,12 @@ fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -
   element
 }
 
+// Adds an element that never has content, such as <br>. It is not left open.
+fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+  insert_element(mut parser, name, attrs)
+  let _ = parser.open_elements.try_pop()
+}
+
 // Joins the text with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser, value: str) {
   let parent = current_node(parser)
@@ -36,6 +42,10 @@ fn insert_text(mut parser: Parser, value: str) {
 
 fn insert_comment(mut parser: Parser, value: str) {
   let parent = current_node(parser)
+  insert_comment_into(mut parser, parent, value)
+}
+
+fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, value: str) {
   let comment = parser.document.create_comment(value)
   parser.document.append(parent, comment)
 }

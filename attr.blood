@@ -1,4 +1,19 @@
 namespace html_parser
 
+// Only some attributes of SVG and MathML elements have one, such as xlink:href.
+@derive(Copy, Eq, Show)
+pub enum AttrNamespace { None, XLink, Xml, Xmlns }
+
+// `name` does not include the prefix when there is a namespace: xlink:href is `href` in XLink.
 @derive(Eq, Show)
-pub struct Attr { pub name: str, pub value: str }
+pub struct Attr { pub name: str, pub value: str, pub ns: AttrNamespace = .None }
+
+// Goes before the name, to tell apart attributes that have the same one.
+pub fn AttrNamespace.prefix(ns: AttrNamespace) -> str {
+  match ns {
+    .None => "",
+    .XLink => "xlink ",
+    .Xml => "xml ",
+    .Xmlns => "xmlns ",
+  }
+}

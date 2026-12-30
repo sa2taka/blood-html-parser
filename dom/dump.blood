@@ -17,9 +17,9 @@ pub fn Document.dump(document: Document) -> str {
         lines.push("$indent<${ns.prefix()}$name>")
 
         let sorted = attrs.clone()
-        sorted.sort_by_key { attr => attr.name.clone() }
+        sorted.sort_by_key { attr => "${attr.ns.prefix()}${attr.name}" }
         for attr in sorted {
-          lines.push("$indent  ${attr.name}=\"${attr.value}\"")
+          lines.push("$indent  ${attr.ns.prefix()}${attr.name}=\"${attr.value}\"")
         }
       },
       .Text { value } => lines.push("$indent\"$value\""),

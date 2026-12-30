@@ -2558,3 +2558,67 @@ test "annotation-xmlはencodingによってhtmlとして読む" {
     ],
   )
 }
+
+test "svgの要素と属性の大文字を戻す" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><svg VIEWBOX=1 viewsize=2><linearGradient gradientunits=a></linearGradient><FOREIGNOBJECT><p viewbox=3>One</p></foreignobject><g>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       viewBox=\"1\"",
+      "|       viewsize=\"2\"",
+      "|       <svg linearGradient>",
+      "|         gradientUnits=\"a\"",
+      "|       <svg foreignObject>",
+      "|         <p>",
+      "|           viewbox=\"3\"",
+      "|           \"One\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "mathで大文字に戻すのはdefinitionURLだけ" {
+  let (document, _) = parse("<!DOCTYPE html><math definitionurl=a viewbox=b><clippath>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       definitionURL=\"a\"",
+      "|       viewbox=\"b\"",
+      "|       <math clippath>",
+    ],
+  )
+}
+
+test "svgとmathの属性には名前空間がある" {
+  let (document, _) = parse("<!DOCTYPE html><p xlink:href=a><svg xmlns=b xmlns:xlink=c><a xlink:href=d xml:lang=e xlink:x=f>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       xlink:href=\"a\"",
+      "|       <svg svg>",
+      "|         xmlns xlink=\"c\"",
+      "|         xmlns xmlns=\"b\"",
+      "|         <svg a>",
+      "|           xlink href=\"d\"",
+      "|           xlink:x=\"f\"",
+      "|           xml lang=\"e\"",
+    ],
+  )
+}

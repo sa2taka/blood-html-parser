@@ -10,6 +10,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
     .EndTag { name } if name == "br" || name == "p" => return leave_foreign_content(mut parser, token),
     .StartTag { name, attrs, is_self_closing } => {
       let ns = element_namespace(parser, current_node(parser))
+      let name = if ns == .Svg { svg_element_name(name) } else { name.clone() }
       insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
@@ -97,7 +98,7 @@ fn insert_foreign_element(
   is_self_closing: bool,
 )
 {
-  let element = parser.document.create_element(name, ns, attrs.clone())
+  let element = parser.document.create_element(name, ns, foreign_attrs(ns, attrs))
   insert_node(mut parser, element)
   if !is_self_closing { parser.open_elements.push(element) }
 }

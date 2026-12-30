@@ -166,3 +166,14 @@ test "templateでなければ入れ物はない" {
   assert document.template_contents(p) == .None
   assert document.template_contents(svg) == .None
 }
+
+test "属性の名前空間は名前と分けて持つ" {
+  let document = Document.new()
+  let a = document.create_element(
+    "a",
+    .Svg,
+    [html_parser.Attr { name: "href", value: "1", ns: .XLink }, html_parser.Attr { name: "href", value: "2" }],
+  )
+  document.append(document.root(), a)
+  assert document.dump() == "| <svg a>\n|   href=\"2\"\n|   xlink href=\"1\""
+}

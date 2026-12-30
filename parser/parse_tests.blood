@@ -2656,3 +2656,80 @@ test "閉じていないCDATAは最後まで文字になる" {
     ],
   )
 }
+
+test "framesetはbodyの代わりになる" {
+  let (document, _) = parse("<!DOCTYPE html><frameset cols=1><frame src=a></frame><frameset><frame></frameset></frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     cols=\"1\"",
+      "|     <frame>",
+      "|       src=\"a\"",
+      "|     <frameset>",
+      "|       <frame>",
+    ],
+  )
+}
+
+test "framesetの中と後では空白とコメントとnoframesだけを残す" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><frameset> a<!--b--><p>c d</p><noframes><p></noframes></frameset>e f<!--g--><div><noframes>h</noframes>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     \" \"",
+      "|     <!-- b -->",
+      "|     \" \"",
+      "|     <noframes>",
+      "|       \"<p>\"",
+      "|   \" \"",
+      "|   <!-- g -->",
+      "|   <noframes>",
+      "|     \"h\"",
+    ],
+  )
+}
+
+test "framesetのページのhtmlの後" {
+  let (document, _) = parse("<!DOCTYPE html><frameset></frameset></html><!--a--><p>b c<noframes>d</noframes>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|   \" \"",
+      "|   <noframes>",
+      "|     \"d\"",
+      "| <!-- a -->",
+    ],
+  )
+}
+
+test "bodyの中のframeとtemplateの中のframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><body>a<frame><template><frameset><frame>b</template>c")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"a\"",
+      "|     <template>",
+      "|       content",
+      "|         \"b\"",
+      "|     \"c\"",
+    ],
+  )
+}

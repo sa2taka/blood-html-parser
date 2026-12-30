@@ -33,6 +33,12 @@ fn after_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
+  if token is .StartTag { name, attrs, .. } && name == "frameset" {
+    insert_element(mut parser, name, attrs)
+    parser.mode = .InFrameset
+    return false
+  }
+
   insert_element(mut parser, "body", [])
   parser.mode = .InBody
   true

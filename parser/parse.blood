@@ -59,7 +59,8 @@ fn step_in_mode(mut parser: Parser, token: html_parser.Token) -> bool {
     .InTemplate => in_template(mut parser, token),
     .AfterBody => after_body(mut parser, token),
     .AfterAfterBody => after_after_body(mut parser, token),
-    // TODO: no mode switches to the others yet
-    _ => false,
+    .InFrameset => in_frameset(mut parser, token),
+    .AfterFrameset => after_frameset(mut parser, token),
+    .AfterAfterFrameset => after_after_frameset(mut parser, token),
   }
 }

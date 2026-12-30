@@ -1,0 +1,32 @@
+namespace html_parser.parser
+
+// Inside <frameset>, which old pages have instead of <body>. There is no place for content here, so most of it is dropped.
+fn in_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .StartTag { name, attrs, .. } if name == "frameset" => {
+      let _ = insert_element(mut parser, name, attrs)
+    },
+    .StartTag { name, attrs, .. } if name == "frame" => insert_void_element(mut parser, name, attrs),
+    .EndTag { name } if name == "frameset" => {
+      let _ = parser.open_elements.try_pop()
+      if element_name(parser, current_node(parser)) != "frameset" { parser.mode = .AfterFrameset }
+    },
+    _ => return around_frames(mut parser, token),
+  }
+  false
+}
+
+// What can still come in and after <frameset>.
+fn around_frames(mut parser: Parser, token: html_parser.Token) -> bool {
+  match token {
+    .Text(text) => {
+      let whitespace = keep_whitespace(text)
+      if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
+    },
+    .Comment(text) => insert_comment(mut parser, text),
+    .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
+    .StartTag { name, .. } if name == "noframes" => return in_head(mut parser, token),
+    _ => {},
+  }
+  false
+}

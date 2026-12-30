@@ -1,5 +1,5 @@
 Package {
   name: "blood_body_parser",
   version: "0.1.0",
-  entry: "blood_body_parser.main",
+  entry: "html_parser.main",
 }

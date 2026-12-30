@@ -209,3 +209,21 @@ test "コメントはそのとき開いている要素に入る" {
   )
   assert errors.is_empty()
 }
+
+test "DOCTYPEの前とheadの中と後のコメント" {
+  let (document, errors) = parse("<!--a--><!DOCTYPE html><html><head><!--b--></head><!--c--><body>")
+  assert_tree(
+    document,
+    [
+      "| <!-- a -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <!-- b -->",
+      "|   <!-- c -->",
+      "|   <body>",
+    ],
+  )
+  assert errors.is_empty()
+  assert document.quirks_mode == .NoQuirks
+}

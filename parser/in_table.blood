@@ -70,8 +70,9 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
     "style" | "script" | "template" => in_head(mut parser, token),
     // Stays empty, but the parser remembers it until </form>.
     "form" => {
-      if parser.form is .None {
-        parser.form = .Some(insert_element(mut parser, name, attrs))
+      if can_open_form(parser) {
+        let form = insert_element(mut parser, name, attrs)
+        remember_form(mut parser, form)
         let _ = parser.open_elements.try_pop()
       }
       false

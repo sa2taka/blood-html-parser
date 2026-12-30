@@ -2266,3 +2266,47 @@ test "colだけのtemplateでは空白だけが残る" {
     ],
   )
 }
+
+test "templateの中のformは外のformと関係しない" {
+  let (document, _) = parse("<!DOCTYPE html><body><form><template><form>One<form>Two</form>Three</form>Four</template>Five</form>Six")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <template>",
+      "|         content",
+      "|           <form>",
+      "|             \"One\"",
+      "|             <form>",
+      "|               \"Two\"",
+      "|             \"Three\"",
+      "|           \"Four\"",
+      "|       \"Five\"",
+      "|     \"Six\"",
+    ],
+  )
+}
+
+test "templateの中の表のformは空で残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><table><form><form><tr></table></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <table>",
+      "|           <form>",
+      "|           <form>",
+      "|           <tbody>",
+      "|             <tr>",
+    ],
+  )
+}

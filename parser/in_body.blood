@@ -21,8 +21,7 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     .StartTag { name, .. } if name == "head" || is_table_part(name) => {},
     .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EOF if is_in_template(parser) => return in_template(mut parser, token),
-    // A form cannot be inside another.
-    .StartTag { name, .. } if name == "form" && parser.form.is_some() => {},
+    .StartTag { name, .. } if name == "form" && !can_open_form(parser) => {},
     // Nor a <select>. There, the second start tag works like an end tag.
     .StartTag { name, .. } if name == "select" && has_in_scope(parser, name, []) => close_element(mut parser, name),
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
@@ -101,7 +100,10 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       insert_element(mut parser, name, attrs)
       push_marker(mut parser)
     },
-    "form" => parser.form = .Some(insert_element(mut parser, name, attrs)),
+    "form" => {
+      let form = insert_element(mut parser, name, attrs)
+      remember_form(mut parser, form)
+    },
     "plaintext" => {
       insert_element(mut parser, name, attrs)
       parser.tokenizer.read_plaintext()
@@ -134,7 +136,7 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
       close_element(mut parser, "p")
     },
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
-    "form" => close_form(mut parser),
+    "form" => if is_in_template(parser) { close_in_scope(mut parser, name, []) } else { close_form(mut parser) },
     // </h2> also closes <h1>.
     _ if is_heading(name) => {
       if find_heading_in_scope(parser) is .Some(heading) {
@@ -157,6 +159,15 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     _ if is_formatting(name) => close_formatting(mut parser, name),
     _ => close_inline(mut parser, name),
   }
+}
+
+// A form cannot be inside another. Forms in a <template> are not part of the page, so they are not checked.
+fn can_open_form(parser: Parser) -> bool {
+  parser.form is .None || is_in_template(parser)
+}
+
+fn remember_form(mut parser: Parser, form: html_parser.dom.NodeId) {
+  if !is_in_template(parser) { parser.form = .Some(form) }
 }
 
 // Unlike other end tags, </form> leaves what is still open inside it open.

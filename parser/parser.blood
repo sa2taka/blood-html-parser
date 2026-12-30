@@ -1,0 +1,43 @@
+namespace html_parser.parser
+
+// An entry of the list of active formatting elements, such as <b> and <a>.
+@derive(Copy, Eq, Show)
+enum FormattingEntry {
+  // Keeps formatting from leaking into <td>, <caption>, <template> and so on.
+  Marker,
+  Element { node: html_parser.dom.NodeId },
+}
+
+// Everything the parser remembers between tokens.
+// https://html.spec.whatwg.org/multipage/parsing.html#parse-state
+struct Parser {
+  document: html_parser.dom.Document,
+  errors: Vec<html_parser.ParseError>,
+  mode: InsertionMode,
+  // The mode to return to after Text or InTableText.
+  original_mode: Option<InsertionMode>,
+  // The last one is the current template insertion mode.
+  template_modes: Vec<InsertionMode>,
+  // The first one is <html>, and the last one is the current node.
+  open_elements: Vec<html_parser.dom.NodeId>,
+  active_formatting: Vec<FormattingEntry>,
+  head: Option<html_parser.dom.NodeId>,
+  form: Option<html_parser.dom.NodeId>,
+  // Whether a <frameset> can still replace <body>.
+  frameset_ok: bool,
+}
+
+fn Parser.new() -> Parser {
+  Parser {
+    document: html_parser.dom.Document.new(),
+    errors: [],
+    mode: .Initial,
+    original_mode: .None,
+    template_modes: [],
+    open_elements: [],
+    active_formatting: [],
+    head: .None,
+    form: .None,
+    frameset_ok: true,
+  }
+}

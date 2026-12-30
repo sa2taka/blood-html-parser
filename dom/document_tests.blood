@@ -1,0 +1,124 @@
+namespace html_parser.dom
+
+priv fn t_element(mut document: Document, name: str) -> NodeId {
+  document.create_element(name, .Html, [])
+}
+
+priv fn assert_tree(document: Document, lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "空のドキュメント" {
+  let document = Document.new()
+  assert document.parent(document.root()) == .None
+  assert document.children(document.root()).is_empty()
+  assert document.quirks_mode == .NoQuirks
+  assert document.dump() == ""
+}
+
+test "作っただけのノードは木に入らない" {
+  let document = Document.new()
+  let p = t_element(mut document, "p")
+  assert document.parent(p) == .None
+  assert document.dump() == ""
+}
+
+test "すべての種類のノード" {
+  let document = Document.new()
+  let root = document.root()
+  let doctype = document.create_doctype("html")
+  let html = document.create_element(
+    "html",
+    .Html,
+    [html_parser.Attr { name: "lang", value: "ja" }, html_parser.Attr { name: "class", value: "a" }],
+  )
+  let svg = document.create_element("svg", .Svg, [])
+  let math = document.create_element("math", .MathMl, [])
+  let text = document.create_text("こんにちは")
+  let comment = document.create_comment(" hi ")
+  document.append(root, doctype)
+  document.append(root, html)
+  document.append(html, svg)
+  document.append(svg, text)
+  document.append(html, math)
+  document.append(root, comment)
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   class=\"a\"",
+      "|   lang=\"ja\"",
+      "|   <svg svg>",
+      "|     \"こんにちは\"",
+      "|   <math math>",
+      "| <!--  hi  -->",
+    ],
+  )
+}
+
+test "appendは今の親から外して移す" {
+  let document = Document.new()
+  let a = t_element(mut document, "a")
+  let b = t_element(mut document, "b")
+  let child = t_element(mut document, "i")
+  document.append(document.root(), a)
+  document.append(document.root(), b)
+  document.append(a, child)
+  document.append(b, child)
+  assert document.parent(child) == .Some(b)
+  assert_tree(document, ["| <a>", "| <b>", "|   <i>"])
+}
+
+test "insert_beforeは指定したノードの直前に入れる" {
+  let document = Document.new()
+  let root = document.root()
+  let a = t_element(mut document, "a")
+  let b = t_element(mut document, "b")
+  let c = t_element(mut document, "c")
+  document.append(root, a)
+  document.append(root, c)
+  document.insert_before(c, b)
+  assert document.parent(b) == .Some(root)
+  assert_tree(document, ["| <a>", "| <b>", "| <c>"])
+}
+
+test "insert_beforeで同じ親の中を動かす" {
+  let document = Document.new()
+  let root = document.root()
+  let a = t_element(mut document, "a")
+  let b = t_element(mut document, "b")
+  let c = t_element(mut document, "c")
+  document.append(root, a)
+  document.append(root, b)
+  document.append(root, c)
+  document.insert_before(c, a)
+  assert_tree(document, ["| <b>", "| <a>", "| <c>"])
+  document.insert_before(b, c)
+  assert_tree(document, ["| <c>", "| <b>", "| <a>"])
+}
+
+test "detachは子を連れて外れる" {
+  let document = Document.new()
+  let a = t_element(mut document, "a")
+  let b = t_element(mut document, "b")
+  document.append(document.root(), a)
+  document.append(a, b)
+  document.detach(a)
+  document.detach(a)
+  assert document.parent(a) == .None
+  assert document.parent(b) == .Some(a)
+  assert document.dump() == ""
+}
+
+test "push_textはTextの後ろに足す" {
+  let document = Document.new()
+  let text = document.create_text("a")
+  document.append(document.root(), text)
+  document.push_text(text, "b")
+  assert_tree(document, ["| \"ab\""])
+}

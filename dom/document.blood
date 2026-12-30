@@ -1,0 +1,102 @@
+namespace html_parser.dom
+
+@derive(Copy, Eq, Show)
+pub enum QuirksMode { NoQuirks, LimitedQuirks, Quirks }
+
+// `parent` and `children` always agree, because only this file changes them.
+priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, data: NodeData }
+
+pub struct Document {
+  // The first node is the document itself. Detached nodes stay here until the document is freed.
+  priv nodes: std.arena.Arena<NodeId, Node>,
+  pub quirks_mode: QuirksMode,
+}
+
+pub fn Document.new() -> Document {
+  let document = Document { nodes: std.arena.Arena.new(), quirks_mode: .NoQuirks }
+  document.create(.Document)
+  document
+}
+
+pub fn Document.root(document: Document) -> NodeId {
+  std.arena.Ordinal.of(0)
+}
+
+// The create_* functions return a node without a parent. Use append or insert_before to place it.
+
+pub fn Document.create_doctype(mut document: Document, name: str) -> NodeId {
+  document.create(.Doctype { name: name.clone() })
+}
+
+pub fn Document.create_element(
+  mut document: Document,
+  name: str,
+  ns: Namespace,
+  move attrs: Vec<html_parser.Attr>,
+) -> NodeId
+{
+  document.create(.Element { name: name.clone(), ns: ns, attrs: move attrs })
+}
+
+pub fn Document.create_text(mut document: Document, value: str) -> NodeId {
+  document.create(.Text { value: value.clone() })
+}
+
+pub fn Document.create_comment(mut document: Document, value: str) -> NodeId {
+  document.create(.Comment { value: value.clone() })
+}
+
+pub fn Document.data(document: Document, id: NodeId) -> view NodeData {
+  document.nodes.at_view(id).data
+}
+
+pub fn Document.parent(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).parent
+}
+
+pub fn Document.children(document: Document, id: NodeId) -> [NodeId] {
+  document.nodes.at_view(id).children.view_of()
+}
+
+// Moves `child` to the end of `parent`, wherever it was before.
+pub fn Document.append(mut document: Document, parent: NodeId, child: NodeId)
+  requires parent != child
+{
+  document.detach(child)
+  document.nodes.update_at(parent) { mut node => node.children.push(child) }
+  document.nodes.update_at(child) { mut node => node.parent = .Some(parent) }
+}
+
+// Moves `child` to just before `sibling`, wherever it was before. `sibling` must have a parent.
+pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: NodeId)
+  requires sibling != child
+{
+  assert document.parent(sibling).is_some()
+  let .Some(parent) = document.parent(sibling) else { return }
+  document.detach(child)
+  document.nodes.update_at(parent) { mut node =>
+    let index = node.children.index_of(sibling) ?? node.children.len()
+    node.children.insert(index, child) ?? ()
+  }
+  document.nodes.update_at(child) { mut node => node.parent = .Some(parent) }
+}
+
+// Removes `id` from its parent. Its children stay with it.
+pub fn Document.detach(mut document: Document, id: NodeId) {
+  let .Some(parent) = document.parent(id) else { return }
+  document.nodes.update_at(parent) { mut node => node.children.retain { child => child != id } }
+  document.nodes.update_at(id) { mut node => node.parent = .None }
+}
+
+// Adds to the end of a Text node. Does nothing to other nodes.
+pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
+  document.nodes.update_at(id) { mut node =>
+    if node.data is .Text(text) {
+      node.data = .Text("$text$value")
+    }
+  }
+}
+
+priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
+  document.nodes.alloc(Node { parent: .None, children: [], data: move data })
+}

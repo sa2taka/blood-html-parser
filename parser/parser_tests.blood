@@ -1,0 +1,12 @@
+namespace html_parser.parser
+
+test "パーサーの初期状態" {
+  let parser = Parser.new()
+  assert parser.mode == .Initial
+  assert parser.original_mode == .None
+  assert parser.open_elements.is_empty()
+  assert parser.head == .None
+  assert parser.form == .None
+  assert parser.frameset_ok
+  assert parser.document.dump() == ""
+}

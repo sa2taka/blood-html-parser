@@ -1,0 +1,44 @@
+namespace html_parser.dom
+
+// Prints the tree in the format of the shared HTML parser tests, one node per line.
+// https://github.com/web-platform-tests/wpt/blob/master/html/syntax/parsing/resources/README.md
+pub fn Document.dump(document: Document) -> str {
+  let lines: Vec<str> = []
+  // Not recursive, so that deeply nested documents don't overflow the stack.
+  let rest: Vec<(NodeId, u64)> = []
+  push_children(mut rest, document, document.root(), 0)
+
+  while rest.try_pop() is .Some((id, depth)) {
+    let indent = "| ${"  ".repeat(depth)}"
+    match document.data(id) {
+      .Document => {},
+      .Doctype { name } => lines.push("$indent<!DOCTYPE $name>"),
+      .Element { name, ns, attrs } => {
+        let prefix = match ns {
+          .Html => "",
+          .MathMl => "math ",
+          .Svg => "svg ",
+        }
+        lines.push("$indent<$prefix$name>")
+
+        let sorted = attrs.clone()
+        sorted.sort_by_key { attr => attr.name.clone() }
+        for attr in sorted {
+          lines.push("$indent  ${attr.name}=\"${attr.value}\"")
+        }
+      },
+      .Text { value } => lines.push("$indent\"$value\""),
+      .Comment { value } => lines.push("$indent<!-- $value -->"),
+    }
+    push_children(mut rest, document, id, depth + 1)
+  }
+  std.text.join(lines, "\n")
+}
+
+// In reverse, so that the first child is popped first.
+priv fn push_children(mut rest: Vec<(NodeId, u64)>, document: Document, id: NodeId, depth: u64) {
+  let children = document.children(id)
+  for i in 0..children.len() {
+    rest.push((children[children.len() - 1 - i], depth))
+  }
+}

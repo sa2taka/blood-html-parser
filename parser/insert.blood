@@ -45,6 +45,7 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
   if parser.context is .Some(_) && target == parser.open_elements[0] {
     return (parser.document.root(), .None)
   }
+  if redirect_of(parser, target) is .Some(redirect) { return (redirect.target, .None) }
   // The content of a <template> is not its children.
   (parser.document.template_contents(target) ?? target, .None)
 }

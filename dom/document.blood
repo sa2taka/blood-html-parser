@@ -4,8 +4,8 @@ namespace html_parser.dom
 pub enum QuirksMode { NoQuirks, LimitedQuirks, Quirks }
 
 // `parent` and `children` always agree, because only this file changes them.
-// `contents` is the Fragment of a <template>. Other nodes have none.
-priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, contents: Option<NodeId>, data: NodeData }
+// `inner` is the Fragment of a <template>, or the ShadowRoot of another element. Most nodes have none.
+priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, inner: Option<NodeId>, data: NodeData }
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
@@ -39,7 +39,7 @@ pub fn Document.create_element(
   let element = document.create(.Element { name: name.clone(), ns: ns, attrs: move attrs })
   if name == "template" && ns == .Html {
     let contents = document.create(.Fragment)
-    document.nodes.update_at(element) { mut node => node.contents = .Some(contents) }
+    document.nodes.update_at(element) { mut node => node.inner = .Some(contents) }
   }
   element
 }
@@ -79,7 +79,23 @@ pub fn Document.children(document: Document, id: NodeId) -> [NodeId] {
 
 // Where the content of a <template> goes instead of its children. Other nodes have none.
 pub fn Document.template_contents(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).contents
+  let inner = document.nodes.at_view(id).inner?
+  if document.data(inner) is .Fragment { .Some(inner) } else { .None }
+}
+
+// The tree that is shown in place of the children. Only an element that got one with attach_shadow_root has it.
+pub fn Document.shadow_root(document: Document, id: NodeId) -> Option<NodeId> {
+  let inner = document.nodes.at_view(id).inner?
+  if document.data(inner) is .ShadowRoot { .. } { .Some(inner) } else { .None }
+}
+
+// Gives an element a shadow root, and returns it. Without one for elements that cannot have it, or already do.
+// https://dom.spec.whatwg.org/#concept-attach-a-shadow-root
+pub fn Document.attach_shadow_root(mut document: Document, host: NodeId, options: ShadowRootOptions) -> Option<NodeId> {
+  if document.nodes.at_view(host).inner is .Some(_) || !can_have_shadow_root(document.data(host)) { return .None }
+  let shadow = document.create(.ShadowRoot { host: host, options: options })
+  document.nodes.update_at(host) { mut node => node.inner = .Some(shadow) }
+  .Some(shadow)
 }
 
 // Moves `child` to the end of `parent`, wherever it was before.
@@ -157,5 +173,5 @@ pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec
 }
 
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
-  document.nodes.alloc(Node { parent: .None, children: [], contents: .None, data: move data })
+  document.nodes.alloc(Node { parent: .None, children: [], inner: .None, data: move data })
 }

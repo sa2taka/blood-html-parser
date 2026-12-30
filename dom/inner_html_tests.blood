@@ -84,7 +84,25 @@ test "とても深い入れ子も書き戻す" {
 
 test "scriptが動くページのnoscriptはそのまま書く" {
   let src = "<!DOCTYPE html><html><head></head><body><noscript><b>One</b></noscript></body></html>"
-  let (document, _) = html_parser.parser.parse(src, true)
+  let (document, _) = html_parser.parser.parse(src, html_parser.parser.ParseOptions { scripting: true })
   assert document.inner_html(document.root(), true) == src
   assert t_page(src) == src
+}
+
+test "シャドウルートは頼まれたときだけ書く" {
+  let src = "<div><template shadowrootmode=open>One</template></div><p><template shadowrootmode=closed shadowrootserializable>Two</template>Three</p>"
+  let context = html_parser.parser.FragmentContext { name: "div", allows_shadow_roots: true }
+  let (document, _) = html_parser.parser.parse_fragment(src, context)
+  let root = document.root()
+  assert document.inner_html(root) == "<div></div><p>Three</p>"
+  let two = "<p><template shadowrootmode=\"closed\" shadowrootserializable=\"\">Two</template>Three</p>"
+  assert document.to_html(root, HtmlOptions { has_serializable_shadow_roots: true }) == "<div></div>$two"
+
+  let div = document.children(root)[0]
+  let .Some(shadow) = document.shadow_root(div) else { assert false }
+  let options = HtmlOptions { shadow_roots: [shadow] }
+  assert document.to_html(root, options) == "<div><template shadowrootmode=\"open\">One</template></div><p>Three</p>"
+  // 要素の中身だけを書くときも、その要素のシャドウルートは入る
+  assert document.to_html(div, options) == "<template shadowrootmode=\"open\">One</template>"
+  assert document.to_html(shadow, options) == "One"
 }

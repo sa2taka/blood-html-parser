@@ -1,0 +1,120 @@
+namespace html_parser.parser
+
+priv fn assert_shadow(src: str, expected: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let (document, _) = parse("<!DOCTYPE html>$src")
+  let body = document.children(document.children(document.root())[1])[1]
+  let left = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
+  let right = std.text.join(expected, "")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "shadowrootmodeのあるtemplateは親のシャドウルートになる" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><div>One<template shadowrootmode=open><p>Two<slot></slot></template>Three</div>",
+  )
+  assert errors.is_empty()
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       #shadow-root (open)",
+      "|         <p>",
+      "|           \"Two\"",
+      "|           <slot>",
+      "|       \"OneThree\"",
+    ],
+  )
+}
+
+test "シャドウルートの設定を読む" {
+  let slots = "shadowrootslotassignment=manual shadowrootcustomelementregistry"
+  let src = "<!DOCTYPE html><div><template shadowrootmode=CLOSED shadowrootdelegatesfocus shadowrootserializable shadowrootclonable $slots></template></div>"
+  let (document, _) = parse(src)
+  let div = document.find_all(document.root(), "div")[0]
+  let .Some(shadow) = document.shadow_root(div) else { assert false }
+  assert document.data(shadow)
+    == .ShadowRoot {
+      host: div,
+      options: html_parser.dom.ShadowRootOptions {
+        mode: .Closed,
+        delegates_focus: true,
+        is_serializable: true,
+        has_manual_slots: true,
+        is_clonable: true,
+        has_own_registry: true,
+      },
+    }
+}
+
+test "シャドウルートは1つだけで 2つ目は普通のtemplate" {
+  assert_shadow(
+    "<p><template shadowrootmode=open shadowrootserializable>One</template><template shadowrootmode=open>Two</template>",
+    [
+      "<p><template shadowrootmode=\"open\" shadowrootserializable=\"\">One</template>",
+      "<template shadowrootmode=\"open\">Two</template></p>",
+    ],
+  )
+}
+
+test "シャドウルートを持てない要素では普通のtemplate" {
+  for name in ["ul", "a", "font-face"] {
+    assert_shadow(
+      "<$name><template shadowrootmode=open>One</template></$name>",
+      ["<$name><template shadowrootmode=\"open\">One</template></$name>"],
+    )
+  }
+  // 名前にハイフンがあれば、ページが自分で作った要素
+  assert_shadow("<my-a><template shadowrootmode=open>One</template></my-a>", ["<my-a></my-a>"])
+}
+
+test "値が正しくないshadowrootmodeは普通のtemplate" {
+  assert_shadow("<p><template shadowrootmode=x>One</template>", ["<p><template shadowrootmode=\"x\">One</template></p>"])
+}
+
+test "シャドウルートの中のシャドウルート" {
+  let template = "<template shadowrootmode=\"open\" shadowrootserializable=\"\">"
+  assert_shadow(
+    "<div>$template<p>${template}One</template>Two</template>Three",
+    ["<div>$template<p>${template}One</template>Two</p></template>Three</div>"],
+  )
+}
+
+test "閉じられないシャドウルートも残る" {
+  let template = "<template shadowrootmode=\"open\" shadowrootserializable=\"\">"
+  assert_shadow("<div>$template<b>One", ["<div>$template<b>One</b></template></div>"])
+}
+
+test "シャドウルートを許さないページでは普通のtemplate" {
+  let (document, _) = parse("<!DOCTYPE html><p><template shadowrootmode=open>One", ParseOptions { allows_shadow_roots: false })
+  let p = document.find_all(document.root(), "p")[0]
+  assert document.shadow_root(p) == .None
+  assert document.inner_html(p) == "<template shadowrootmode=\"open\">One</template>"
+}
+
+test "断片のシャドウルートは許したときだけで 入れる先の要素には付かない" {
+  let src = "<template shadowrootmode=open>One</template><p><template shadowrootmode=open>Two</template></p>"
+  let (closed, _) = parse_fragment(src, FragmentContext { name: "div" })
+  assert closed.inner_html(closed.root())
+    == "<template shadowrootmode=\"open\">One</template><p><template shadowrootmode=\"open\">Two</template></p>"
+
+  let (open, _) = parse_fragment(src, FragmentContext { name: "div", allows_shadow_roots: true })
+  assert open.inner_html(open.root()) == "<template shadowrootmode=\"open\">One</template><p></p>"
+}
+
+test "selectedcontentへの写しは shadowrootclonableのあるものだけシャドウルートも写す" {
+  let attrs = "shadowrootmode=\"open\" shadowrootserializable=\"\""
+  let option = "<option><div><template $attrs shadowrootclonable>One</template></div><div><template $attrs>Two</template></div></option>"
+  assert_shadow(
+    "<select><button><selectedcontent></selectedcontent></button>$option</select>",
+    [
+      "<select><button><selectedcontent><div><template $attrs shadowrootclonable=\"\">One</template></div><div></div></selectedcontent></button>",
+      "<option><div><template $attrs shadowrootclonable=\"\">One</template></div><div><template $attrs>Two</template></div></option></select>",
+    ],
+  )
+}

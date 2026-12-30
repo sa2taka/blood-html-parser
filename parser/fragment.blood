@@ -9,18 +9,17 @@ pub struct FragmentContext {
   pub quirks_mode: html_parser.dom.QuirksMode = .NoQuirks,
   // Whether the element is inside a <form>, which cannot have another one in it.
   pub is_in_form: bool = false,
+  // Whether that document is one of a browser that runs scripts.
+  pub scripting: bool = false,
+  // Whether <template shadowrootmode> makes a shadow root. It does in setHTMLUnsafe, but not in innerHTML.
+  pub allows_shadow_roots: bool = false,
 }
 
 // Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
 // srcはUTF-8のバイト列であることを前提とする
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
-pub fn parse_fragment(
-  src: [u8],
-  context: FragmentContext,
-  scripting: bool = false,
-) -> (html_parser.dom.Document, Vec<html_parser.ParseError>)
-{
-  let parser = Parser.new(scripting)
+pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new(context.scripting, context.allows_shadow_roots)
   parser.document.quirks_mode = context.quirks_mode
 
   // Neither of these is in the document. <html> is there because the rules count on it always being open.
@@ -35,7 +34,7 @@ pub fn parse_fragment(
   // The end tag of the element is not in the fragment, so nothing ends the text.
   if context.ns == .Html {
     if context.name == "plaintext" { parser.tokenizer.read_plaintext() }
-    if context.name == "noscript" && scripting { parser.tokenizer.read_raw_text(.RawText) }
+    if context.name == "noscript" && context.scripting { parser.tokenizer.read_raw_text(.RawText) }
     if raw_text_kind(context.name) is .Some(kind) { parser.tokenizer.read_raw_text(kind) }
   }
 

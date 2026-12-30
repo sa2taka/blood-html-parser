@@ -140,8 +140,27 @@ priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_
       if parser.document.template_contents(child) is .Some(contents) && parser.document.template_contents(copy) is .Some(copied) {
         rest.push((contents, copied, true))
       }
+      if copy_shadow_root(mut parser, child, copy) is .Some((shadow, copied)) {
+        rest.push((shadow, copied, is_in_template))
+      }
     }
   }
+}
+
+// Copies only the shadow root itself, and only if it allows that.
+priv fn copy_shadow_root(
+  mut parser: Parser,
+  from: html_parser.dom.NodeId,
+  to: html_parser.dom.NodeId,
+) -> Option<(html_parser.dom.NodeId, html_parser.dom.NodeId)>
+{
+  let shadow = parser.document.shadow_root(from)?
+  let options = match parser.document.data(shadow) {
+    .ShadowRoot { options, .. } if options.is_clonable => options,
+    _ => return .None,
+  }
+  let copied = parser.document.attach_shadow_root(to, options)?
+  .Some((shadow, copied))
 }
 
 // These would run or load something a second time. The content of a <template> does neither.

@@ -16,6 +16,24 @@ pub fn Namespace.prefix(ns: Namespace) -> str {
   }
 }
 
+// Whether scripts of the page can reach the shadow root from its element.
+@derive(Copy, Eq, Show)
+pub enum ShadowRootMode { Open, Closed }
+
+@derive(Copy, Eq, Show)
+pub struct ShadowRootOptions {
+  pub mode: ShadowRootMode,
+  pub delegates_focus: bool = false,
+  // Whether `to_html` can write it.
+  pub is_serializable: bool = false,
+  // Whether a script decides which children go into which <slot>, instead of their names.
+  pub has_manual_slots: bool = false,
+  // Whether a copy of the element has a copy of it too.
+  pub is_clonable: bool = false,
+  // Whether the custom elements of the page are unknown inside.
+  pub has_own_registry: bool = false,
+}
+
 @derive(Eq, Show)
 pub enum NodeData {
   Document,
@@ -28,4 +46,6 @@ pub enum NodeData {
   ProcessingInstruction { target: str, data: str },
   // Holds the content of a <template>. It has no parent, so walking the document does not find it.
   Fragment,
+  // A tree that is shown in place of the children of `host`. It has no parent either.
+  ShadowRoot { host: NodeId, options: ShadowRootOptions },
 }

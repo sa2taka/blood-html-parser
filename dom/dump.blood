@@ -27,13 +27,27 @@ pub fn Document.dump(document: Document) -> str {
       .Comment { value } => lines.push("$indent<!-- $value -->"),
       .ProcessingInstruction { target, data } => lines.push("$indent<?$target $data?>"),
       .Fragment => lines.push("${indent}content"),
+      .ShadowRoot { options, .. } => lines.push("$indent#shadow-root (${options.names()})"),
     }
     push_children(mut rest, document, id, depth + 1)
     if document.template_contents(id) is .Some(contents) {
       rest.push((contents, depth + 1))
     }
+    if document.shadow_root(id) is .Some(shadow) {
+      rest.push((shadow, depth + 1))
+    }
   }
   std.text.join(lines, "\n")
+}
+
+priv fn ShadowRootOptions.names(options: ShadowRootOptions) -> str {
+  let names: Vec<str> = [if options.mode == .Open { "open" } else { "closed" }]
+  if options.delegates_focus { names.push("delegates focus") }
+  if options.is_serializable { names.push("serializable") }
+  if options.has_manual_slots { names.push("manual slots") }
+  if options.is_clonable { names.push("clonable") }
+  if options.has_own_registry { names.push("own registry") }
+  std.text.join(names, ", ")
 }
 
 // In reverse, so that the first child is popped first.

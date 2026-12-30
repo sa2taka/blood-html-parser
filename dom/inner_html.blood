@@ -2,38 +2,74 @@ namespace html_parser.dom
 
 // An element with content is written in two steps, with the content in between.
 @derive(Copy)
-priv enum Part { Node(NodeId), EndTag(NodeId) }
+priv enum Part { Node(NodeId), EndTag(NodeId), ShadowRootEnd }
+
+pub struct HtmlOptions {
+  // Use the same value as when the page was read.
+  pub scripting: bool = false,
+  // Writes the shadow roots that are marked as serializable, as <template shadowrootmode>.
+  pub has_serializable_shadow_roots: bool = false,
+  // Writes these too, even when they are not.
+  pub shadow_roots: Vec<NodeId> = [],
+}
 
 // Writes the content of a node as HTML, like reading innerHTML does. For the whole page, pass the root.
-// Use the same `scripting` as when the page was read.
-// https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
 pub fn Document.inner_html(document: Document, id: NodeId, scripting: bool = false) -> str {
+  document.to_html(id, HtmlOptions { scripting: scripting })
+}
+
+// Like inner_html, but can also write shadow roots. This is getHTML in a browser.
+// https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments
+pub fn Document.to_html(document: Document, id: NodeId, options: HtmlOptions) -> str {
   let html = ""
   if is_written_without_end_tag(document, id) { return html }
 
   // Not recursive, so that deeply nested documents don't overflow the stack.
   let rest: Vec<Part> = []
-  push_content(mut rest, document, id)
+  push_content(mut rest, mut html, document, id, options)
 
   while rest.try_pop() is .Some(part) {
     match part {
       .Node(node) => {
-        push_node(mut html, document, node, scripting)
+        push_node(mut html, document, node, options.scripting)
         if document.data(node) is .Element { .. } && !is_written_without_end_tag(document, node) {
           rest.push(.EndTag(node))
-          push_content(mut rest, document, node)
+          push_content(mut rest, mut html, document, node, options)
         }
       },
       .EndTag(node) => if document.data(node) is .Element { name, .. } { std.text.push(mut html, "</$name>") },
+      .ShadowRootEnd => std.text.push(mut html, "</template>"),
     }
   }
   html
 }
 
-// In reverse, so that the first child is popped first.
-priv fn push_content(mut rest: Vec<Part>, document: Document, id: NodeId) {
+priv fn push_content(mut rest: Vec<Part>, mut html: str, document: Document, id: NodeId, options: HtmlOptions) {
   // The content of a <template> is not its children.
-  let children = document.children(document.template_contents(id) ?? id)
+  push_children_of(mut rest, document, document.template_contents(id) ?? id)
+
+  if document.shadow_root(id) is .Some(shadow) && document.data(shadow) is .ShadowRoot { options: root, .. } {
+    if (options.has_serializable_shadow_roots && root.is_serializable) || options.shadow_roots.contains(shadow) {
+      std.text.push(mut html, shadow_root_start_tag(root))
+      rest.push(.ShadowRootEnd)
+      push_children_of(mut rest, document, shadow)
+    }
+  }
+}
+
+priv fn shadow_root_start_tag(options: ShadowRootOptions) -> str {
+  let tag = "<template shadowrootmode=\"${if options.mode == .Open { "open" } else { "closed" }}\""
+  if options.delegates_focus { std.text.push(mut tag, " shadowrootdelegatesfocus=\"\"") }
+  if options.is_serializable { std.text.push(mut tag, " shadowrootserializable=\"\"") }
+  if options.has_manual_slots { std.text.push(mut tag, " shadowrootslotassignment=\"manual\"") }
+  if options.is_clonable { std.text.push(mut tag, " shadowrootclonable=\"\"") }
+  if options.has_own_registry { std.text.push(mut tag, " shadowrootcustomelementregistry=\"\"") }
+  "$tag>"
+}
+
+// In reverse, so that the first child is popped first.
+priv fn push_children_of(mut rest: Vec<Part>, document: Document, id: NodeId) {
+  let children = document.children(id)
   for i in 0..children.len() {
     rest.push(.Node(children[children.len() - 1 - i]))
   }
@@ -58,7 +94,7 @@ priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool
     .ProcessingInstruction { target, data } => std.text.push(mut html, "<?$target $data?>"),
     // The identifiers are not written, so an old page may come back in another mode.
     .Doctype { name, .. } => std.text.push(mut html, "<!DOCTYPE $name>"),
-    .Document | .Fragment => {},
+    .Document | .Fragment | .ShadowRoot { .. } => {},
   }
 }
 

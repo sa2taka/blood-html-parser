@@ -8,6 +8,13 @@ enum FormattingEntry {
   Element { node: html_parser.dom.NodeId },
 }
 
+// Where the content of an open <template> goes when it is not kept in the <template> itself.
+@derive(Copy)
+struct Redirect {
+  template: html_parser.dom.NodeId,
+  target: html_parser.dom.NodeId,
+}
+
 // Everything the parser remembers between tokens.
 // https://html.spec.whatwg.org/multipage/parsing.html#parse-state
 struct Parser {
@@ -16,6 +23,7 @@ struct Parser {
   context: Option<html_parser.dom.NodeId>,
   // Whether the page is for a browser that runs scripts. The content of <noscript> is then only text.
   scripting: bool,
+  allows_shadow_roots: bool,
   errors: Vec<html_parser.ParseError>,
   // Where the current token is, for the errors about it.
   token_at: u64,
@@ -27,6 +35,8 @@ struct Parser {
   original_mode: Option<InsertionMode>,
   // The last one is the current template insertion mode.
   template_modes: Vec<InsertionMode>,
+  // The last one belongs to the innermost <template> that has one.
+  redirects: Vec<Redirect>,
   // The first one is <html>, even in a fragment, and the last one is the current node.
   open_elements: Vec<html_parser.dom.NodeId>,
   active_formatting: Vec<FormattingEntry>,
@@ -46,11 +56,12 @@ struct Parser {
   allows_self_closing: bool,
 }
 
-fn Parser.new(scripting: bool) -> Parser {
+fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
     context: .None,
     scripting: scripting,
+    allows_shadow_roots: allows_shadow_roots,
     errors: [],
     token_at: 0,
     token_errors_from: 0,
@@ -58,6 +69,7 @@ fn Parser.new(scripting: bool) -> Parser {
     mode: .Initial,
     original_mode: .None,
     template_modes: [],
+    redirects: [],
     open_elements: [],
     active_formatting: [],
     head: .None,

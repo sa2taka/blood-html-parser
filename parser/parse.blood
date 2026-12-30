@@ -1,9 +1,15 @@
 namespace html_parser.parser
 
-// Scripts are never run. With `scripting`, the page is only read like a browser that runs them does.
+pub struct ParseOptions {
+  // Scripts are never run. With this, the page is only read like a browser that runs them does.
+  pub scripting: bool = false,
+  // Whether <template shadowrootmode> makes a shadow root. It does in a page that a browser opens, but not in DOMParser.
+  pub allows_shadow_roots: bool = true,
+}
+
 // srcはUTF-8のバイト列であることを前提とする
-pub fn parse(src: [u8], scripting: bool = false) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let parser = Parser.new(scripting)
+pub fn parse(src: [u8], options: ParseOptions = ParseOptions {}) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let parser = Parser.new(options.scripting, options.allows_shadow_roots)
   // Only a file has one. In a fragment, it is a character like any other.
   parser.tokenizer.skip_byte_order_mark(src)
   run(move parser, src)

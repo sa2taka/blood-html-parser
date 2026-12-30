@@ -38,7 +38,14 @@ fn mode_for_content(name: str) -> InsertionMode {
 }
 
 fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
-  insert_element(mut parser, "template", attrs)
+  if shadow_root_options(attrs) is .Some(options) && attach_shadow_root(mut parser, options) is .Some(shadow) {
+    // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
+    let template = parser.document.create_element("template", .Html, attrs.clone())
+    parser.open_elements.push(template)
+    parser.redirects.push(Redirect { template: template, target: shadow })
+  } else {
+    insert_element(mut parser, "template", attrs)
+  }
   push_marker(mut parser)
   parser.frameset_ok = false
   parser.mode = .InTemplate
@@ -67,7 +74,12 @@ fn has_open_template(parser: Parser) -> bool {
 // Returns whether there was one to close.
 fn close_template(mut parser: Parser) -> bool {
   if !has_open_template(parser) { return false }
-  close_element(mut parser, "template")
+  while pop_element(mut parser) is .Some(closed) {
+    if element_name(parser, closed) == "template" {
+      parser.redirects.retain { redirect => redirect.template != closed }
+      break
+    }
+  }
   clear_to_marker(mut parser)
   let _ = parser.template_modes.try_pop()
   reset_mode(mut parser)

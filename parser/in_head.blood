@@ -7,6 +7,10 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
+  if token is .StartTag { name, .. } && name == "html" {
+    return in_body(mut parser, token)
+  }
+
   if token is .Comment(text) {
     insert_comment(mut parser, text)
     return false

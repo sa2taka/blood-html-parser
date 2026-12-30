@@ -698,3 +698,38 @@ test "2つ目のDOCTYPEやheadは無視する" {
     ],
   )
 }
+
+test "2つ目のhtmlとbodyは足りない属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html lang=ja><body class=a>One<html lang=en id=x><body class=b title=y>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   id=\"x\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     title=\"y\"",
+      "|     \"OneTwo\"",
+    ],
+  )
+}
+
+test "headの前と中と後のhtmlも属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html><html lang=ja><head><html id=a></head><html class=b><body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   class=\"b\"",
+      "|   id=\"a\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}

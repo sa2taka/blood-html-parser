@@ -3,6 +3,18 @@ namespace html_parser.parser
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => insert_text(mut parser, text),
+    // A second <html> or <body> only adds the attributes that are not there yet.
+    .StartTag { name, attrs, .. } if name == "html" => {
+      let html = parser.open_elements[0]
+      parser.document.add_missing_attrs(html, attrs)
+    },
+    .StartTag { name, attrs, .. } if name == "body" => {
+      if parser.open_elements.len() > 1 && element_name(parser, parser.open_elements[1]) == "body" {
+        let body = parser.open_elements[1]
+        parser.document.add_missing_attrs(body, attrs)
+      }
+    },
+    .StartTag { name, .. } if name == "head" => {},
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(text) => insert_comment(mut parser, text),
     // </html> may come without </body>, and AfterBody takes it from there.

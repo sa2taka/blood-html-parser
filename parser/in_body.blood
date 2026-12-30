@@ -3,6 +3,7 @@ namespace html_parser.parser
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => {
+      if !is_all_whitespace(text) { parser.frameset_ok = false }
       reopen_formatting(mut parser)
       insert_text(mut parser, text)
     },
@@ -16,11 +17,11 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
       if parser.open_elements.len() > 1 && element_name(parser, parser.open_elements[1]) == "body" {
         let body = parser.open_elements[1]
         parser.document.add_missing_attrs(body, attrs)
+        parser.frameset_ok = false
       }
     },
-    // TODO: <frameset> can replace a <body> that has no content yet
-    .StartTag { name, .. } if name == "frame" || name == "frameset" => {},
-    .StartTag { name, .. } if name == "head" || is_table_part(name) => {},
+    .StartTag { name, attrs, .. } if name == "frameset" => replace_body(mut parser, attrs),
+    .StartTag { name, .. } if name == "head" || name == "frame" || is_table_part(name) => {},
     .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
     .EOF if is_in_template(parser) => return in_template(mut parser, token),
     .StartTag { name, .. } if name == "form" && !can_open_form(parser) => {},
@@ -44,6 +45,18 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   false
 }
 
+// <frameset> takes the place of a <body> that was left out and has nothing to show yet.
+fn replace_body(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
+  if !parser.frameset_ok || parser.open_elements.len() < 2 { return }
+  let body = parser.open_elements[1]
+  if element_name(parser, body) != "body" { return }
+
+  parser.document.detach(body)
+  parser.open_elements.truncate(1)
+  insert_element(mut parser, "frameset", attrs)
+  parser.mode = .InFrameset
+}
+
 // <option> and <optgroup> close the ones before them. Inside <select>, they also close a <p> or <li> in between.
 fn close_previous_option(mut parser: Parser, name: str) {
   if has_in_scope(parser, "select", []) {
@@ -55,6 +68,10 @@ fn close_previous_option(mut parser: Parser, name: str) {
 }
 
 fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+  if rules_out_frameset(name) && !(name == "input" && is_hidden(attrs)) {
+    parser.frameset_ok = false
+  }
+
   // Some start tags close what is open before them.
   match name {
     "button" => close_in_scope(mut parser, name, []),
@@ -158,6 +175,7 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     },
     _ if is_block(name) => close_in_scope(mut parser, name, []),
     "br" => {
+      parser.frameset_ok = false
       reopen_formatting(mut parser)
       insert_void_element(mut parser, "br", [])
     },

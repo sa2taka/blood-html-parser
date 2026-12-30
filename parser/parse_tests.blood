@@ -2733,3 +2733,89 @@ test "bodyの中のframeとtemplateの中のframesetは無視する" {
     ],
   )
 }
+
+test "まだ何も見えていないbodyはframesetに置き換わる" {
+  let (document, _) = parse("<!DOCTYPE html> <p><b><input type=hidden> <!--a--></b><frameset><frame>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     <frame>",
+    ],
+  )
+}
+
+test "文字があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><div>a</div><frameset><frame>b")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"a\"",
+      "|     \"b\"",
+    ],
+  )
+}
+
+test "見える要素があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><p><br><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <br>",
+    ],
+  )
+}
+
+test "書いてあるbodyはframesetに置き換わらない" {
+  let (document, _) = parse("<!DOCTYPE html><body><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+}
+
+test "svgは文字がなければframesetに置き換わる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><g></g> </svg><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+    ],
+  )
+}
+
+test "svgの中に文字があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a</svg><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a\"",
+    ],
+  )
+}

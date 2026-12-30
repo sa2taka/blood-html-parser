@@ -128,3 +128,67 @@ test "headの終了タグが書いてあってもbodyは1つ" {
   )
   assert errors.is_empty()
 }
+
+test "続いた文字は1つにつながる" {
+  let (document, _) = parse("<!DOCTYPE html>One</x>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"OneTwo\"",
+    ],
+  )
+}
+
+test "headより前の空白は捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n<html>\n<p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字の前の空白だけを捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n One Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "改行を挟んだHTML" {
+  let (document, errors) = parse("<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\n\"",
+      "|   \"\n\"",
+      "|   <body>",
+      "|     \"\n\"",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

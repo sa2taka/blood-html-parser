@@ -1,7 +1,11 @@
 namespace html_parser.parser
 
 fn before_head(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: whitespace and comments
+  // TODO: comments
+
+  if token is .Text(text) && is_all_whitespace(text) {
+    return false
+  }
 
   if token is .StartTag { name, attrs, .. } && name == "head" {
     let head = insert_element(mut parser, name, attrs)

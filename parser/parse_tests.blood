@@ -94,3 +94,21 @@ test "タグもbodyに入る" {
   )
   assert errors.is_empty()
 }
+
+test "書いてあるタグは二重に作らず属性も残す" {
+  let (document, errors) = parse(r#"<!DOCTYPE html><html lang="ja"><head><body class="a"><p>One"#)
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

@@ -42,10 +42,15 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     let _ = parser.open_elements.try_pop()
   }
 
+  if name == "pre" || name == "listing" || name == "textarea" {
+    parser.skip_newline = true
+  }
+
   match name {
     "image" => insert_void_element(mut parser, "img", attrs),
     // TODO: <input> also closes an open <select>
     _ if is_void(name) => insert_void_element(mut parser, name, attrs),
+    _ if is_raw_text(name) => insert_raw_text_element(mut parser, name, attrs),
     _ => {
       let _ = insert_element(mut parser, name, attrs)
     },

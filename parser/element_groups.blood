@@ -72,6 +72,23 @@ fn is_void_in_head(name: str) -> bool {
   }
 }
 
+// The elements of <head> whose content is only text.
+fn is_raw_text_in_head(name: str) -> bool {
+  match name {
+    "title" | "style" | "script" | "noframes" => true,
+    _ => false,
+  }
+}
+
+// Elements whose content is only text.
+// TODO: <plaintext>, which has no end tag
+fn is_raw_text(name: str) -> bool {
+  match name {
+    "textarea" | "xmp" | "iframe" | "noembed" => true,
+    _ => is_raw_text_in_head(name),
+  }
+}
+
 // Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
 fn is_void(name: str) -> bool {
   match name {

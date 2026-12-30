@@ -1,29 +1,41 @@
 namespace html_parser
 
-// srcはUTF-8のバイト列であることを前提とする
-pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
-  let state = state_machine.State.Data { at: 0 }
-  let tag_draft: Option<TagDraft> = .None
-  let tokens: Vec<Token> = []
-  let errors: Vec<ParseError> = []
+// Reads the source one token at a time.
+// `src` is passed to each call instead of being kept here, and must be the same every time.
+struct Tokenizer {
+  priv state: state_machine.State,
+  priv pos: u64,
+  priv tag_draft: Option<TagDraft>,
+  // The element whose content is being read as raw text.
+  priv raw_text_name: str,
+  priv is_finished: bool,
+}
 
-  let pos = 0
-  while pos < src.len() {
+fn Tokenizer.new() -> Tokenizer {
+  Tokenizer { state: .Data { at: 0 }, pos: 0, tag_draft: .None, raw_text_name: "", is_finished: false }
+}
+
+// Reads what follows as text, until the end tag of `name`. Call this just after its start tag.
+fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, name: str) {
+  tokenizer.state = .RawText { at: tokenizer.pos }
+  tokenizer.raw_text_name = name.clone()
+}
+
+// Returns EOF at the end, and again after that. Text may come in several pieces.
+fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<ParseError>) -> Token {
+  while tokenizer.pos < src.len() {
     let html_parser.state_machine.StepResult {
       next,
-      tag_draft: next_tag_draft,
+      tag_draft,
       is_reconsume,
       token,
       error,
       tag_error,
-    } = state_machine.next_state(state, src, pos, move tag_draft)
-    state = next
-    tag_draft = move next_tag_draft
+    } = state_machine.next_state(tokenizer.state, src, tokenizer.pos, tokenizer.tag_draft.take(), tokenizer.raw_text_name)
+    tokenizer.state = next
+    tokenizer.tag_draft = move tag_draft
     if !is_reconsume {
-      pos += 1
-    }
-    if token is .Some(token) {
-      push_token(mut tokens, move token)
+      tokenizer.pos += 1
     }
     if error is .Some(error) {
       errors.push(error)
@@ -31,20 +43,38 @@ pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
     if tag_error is .Some(tag_error) {
       errors.push(tag_error)
     }
+    if token is .Some(token) {
+      return move token
+    }
   }
 
-  let html_parser.state_machine.StepResult { token, error, tag_error } = state_machine.eof(state, src, tag_draft)
-
-  if token is .Some(token) {
-    push_token(mut tokens, move token)
+  if tokenizer.is_finished {
+    return .EOF
   }
+  tokenizer.is_finished = true
+
+  let html_parser.state_machine.StepResult { token, error, tag_error } = state_machine.eof(tokenizer.state, src, tokenizer.tag_draft)
   if tag_error is .Some(tag_error) {
     errors.push(tag_error)
   }
   if error is .Some(error) {
     errors.push(error)
   }
-  tokens.push(Token.EOF)
+  move token ?? .EOF
+}
+
+// srcはUTF-8のバイト列であることを前提とする
+pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
+  let tokenizer = Tokenizer.new()
+  let tokens: Vec<Token> = []
+  let errors: Vec<ParseError> = []
+
+  loop {
+    let token = tokenizer.next(src, mut errors)
+    let is_eof = token is .EOF
+    push_token(mut tokens, move token)
+    if is_eof { break }
+  }
 
   return (tokens, errors)
 }

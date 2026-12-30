@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
-  // TODO: <title>, <style>, <script>, <noscript>, <noframes> and <template>
+  // TODO: <noscript> and <template>
 
   if is_ignored_before_body(token) || token is .StartTag { name, .. } && name == "head" {
     return false
@@ -23,6 +23,11 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
 
   if token is .StartTag { name, attrs, .. } && is_void_in_head(name) {
     insert_void_element(mut parser, name, attrs)
+    return false
+  }
+
+  if token is .StartTag { name, attrs, .. } && is_raw_text_in_head(name) {
+    insert_raw_text_element(mut parser, name, attrs)
     return false
   }
 

@@ -1,0 +1,14 @@
+namespace html_parser.state_machine
+
+// The content of an element such as <title> or <script>. Everything up to its end tag is text.
+// TODO: <title> and <textarea> read character references such as &amp;, but <style> and <script> do not
+// TODO: in <script>, a </script> between <!--<script> and --> does not end the element
+pub fn raw_text(str: [u8], pos: u64, at: u64) -> StepResult {
+  return StepResult {
+    next: if str[pos] == '<' { State.RawTextLessThan { at: at } } else { State.RawText { at: at } },
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

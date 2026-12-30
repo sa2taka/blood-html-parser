@@ -2,12 +2,14 @@ namespace html_parser.parser
 
 // srcはUTF-8のバイト列であることを前提とする
 pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let (tokens, errors) = html_parser.tokenize(src)
   let parser = Parser.new()
-  parser.errors = move errors
 
-  for token in tokens {
-    if token is .Text(text) {
+  // One token at a time, because the parser can change how the tokenizer reads what follows.
+  loop {
+    let token = parser.tokenizer.next(src, mut parser.errors)
+    let skip_newline = std.mem.take(mut parser.skip_newline)
+    if token is .Text(raw) {
+      let text = if skip_newline && raw.starts_with("\n") { raw[1..raw.len].clone() } else { raw.clone() }
       // The spec reads text one character at a time, because before <body> it treats whitespace differently.
       // Two parts are enough here: the first other character already moves the parser into <body>.
       let (whitespace, rest) = split_leading_whitespace(text)
@@ -16,6 +18,7 @@ pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError
     } else {
       process(mut parser, token)
     }
+    if token is .EOF { break }
   }
 
   let Parser { document, errors, .. } = move parser
@@ -35,6 +38,7 @@ fn step(mut parser: Parser, token: html_parser.Token) -> bool {
     .InHead => in_head(mut parser, token),
     .AfterHead => after_head(mut parser, token),
     .InBody => in_body(mut parser, token),
+    .Text => text(mut parser, token),
     .AfterBody => after_body(mut parser, token),
     .AfterAfterBody => after_after_body(mut parser, token),
     // TODO: no mode switches to the others yet

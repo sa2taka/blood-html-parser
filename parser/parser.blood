@@ -13,6 +13,7 @@ enum FormattingEntry {
 struct Parser {
   document: html_parser.dom.Document,
   errors: Vec<html_parser.ParseError>,
+  tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
@@ -23,6 +24,8 @@ struct Parser {
   active_formatting: Vec<FormattingEntry>,
   head: Option<html_parser.dom.NodeId>,
   form: Option<html_parser.dom.NodeId>,
+  // Set by <pre> and <textarea>, which drop a newline just after their start tag.
+  skip_newline: bool,
   // Whether a <frameset> can still replace <body>.
   frameset_ok: bool,
 }
@@ -31,6 +34,7 @@ fn Parser.new() -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
     errors: [],
+    tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,
     original_mode: .None,
     template_modes: [],
@@ -38,6 +42,7 @@ fn Parser.new() -> Parser {
     active_formatting: [],
     head: .None,
     form: .None,
+    skip_newline: false,
     frameset_ok: true,
   }
 }

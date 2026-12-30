@@ -22,6 +22,20 @@ priv fn assert_tokens(left: Vec<Token>, right: Vec<Token>)
   std.test.assert_msg(left == right, "\nleft:  $left\nright: $right")
 }
 
+priv fn tokenize_raw_text(name: str, src: [u8]) -> Vec<Token> {
+  let tokenizer = Tokenizer.new()
+  tokenizer.read_raw_text(name)
+  let tokens: Vec<Token> = []
+  let errors: Vec<ParseError> = []
+  loop {
+    let token = tokenizer.next(src, mut errors)
+    let is_eof = token is .EOF
+    tokens.push(move token)
+    if is_eof { break }
+  }
+  tokens
+}
+
 test "テキストだけ" {
   let (tokens, errors) = tokenize("hi")
   assert_tokens(tokens, [.Text("hi"), .EOF])
@@ -299,4 +313,24 @@ test "DOCTYPEになりきれないものはコメント" {
   let (tokens, errors) = tokenize("<!doc>")
   assert_tokens(tokens, [.Comment("doc"), .EOF])
   assert errors.len() == 1
+}
+
+test "raw textの中のタグは文字" {
+  let tokens = tokenize_raw_text("script", "if (a<b) x()</script>c")
+  assert_tokens(tokens, [.Text("if (a<b) x()"), .EndTag("script"), .Text("c"), .EOF])
+}
+
+test "raw textは同じ名前の終了タグだけで終わる" {
+  let tokens = tokenize_raw_text("title", "a</b></titles></ title></TITLE >b")
+  assert_tokens(tokens, [.Text("a</b></titles></ title>"), .EndTag("title"), .Text("b"), .EOF])
+}
+
+test "空のraw textはTextを出さない" {
+  let tokens = tokenize_raw_text("title", "</title>")
+  assert_tokens(tokens, [.EndTag("title"), .EOF])
+}
+
+test "閉じないraw textは終了タグの書きかけも文字" {
+  let tokens = tokenize_raw_text("style", "a</style")
+  assert_tokens(tokens, [.Text("a</style"), .EOF])
 }

@@ -733,3 +733,113 @@ test "headの前と中と後のhtmlも属性だけを足す" {
     ],
   )
 }
+
+test "titleとstyleとscriptの中身は文字になる" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><html><head><title>A<b>B</title><style>p > a {}</style><script>if (a<b) x()</script></head><body>One",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"A<b>B\"",
+      "|     <style>",
+      "|       \"p > a {}\"",
+      "|     <script>",
+      "|       \"if (a<b) x()\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headの終了タグの後のtitleもheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html></head><title>One</title><body>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "bodyの中のtextareaとiframeの中身も文字になる" {
+  let (document, errors) = parse("<!DOCTYPE html><p><textarea><b>One</textarea>Two<iframe><p></iframe>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <textarea>",
+      "|         \"<b>One\"",
+      "|       \"Two\"",
+      "|       <iframe>",
+      "|         \"<p>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じていないtitleでもbodyができる" {
+  let (document, _) = parse("<!DOCTYPE html><title>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+    ],
+  )
+}
+
+test "preとtextareaの直後の改行は1つだけ捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html><pre>\nOne</pre><pre>\n\nTwo</pre><textarea>\nThree</textarea>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       \"One\"",
+      "|     <pre>",
+      "|       \"\nTwo\"",
+      "|     <textarea>",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "preのタグの後の改行は捨てない" {
+  let (document, _) = parse("<!DOCTYPE html><pre><b>\nOne")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       <b>",
+      "|         \"\nOne\"",
+    ],
+  )
+}

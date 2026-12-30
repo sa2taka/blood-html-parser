@@ -1,0 +1,28 @@
+namespace html_parser.parser
+
+// Whether an element named `name` is open, without looking beyond an element that limits the search, such as <table>.
+// `extra_limits` are added to the usual limits.
+// https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-scope
+fn has_in_scope(parser: Parser, name: str, extra_limits: Vec<str>) -> bool {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if open == name { return true }
+    if is_scope_limit(open) || extra_limits.contains(open) { return false }
+  }
+  false
+}
+
+// Closes the innermost element named `name`, along with everything still open inside it.
+fn close_element(mut parser: Parser, name: str) {
+  while parser.open_elements.try_pop() is .Some(closed) {
+    if element_name(parser, closed) == name { return }
+  }
+}
+
+fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> str {
+  match parser.document.data(id) {
+    .Element { name, .. } => name.clone(),
+    _ => "",
+  }
+}

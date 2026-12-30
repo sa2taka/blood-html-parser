@@ -39,7 +39,8 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
   }
 
   reset_mode(mut parser)
-  run(move parser, src)
+  read_tokens(mut parser, src)
+  finish(move parser)
 }
 
 fn is_fragment_for(parser: Parser, name: str) -> bool {

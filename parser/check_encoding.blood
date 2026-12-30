@@ -1,0 +1,22 @@
+namespace html_parser.parser
+
+// At a <meta>, which may say how the page is written.
+// https://html.spec.whatwg.org/multipage/parsing.html#changing-the-encoding-while-parsing
+fn check_encoding(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
+  let .Some(current) = parser.tentative_encoding else { return }
+  let .Some(declared) = encoding_of_meta(attrs) else { return }
+  parser.tentative_encoding = .None
+  // Otherwise, nobody could have read the <meta>.
+  if current == .Utf16Be || current == .Utf16Le { return }
+  let encoding = html_parser.encoding.correct_declared(declared)
+  if encoding != current { parser.declared_encoding = .Some(encoding) }
+}
+
+priv fn encoding_of_meta(attrs: Vec<html_parser.Attr>) -> Option<html_parser.encoding.Encoding> {
+  if find_attr(attrs, "charset") is .Some(label) && html_parser.encoding.Encoding.from_label(label) is .Some(encoding) {
+    return .Some(encoding)
+  }
+  let pragma = find_attr(attrs, "http-equiv")?
+  if std.text.ascii_lower_str(pragma) != "content-type" { return .None }
+  html_parser.encoding.encoding_in_content(find_attr(attrs, "content")?)
+}

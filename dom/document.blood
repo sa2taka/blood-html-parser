@@ -11,10 +11,12 @@ pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
   priv nodes: std.arena.Arena<NodeId, Node>,
   pub quirks_mode: QuirksMode,
+  // How the page was written. Forms and links of the page use it too.
+  pub encoding: html_parser.encoding.Encoding,
 }
 
 pub fn Document.new() -> Document {
-  let document = Document { nodes: std.arena.Arena.new(), quirks_mode: .NoQuirks }
+  let document = Document { nodes: std.arena.Arena.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
   document.create(.Document)
   document
 }

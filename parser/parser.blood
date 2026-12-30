@@ -30,6 +30,10 @@ struct Parser {
   scripting: bool,
   allows_shadow_roots: bool,
   errors: Vec<html_parser.ParseError>,
+  // What the page was decoded with, while that is only a guess. A <meta charset> can then still change it.
+  tentative_encoding: Option<html_parser.encoding.Encoding>,
+  // Set by such a <meta>. The page then has to be read again from the beginning.
+  declared_encoding: Option<html_parser.encoding.Encoding>,
   // Where the current token is, for the errors about it.
   token_at: u64,
   // How many errors there were before it, including the ones of the tokenizer.
@@ -70,6 +74,8 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     scripting: scripting,
     allows_shadow_roots: allows_shadow_roots,
     errors: [],
+    tentative_encoding: .None,
+    declared_encoding: .None,
     token_at: 0,
     token_errors_from: 0,
     tokenizer: html_parser.Tokenizer.new(),

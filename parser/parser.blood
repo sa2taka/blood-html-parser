@@ -29,6 +29,9 @@ struct Parser {
   // Whether the page is for a browser that runs scripts. The content of <noscript> is then only text.
   scripting: bool,
   allows_shadow_roots: bool,
+  is_srcdoc: bool,
+  // Whether the page can become a quirks mode one.
+  can_change_mode: bool,
   errors: Vec<html_parser.ParseError>,
   // What the page was decoded with, while that is only a guess. A <meta charset> can then still change it.
   tentative_encoding: Option<html_parser.encoding.Encoding>,
@@ -73,6 +76,8 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     context: .None,
     scripting: scripting,
     allows_shadow_roots: allows_shadow_roots,
+    is_srcdoc: false,
+    can_change_mode: true,
     errors: [],
     tentative_encoding: .None,
     declared_encoding: .None,

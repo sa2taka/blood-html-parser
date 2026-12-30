@@ -2033,3 +2033,280 @@ test "bodyの中のnoscriptの中身も読む" {
     ],
   )
 }
+
+test "templateの中身は専用の入れ物に入る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template>One<p>Two</template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|         <p>",
+      "|           \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "headの中と直後のtemplateはheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html><head><template><p>One</template><title>Two</title></head><template></template><body>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <template>",
+      "|       content",
+      "|         <p>",
+      "|           \"One\"",
+      "|     <title>",
+      "|       \"Two\"",
+      "|     <template>",
+      "|       content",
+      "|   <body>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "templateは入れ子にできる" {
+  let (document, _) = parse("<!DOCTYPE html><body><template>One<template><div>Two</template><!--a--></template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|         <template>",
+      "|           content",
+      "|             <div>",
+      "|               \"Two\"",
+      "|         <!-- a -->",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "閉じていないtemplateは最後に閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><template><template><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <template>",
+      "|       content",
+      "|         <template>",
+      "|           content",
+      "|             <p>",
+      "|               \"One\"",
+      "|   <body>",
+    ],
+  )
+}
+
+test "書式はtemplateの外へも中へも続かない" {
+  let (document, _) = parse("<!DOCTYPE html><body><p><b>One<template><i>Two</template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         \"One\"",
+      "|         <template>",
+      "|           content",
+      "|             <i>",
+      "|               \"Two\"",
+      "|         \"Three\"",
+    ],
+  )
+}
+
+test "templateの中のhtmlとbodyは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><html a=1><body b=2>One</body></html></template>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "templateの中では表の部品だけでも書ける" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><tr><td>One</template><template><td>Two</template><template><col></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+      "|     <template>",
+      "|       content",
+      "|         <td>",
+      "|           \"Two\"",
+      "|     <template>",
+      "|       content",
+      "|         <col>",
+    ],
+  )
+}
+
+test "表の中のtemplateは表に残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><table><template><tr><td>One</template><tr><template>Two</template><td>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <template>",
+      "|         content",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"One\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <template>",
+      "|             content",
+      "|               \"Two\"",
+      "|           <td>",
+      "|             \"Three\"",
+    ],
+  )
+}
+
+test "tableのないtemplateでは表に入らないものを最後に置く" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><tr>One<b>Two</b></tr><tr></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <tr>",
+      "|         \"One\"",
+      "|         <b>",
+      "|           \"Two\"",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "templateの中のtableでは表に入らないものを表の前に置く" {
+  let (document, _) = parse("<!DOCTYPE html><body><table><td><template><table>One<tr></template>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <template>",
+      "|               content",
+      "|                 \"One\"",
+      "|                 <table>",
+      "|                   <tbody>",
+      "|                     <tr>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "colだけのtemplateでは空白だけが残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><col> あ い<b></b><col></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <col>",
+      "|         \"  \"",
+      "|         <col>",
+    ],
+  )
+}
+
+test "templateの中のformは外のformと関係しない" {
+  let (document, _) = parse("<!DOCTYPE html><body><form><template><form>One<form>Two</form>Three</form>Four</template>Five</form>Six")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <template>",
+      "|         content",
+      "|           <form>",
+      "|             \"One\"",
+      "|             <form>",
+      "|               \"Two\"",
+      "|             \"Three\"",
+      "|           \"Four\"",
+      "|       \"Five\"",
+      "|     \"Six\"",
+    ],
+  )
+}
+
+test "templateの中の表のformは空で残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><table><form><form><tr></table></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <table>",
+      "|           <form>",
+      "|           <form>",
+      "|           <tbody>",
+      "|             <tr>",
+    ],
+  )
+}

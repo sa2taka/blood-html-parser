@@ -29,8 +29,12 @@ pub fn Document.dump(document: Document) -> str {
       },
       .Text { value } => lines.push("$indent\"$value\""),
       .Comment { value } => lines.push("$indent<!-- $value -->"),
+      .Fragment => lines.push("${indent}content"),
     }
     push_children(mut rest, document, id, depth + 1)
+    if document.template_contents(id) is .Some(contents) {
+      rest.push((contents, depth + 1))
+    }
   }
   std.text.join(lines, "\n")
 }

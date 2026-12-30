@@ -47,6 +47,7 @@ fn step(mut parser: Parser, token: html_parser.Token) -> bool {
     .InTableBody => in_table_body(mut parser, token),
     .InRow => in_row(mut parser, token),
     .InCell => in_cell(mut parser, token),
+    .InTemplate => in_template(mut parser, token),
     .AfterBody => after_body(mut parser, token),
     .AfterAfterBody => after_after_body(mut parser, token),
     // TODO: no mode switches to the others yet

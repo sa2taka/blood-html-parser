@@ -9,7 +9,7 @@ fn reset_mode(mut parser: Parser) {
 fn mode_for_open_elements(parser: Parser) -> InsertionMode {
   let len = parser.open_elements.len()
   for i in 0..len {
-    // TODO: <template> and <frameset>
+    // TODO: <frameset>
     match element_name(parser, parser.open_elements[len - 1 - i]) {
       "td" | "th" => return .InCell,
       "tr" => return .InRow,
@@ -17,7 +17,11 @@ fn mode_for_open_elements(parser: Parser) -> InsertionMode {
       "caption" => return .InCaption,
       "colgroup" => return .InColumnGroup,
       "table" => return .InTable,
+      "template" => return parser.template_modes[parser.template_modes.len() - 1],
+      "head" => return .InHead,
       "body" => return .InBody,
+      // <body> is not there yet, so this is after a <template> in <head> or just after it.
+      "html" => return .AfterHead,
       _ => {},
     }
   }

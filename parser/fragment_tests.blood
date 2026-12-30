@@ -76,3 +76,9 @@ test "互換モードの文書に入れる断片" {
     ["| <p>", "|   <table>"],
   )
 }
+
+test "文字だけの要素の断片は最後まで文字" {
+  assert_fragment(FragmentContext { name: "title" }, "a&amp;<b></title>c", ["| \"a&<b></title>c\""])
+  assert_fragment(FragmentContext { name: "script" }, "a&amp;<b></script>c", ["| \"a&amp;<b></script>c\""])
+  assert_fragment(FragmentContext { name: "title", ns: .Svg }, "a<b>c", ["| \"a\"", "| <b>", "|   \"c\""])
+}

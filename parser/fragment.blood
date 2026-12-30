@@ -23,6 +23,11 @@ pub fn parse_fragment(src: [u8], context: FragmentContext) -> (html_parser.dom.D
   parser.open_elements.push(html)
   if context.name == "template" && context.ns == .Html { parser.template_modes.push(.InTemplate) }
 
+  // The end tag of the element is not in the fragment, so nothing ends the text.
+  if context.ns == .Html && (is_raw_text(context.name) || context.name == "plaintext") {
+    parser.tokenizer.read_plaintext(context.name)
+  }
+
   reset_mode(mut parser)
   run(move parser, src)
 }

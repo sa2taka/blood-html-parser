@@ -9,6 +9,7 @@ pub enum ParseErrorKind {
   MissingAttributeValue,
   MissingWhiteSpaceBetweenAttributes,
   UnexpectedCharacterInAttributeValue,
+  UnexpectedQuestionMarkInsteadOfTagName,
   UnexpectedSolidusInTag,
   Unexpected,
 }

@@ -22,7 +22,18 @@ pub fn tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
     }
   }
 
-  // TODO: ! and ?
+  // The '?' is part of the comment.
+  if c == '?' {
+    return StepResult {
+      next: State.BogusComment { at: pos },
+      tag_draft: .None,
+      is_reconsume: true,
+      token: .None,
+      error: .Some(html_parser.ParseError { kind: .UnexpectedQuestionMarkInsteadOfTagName, at: pos }),
+    }
+  }
+
+  // TODO: !
 
   // Data starts at the '<' so that it stays in the text.
   return StepResult {

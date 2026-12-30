@@ -92,5 +92,15 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
         error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: at }),
       }
     },
+    // The error was already reported when the bogus comment was opened.
+    State.BogusComment { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Comment { value: std.text.from_utf8_lossy(src[at..]) }),
+        error: .None,
+      }
+    },
   }
 }

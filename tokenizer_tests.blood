@@ -188,3 +188,9 @@ test "終了タグの / は無視する" {
   assert_tokens(tokens, [.EndTag("p"), .EOF])
   assert errors.len() == 0
 }
+
+test "コメントもどき ?" {
+  let (tokens, errors) = tokenize("<?x>")
+  assert_tokens(tokens, [.Comment("?x"), .EOF])
+  assert errors.len() == 1
+}

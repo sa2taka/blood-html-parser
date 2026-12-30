@@ -5,18 +5,23 @@ pub enum QuirksMode { NoQuirks, LimitedQuirks, Quirks }
 
 // `parent` and `children` always agree, because only this file changes them.
 // `inner` is the Fragment of a <template>, or the ShadowRoot of another element. Most nodes have none.
-priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, inner: Option<NodeId>, data: NodeData }
+// `placed_at` tells when the node got its parent, as a number that only grows.
+priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, inner: Option<NodeId>, data: NodeData, placed_at: u64 }
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
   priv nodes: std.arena.Arena<NodeId, Node>,
+  // How many times a node got a parent.
+  priv placed: u64,
+  // The <form> that was open when the parser added a control, and when that was.
+  priv parsed_forms: std.Map<NodeId, (NodeId, u64)>,
   pub quirks_mode: QuirksMode,
   // How the page was written. Forms and links of the page use it too.
   pub encoding: html_parser.encoding.Encoding,
 }
 
 pub fn Document.new() -> Document {
-  let document = Document { nodes: std.arena.Arena.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
+  let document = Document { nodes: std.arena.Arena.new(), placed: 0, parsed_forms: std.Map.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
   document.create(.Document)
   document
 }
@@ -106,7 +111,7 @@ pub fn Document.append(mut document: Document, parent: NodeId, child: NodeId)
 {
   document.detach(child)
   document.nodes.update_at(parent) { mut node => node.children.push(child) }
-  document.nodes.update_at(child) { mut node => node.parent = .Some(parent) }
+  document.set_parent(child, parent)
 }
 
 // Moves `child` to just before `sibling`, wherever it was before. `sibling` must have a parent.
@@ -120,7 +125,7 @@ pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: No
     let index = node.children.index_of(sibling) ?? node.children.len()
     node.children.insert(index, child) ?? ()
   }
-  document.nodes.update_at(child) { mut node => node.parent = .Some(parent) }
+  document.set_parent(child, parent)
 }
 
 // Moves all children of `from` to the end of `to`, in the same order.
@@ -130,7 +135,7 @@ pub fn Document.move_children(mut document: Document, from: NodeId, to: NodeId)
   let children = document.children(from).to_vec()
   document.nodes.update_at(from) { mut node => node.children.clear() }
   for child in children {
-    document.nodes.update_at(child) { mut node => node.parent = .Some(to) }
+    document.set_parent(child, to)
     document.nodes.update_at(to) { mut node => node.children.push(child) }
   }
 }
@@ -174,6 +179,28 @@ pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec
   }
 }
 
+// Remembers which <form> is open when a control is added. In broken HTML, it is not always the one around it.
+fn Document.remember_form(mut document: Document, control: NodeId, form: NodeId) {
+  let _ = document.parsed_forms.put(control, (form, document.placed))
+}
+
+fn Document.parsed_form(document: Document, control: NodeId) -> Option<(NodeId, u64)> {
+  document.parsed_forms.get_cloned(control)
+}
+
+fn Document.placed_at(document: Document, id: NodeId) -> u64 {
+  document.nodes.at_view(id).placed_at
+}
+
+priv fn Document.set_parent(mut document: Document, id: NodeId, parent: NodeId) {
+  document.placed += 1
+  let placed_at = document.placed
+  document.nodes.update_at(id) { mut node =>
+    node.parent = .Some(parent)
+    node.placed_at = placed_at
+  }
+}
+
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
-  document.nodes.alloc(Node { parent: .None, children: [], inner: .None, data: move data })
+  document.nodes.alloc(Node { parent: .None, children: [], inner: .None, data: move data, placed_at: 0 })
 }

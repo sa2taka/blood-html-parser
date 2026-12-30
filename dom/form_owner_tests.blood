@@ -1,0 +1,62 @@
+namespace html_parser.dom
+
+// The id of the form that each control belongs to, by the id of the control.
+priv fn t_owners(src: str) -> str {
+  let (document, _) = html_parser.parser.parse("<!DOCTYPE html>$src")
+  t_owners_in(document)
+}
+
+priv fn t_owners_in(document: Document) -> str {
+  let owners = ""
+  for node in document.descendants(document.root()) {
+    if !(document.data(node) is .Element { name, .. } && is_form_associated(name)) { continue }
+    let form = if document.form_owner(node) is .Some(form) { document.attr(form, "id") ?? "?" } else { "-" }
+    let id = document.attr(node, "id") ?? "?"
+    std.text.push(mut owners, "$id=$form ")
+  }
+  owners
+}
+
+test "部品は囲んでいるformに属する" {
+  assert t_owners("<form id=a><p><input id=1><img id=2></p></form><input id=3>") == "1=a 2=a 3=- "
+  assert t_owners("<input id=1><form id=a></form>") == "1=- "
+}
+
+test "formの外に出た部品も そのとき開いていたformに属する" {
+  // The table does not let the form have anything in it.
+  assert t_owners("<table><form id=a><tr><td><input id=1></table>") == "1=a "
+  assert t_owners("<div><form id=a></div><input id=1>") == "1=a "
+  assert t_owners("<div><form id=a></div></form><input id=1>") == "1=- "
+}
+
+test "form属性でほかのformを選ぶ" {
+  assert t_owners("<form id=a><input id=1 form=b><input id=2 form=c><input id=3 form></form><form id=b></form>") == "1=b 2=- 3=- "
+  assert t_owners("<form id=a><img id=1 form=b></form><form id=b></form>") == "1=a "
+  // Only the first element with the id counts.
+  assert t_owners("<p id=b></p><form id=a><input id=1 form=b></form><form id=b></form>") == "1=- "
+}
+
+test "部品でないものはformに属さない" {
+  let (document, _) = html_parser.parser.parse("<form><p></form>")
+  let p = document.find_all(document.root(), "p")[0]
+  assert document.form_owner(p) == .None
+}
+
+test "formと別れた部品は 囲んでいるformに属し直す" {
+  let (document, _) = html_parser.parser.parse("<div id=x><form id=a></div><p><input id=1></p><form id=b></form>")
+  assert t_owners_in(document) == "1=a "
+  let root = document.root()
+  let .Some(b) = document.find_by_id(root, "b") else { return }
+  let p = document.find_all(root, "p")[0]
+
+  // While both move together, nothing changes.
+  let html = document.find_all(root, "html")[0]
+  document.detach(html)
+  document.append(root, html)
+  assert t_owners_in(document) == "1=a "
+
+  document.append(b, p)
+  assert t_owners_in(document) == "1=b "
+  document.append(document.find_all(root, "body")[0], p)
+  assert t_owners_in(document) == "1=- "
+}

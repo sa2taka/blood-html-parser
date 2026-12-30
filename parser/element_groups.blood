@@ -47,6 +47,29 @@ fn is_block(name: str) -> bool {
   }
 }
 
+// Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
+fn is_void(name: str) -> bool {
+  match name {
+    "area"
+    | "base"
+    | "basefont"
+    | "bgsound"
+    | "br"
+    | "embed"
+    | "hr"
+    | "img"
+    | "input"
+    | "keygen"
+    | "link"
+    | "meta"
+    | "param"
+    | "source"
+    | "track"
+    | "wbr" => true,
+    _ => false,
+  }
+}
+
 // https://html.spec.whatwg.org/multipage/parsing.html#special
 // TODO: some MathML and SVG elements are special too
 fn is_special(name: str) -> bool {

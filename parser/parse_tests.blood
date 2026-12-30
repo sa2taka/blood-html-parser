@@ -356,3 +356,58 @@ test "終了タグまで書いてあるページ" {
   )
   assert errors.is_empty()
 }
+
+test "brの後の文字はbrに入らない" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<br>Two</p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <br>",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "brを挟んでもspanは閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><span>One<br>Two</span>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <span>",
+      "|       \"One\"",
+      "|       <br>",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "スラッシュではなく名前で決まる" {
+  let (document, _) = parse("<!DOCTYPE html><br/>One<div/>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <br>",
+      "|     \"One\"",
+      "|     <div>",
+      "|       \"Two\"",
+    ],
+  )
+}

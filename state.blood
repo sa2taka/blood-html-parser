@@ -30,6 +30,7 @@ pub enum State {
   RawTextLessThan { at: u64 },
   RawTextEndTag { at: u64, name_at: u64 },
   Plaintext { at: u64 },
+  CdataSection { at: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -39,6 +40,7 @@ fn next_state(
   pos: u64,
   move tag_draft: Option<html_parser.TagDraft>,
   raw_text_name: str,
+  allows_cdata: bool,
 ) -> StepResult
 {
   match state {
@@ -56,7 +58,7 @@ fn next_state(
     State.AfterAttributeValueQuoted { at } => after_attribute_value_quated(str, pos, at, move tag_draft),
     State.SelfClosingStartTag { at } => self_closing_start_tag(str, pos, at, move tag_draft),
     State.BogusComment { at } => bogus_comment(str, pos, at),
-    State.MarkupDeclarationOpen { at } => markup_declaration_open(str, pos, at),
+    State.MarkupDeclarationOpen { at } => markup_declaration_open(str, pos, at, allows_cdata),
     State.CommentStart { at } => comment_start(str, pos, at),
     State.CommentStartDash { at } => comment_start_dash(str, pos, at),
     State.Comment { at } => comment(str, pos, at),
@@ -70,5 +72,6 @@ fn next_state(
     State.RawTextLessThan { at } => raw_text_less_than(str, pos, at),
     State.RawTextEndTag { at, name_at } => raw_text_end_tag(str, pos, at, name_at, raw_text_name),
     State.Plaintext { at } => plaintext(at),
+    State.CdataSection { at } => cdata_section(str, pos, at),
   }
 }

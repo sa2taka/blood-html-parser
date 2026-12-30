@@ -2622,3 +2622,37 @@ test "svgとmathの属性には名前空間がある" {
     ],
   )
 }
+
+test "svgの中のCDATAは文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a<![CDATA[<b>&amp;]]>c<![CDATA[]]><desc><![CDATA[d]]><p><![CDATA[e]]></p></desc></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a<b>&amp;c\"",
+      "|       <svg desc>",
+      "|         \"d\"",
+      "|         <p>",
+      "|           <!-- [CDATA[e]] -->",
+    ],
+  )
+}
+
+test "閉じていないCDATAは最後まで文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><![CDATA[a]]b</svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a]]b</svg>\"",
+    ],
+  )
+}

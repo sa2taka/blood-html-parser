@@ -2,9 +2,10 @@ namespace html_parser.state_machine
 
 // After `<!`. `at` stays right after the '!' until the keyword is complete,
 // so what was read is still in the text when this turns out to be a bogus comment.
-pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
+pub fn markup_declaration_open(str: [u8], pos: u64, at: u64, allows_cdata: bool) -> StepResult {
   // Everything after the '!', including the current character.
-  let keyword = html_parser.util.ascii_lower_name(str[at..pos + 1])
+  let raw_keyword = std.text.from_utf8_lossy(str[at..pos + 1])
+  let keyword = std.text.ascii_lower_str(raw_keyword)
 
   if keyword == "--" {
     return StepResult {
@@ -26,8 +27,19 @@ pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
     }
   }
 
+  // Unlike DOCTYPE, this has to be in uppercase.
+  if raw_keyword == "[CDATA[" {
+    return StepResult {
+      next: if allows_cdata { State.CdataSection { at: pos + 1 } } else { State.BogusComment { at: at } },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: if allows_cdata { .None } else { .Some(html_parser.ParseError { kind: .CdataInHtmlContent, at: at }) },
+    }
+  }
+
   // Not complete yet, but still possible.
-  if "--".starts_with(keyword) || "doctype".starts_with(keyword) {
+  if "--".starts_with(keyword) || "doctype".starts_with(keyword) || "[CDATA[".starts_with(raw_keyword) {
     return StepResult {
       next: State.MarkupDeclarationOpen { at: at },
       tag_draft: .None,
@@ -36,8 +48,6 @@ pub fn markup_declaration_open(str: [u8], pos: u64, at: u64) -> StepResult {
       error: .None,
     }
   }
-
-  // TODO: CDATA
 
   return StepResult {
     next: State.BogusComment { at: at },

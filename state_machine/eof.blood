@@ -66,34 +66,9 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         ),
       }
     },
-    State.TagOpen { at } => {
-      return StepResult {
-        next: state,
-        tag_draft: .None,
-        is_reconsume: false,
-        token: .None,
-        error: .Some(
-          html_parser.ParseError {
-            kind: html_parser.ParseErrorKind.EndBeforeTagName,
-            at: at,
-          },
-        ),
-      }
-    },
-    State.EndTagOpen { at } => {
-      return StepResult {
-        next: state,
-        tag_draft: .None,
-        is_reconsume: false,
-        token: .None,
-        error: .Some(
-          html_parser.ParseError {
-            kind: html_parser.ParseErrorKind.EndBeforeTagName,
-            at: at,
-          },
-        ),
-      }
-    },
+    // No tag comes after all, so `<` and `</` are just text.
+    State.TagOpen { at } => eof_before_tag_name(state, "<", at),
+    State.EndTagOpen { at } => eof_before_tag_name(state, "</", at),
     State.SelfClosingStartTag { at } => {
       return StepResult {
         next: state,
@@ -137,6 +112,16 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
     },
     State.DoctypeName { at } => eof_in_doctype(state, src, at, src.len()),
     State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, src, at, name_end),
+  }
+}
+
+fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(html_parser.Token.Text { value: text.clone() }),
+    error: .Some(html_parser.ParseError { kind: .EndBeforeTagName, at: at }),
   }
 }
 

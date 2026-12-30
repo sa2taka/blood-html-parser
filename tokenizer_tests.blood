@@ -423,3 +423,25 @@ test "CDATAは許された場所でだけ文字になる" {
   assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
   assert cdata_errors.is_empty()
 }
+
+test "末尾の < と </ は文字として残る" {
+  let (tokens, errors) = tokenize("a<")
+  assert_tokens(tokens, [.Text("a<"), .EOF])
+  assert errors.len() == 1
+
+  let (tokens, errors) = tokenize("a</")
+  assert_tokens(tokens, [.Text("a</"), .EOF])
+  assert errors.len() == 1
+}
+
+test "名前が英字で始まらない終了タグはコメント" {
+  let (tokens, errors) = tokenize("</ p></#>")
+  assert_tokens(tokens, [.Comment(" p"), .Comment("#"), .EOF])
+  assert errors.len() == 2
+}
+
+test "名前のない終了タグは捨てる" {
+  let (tokens, errors) = tokenize("a</>b")
+  assert_tokens(tokens, [.Text("ab"), .EOF])
+  assert errors.len() == 1
+}

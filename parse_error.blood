@@ -23,6 +23,7 @@ pub enum ParseErrorKind {
   MissingDoctypeName,
   MissingDoctypePublicIdentifier,
   MissingDoctypeSystemIdentifier,
+  MissingEndTagName,
   MissingQuoteBeforeDoctypePublicIdentifier,
   MissingQuoteBeforeDoctypeSystemIdentifier,
   MissingSemicolonAfterCharacterReference,

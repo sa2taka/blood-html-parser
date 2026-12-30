@@ -20,6 +20,7 @@ fn doctype_token(
   mut errors: Vec<html_parser.ParseError>,
 ) -> html_parser.Token
 {
+  let name = html_parser.util.read_name(str[at..name_end], at, mut errors)
   let public_id: Option<str> = .None
   let system_id: Option<str> = .None
   let problem = read_identifiers(str, name_end, end, mut public_id, mut system_id, mut errors)
@@ -32,14 +33,17 @@ fn doctype_token(
     .Unexpected { kind, .. } => kind != .UnexpectedCharacterAfterDoctypeSystemIdentifier,
   }
   match problem {
-    .Unexpected { kind, at: problem_at } => errors.push(html_parser.ParseError { kind: kind, at: problem_at }),
+    .Unexpected { kind, at: problem_at } => {
+      errors.push(html_parser.ParseError { kind: kind, at: problem_at })
+      html_parser.util.report_nul(str[problem_at..end], problem_at, mut errors)
+    },
     _ if is_eof => errors.push(html_parser.ParseError { kind: .EofInDoctype, at: at }),
     .TooShort { kind } => errors.push(html_parser.ParseError { kind: kind, at: end }),
     .None => {},
   }
 
   .Doctype {
-    name: .Some(html_parser.util.ascii_lower_name(str[at..name_end])),
+    name: .Some(move name),
     public_id: move public_id,
     system_id: move system_id,
     force_quirks: force_quirks,
@@ -135,7 +139,7 @@ priv fn read_identifier(
 
   let close = start + 1
   while close < end && str[close] != quote { close += 1 }
-  identifier = .Some(html_parser.util.source_text(str[start + 1..close]))
+  identifier = .Some(html_parser.util.source_text_without_nul(str[start + 1..close], start + 1, mut errors))
   if close == end { return .TooShort { kind: kinds.abrupt } }
 
   pos = close + 1

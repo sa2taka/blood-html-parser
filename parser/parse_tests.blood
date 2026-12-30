@@ -2908,3 +2908,36 @@ test "XML宣言はコメントになり互換モードを変えない" {
     ],
   )
 }
+
+test "本文のNULは消える" {
+  let (document, _) = parse("<!DOCTYPE html><p>a\u{0}b<table>\u{0}<tr>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"ab\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "svgの中のNULは置き換える" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a\u{0}")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a\u{fffd}\"",
+    ],
+  )
+}

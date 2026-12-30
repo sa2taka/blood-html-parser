@@ -3,6 +3,8 @@ namespace html_parser.parser
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => {
+      let text = html_parser.util.remove_nul(text)
+      if text.is_empty() { return false }
       if !is_all_whitespace(text) { parser.frameset_ok = false }
       reopen_formatting(mut parser)
       insert_text(mut parser, text)

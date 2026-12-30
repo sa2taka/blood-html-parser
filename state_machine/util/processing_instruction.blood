@@ -29,7 +29,7 @@ fn processing_instruction_token(
   }
   if problem is .Some(kind) {
     errors.push(html_parser.ParseError { kind: kind, at: at + len })
-    return .Some(.Comment("?${html_parser.util.source_text(raw)}"))
+    return .Some(.Comment("?${html_parser.util.source_text_without_nul(raw, at, mut errors)}"))
   }
 
   if is_eof {
@@ -41,7 +41,9 @@ fn processing_instruction_token(
   while start < raw.len() && html_parser.util.is_whitespace(raw[start]) { start += 1 }
   // The '?' of `?>` is left out, but it is not needed.
   let end = if start < raw.len() && raw[raw.len() - 1] == '?' { raw.len() - 1 } else { raw.len() }
-  .Some(.ProcessingInstruction { target: move target, data: html_parser.util.source_text(raw[start..end]) })
+  .Some(
+    .ProcessingInstruction { target: move target, data: html_parser.util.source_text_without_nul(raw[start..end], at + start, mut errors) },
+  )
 }
 
 // The target is the name just after `<?`. 0 if there is none.

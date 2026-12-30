@@ -80,12 +80,15 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
     },
     // The error was already reported when the bogus comment was opened.
     State.BogusComment { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let text = html_parser.util.source_text_without_nul(src[at..], at, mut errors)
       return StepResult {
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..]) }),
+        token: .Some(html_parser.Token.Comment { value: move text }),
         error: .None,
+        inner_errors: move errors,
       }
     },
     State.ProcessingInstruction { at } => {
@@ -140,12 +143,16 @@ fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
 // Unlike a tag, an unclosed comment is emitted.
 // `closing_len` is the number of trailing hyphens that were read as part of the closing `-->`.
 fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let text = html_parser.util.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)
+  errors.push(html_parser.ParseError { kind: .EofInComment, at: at })
   StepResult {
     next: state,
     tag_draft: .None,
     is_reconsume: false,
-    token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..src.len() - closing_len]) }),
-    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInComment, at: at }),
+    token: .Some(html_parser.Token.Comment { value: move text }),
+    error: .None,
+    inner_errors: move errors,
   }
 }
 

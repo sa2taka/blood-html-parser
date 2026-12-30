@@ -14,12 +14,15 @@ pub fn doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
   }
 
   if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
+    let token = util.doctype_token(str, at, pos, pos, mut errors)
     return StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
-      token: .Some(html_parser.Token.Doctype { name: .Some(html_parser.util.ascii_lower_name(str[at..pos])), force_quirks: false }),
+      token: .Some(move token),
       error: .None,
+      inner_errors: move errors,
     }
   }
 

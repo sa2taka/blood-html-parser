@@ -7,3 +7,25 @@ fn source_text(raw: [u8]) -> str {
   if !text.contains("\r") { return text }
   text.replace("\r\n", "\n").replace("\r", "\n")
 }
+
+// Replaces U+0000, which could hide markup from other programs. Only ordinary text keeps it, and there the parser decides.
+fn replace_nul(text: str) -> str {
+  text.replace("\u{0}", "\u{fffd}")
+}
+
+fn report_nul(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) {
+  for i in 0..raw.len() {
+    if raw[i] == 0 { errors.push(html_parser.ParseError { kind: .UnexpectedNullCharacter, at: at + i }) }
+  }
+}
+
+// For what is not ordinary text, such as a comment. `at` is where `raw` begins in the source.
+fn source_text_without_nul(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
+  report_nul(raw, at, mut errors)
+  replace_nul(source_text(raw))
+}
+
+// U+0000 in ordinary text is ignored.
+fn remove_nul(text: str) -> str {
+  text.replace("\u{0}", "")
+}

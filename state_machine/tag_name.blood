@@ -3,39 +3,43 @@ namespace html_parser.state_machine
 pub fn tag_name(str: [u8], pos: u64, at: u64, is_end_tag: bool) -> StepResult {
   let c = str[pos]
   if html_parser.util.is_whitespace(c) {
+    let errors: Vec<html_parser.ParseError> = []
     return StepResult {
       next: State.BeforeAttributeName { at: at },
-      tag_draft: .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+      tag_draft: html_parser.state_machine.util.new_tag(str[at..pos], at, is_end_tag, mut errors),
       is_reconsume: true,
       token: .None,
       error: .None,
+      inner_errors: move errors,
     }
   }
 
   if c == '/' {
+    let errors: Vec<html_parser.ParseError> = []
     return StepResult {
       next: State.SelfClosingStartTag { at: at },
-      tag_draft: .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+      tag_draft: html_parser.state_machine.util.new_tag(str[at..pos], at, is_end_tag, mut errors),
       is_reconsume: false,
       token: .None,
       error: .None,
+      inner_errors: move errors,
     }
   }
 
   if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
     return StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
       token: html_parser.state_machine.util.emit_current_tag(
-        .Some(html_parser.TagDraft { name: html_parser.util.ascii_lower_name(str[at..pos]), is_end_tag: is_end_tag, attrs: [] }),
+        html_parser.state_machine.util.new_tag(str[at..pos], at, is_end_tag, mut errors),
         false,
       ),
       error: .None,
+      inner_errors: move errors,
     }
   }
-
-  // TODO: non-ascii
 
   return StepResult {
     next: State.TagName { at: at, is_end_tag: is_end_tag },

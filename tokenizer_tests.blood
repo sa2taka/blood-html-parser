@@ -491,3 +491,28 @@ test "改ページ文字も空白" {
   assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), .EOF])
   assert errors.is_empty()
 }
+
+test "NULは本文のほかでは置き換える" {
+  let (tokens, errors) = tokenize("<p\u{0} a\u{0}='\u{0}'><!--\u{0}--><!\u{0}><?x \u{0}><!DOCTYPE \u{0}>")
+  assert_tokens(
+    tokens,
+    [
+      t_start("p\u{fffd}", [t_attr("a\u{fffd}", "\u{fffd}")]),
+      .Comment("\u{fffd}"),
+      .Comment("\u{fffd}"),
+      .ProcessingInstruction { target: "x", data: "\u{fffd}" },
+      t_doctype("\u{fffd}", false),
+      .EOF,
+    ],
+  )
+  // 7 for the characters, and 1 for the bogus comment
+  assert errors.len() == 8
+  assert_tokens(tokenize_raw_text("title", "\u{0}</title>"), [.Text("\u{fffd}"), .EndTag("title"), .EOF])
+}
+
+test "本文のNULはそのままパーサーに渡す" {
+  let (tokens, errors) = tokenize("a\u{0}b")
+  assert_tokens(tokens, [.Text("a\u{0}b"), .EOF])
+  assert errors.len() == 1
+  assert errors[0].at == 1
+}

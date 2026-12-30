@@ -20,8 +20,10 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     // TODO: </h2> also closes <h1>, and </form> only closes the <form> itself
     _ if is_block(name) => close_in_scope(mut parser, name, []),
-    // TODO: the other end tags
-    _ => {},
+    // TODO: switch to AfterBody
+    "body" | "html" => {},
+    // TODO: </b> and other formatting elements need the adoption agency algorithm, and </br> adds a <br>
+    _ => close_inline(mut parser, name),
   }
 }
 
@@ -29,5 +31,18 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
 fn close_in_scope(mut parser: Parser, name: str, extra_limits: Vec<str>) {
   if has_in_scope(parser, name, extra_limits) {
     close_element(mut parser, name)
+  }
+}
+
+// Also ignores the end tag when a special element, such as <div>, is in between.
+fn close_inline(mut parser: Parser, name: str) {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = element_name(parser, parser.open_elements[len - 1 - i])
+    if open == name {
+      close_element(mut parser, name)
+      return
+    }
+    if is_special(open) { return }
   }
 }

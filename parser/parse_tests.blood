@@ -295,3 +295,64 @@ test "内側のulから外側のliは閉じない" {
     ],
   )
 }
+
+test "spanなどの終了タグも閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><p><span>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <span>",
+      "|         \"One\"",
+      "|       \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "divの外側のspanは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><span><div>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <span>",
+      "|       <div>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "終了タグまで書いてあるページ" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n  <h1>Title</h1>\n  <p>One <b>Two</b></p>\n</body>\n</html>\n",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\n\"",
+      "|   \"\n\"",
+      "|   <body>",
+      "|     \"\n  \"",
+      "|     <h1>",
+      "|       \"Title\"",
+      "|     \"\n  \"",
+      "|     <p>",
+      "|       \"One \"",
+      "|       <b>",
+      "|         \"Two\"",
+      "|     \"\n\n\n\"",
+    ],
+  )
+  assert errors.is_empty()
+}

@@ -28,6 +28,7 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
   match name {
     "caption" => {
       close_until(mut parser, ["table"])
+      push_marker(mut parser)
       insert_element(mut parser, name, attrs)
       parser.mode = .InCaption
       false

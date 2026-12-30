@@ -1,0 +1,77 @@
+namespace html_parser.parser
+
+// The list of formatting that is in effect, such as <b> and <a>. An element stays here after another end tag closed it,
+// until its own end tag comes, so that the text after it still looks the same.
+// https://html.spec.whatwg.org/multipage/parsing.html#the-list-of-active-formatting-elements
+
+// Opens the formatting again that something else closed. Call this before adding text or an inline element.
+fn reopen_formatting(mut parser: Parser) {
+  let len = parser.active_formatting.len()
+  let first = len
+  while first > 0 && is_closed_formatting(parser, parser.active_formatting[first - 1]) { first -= 1 }
+  for i in first..len {
+    if parser.active_formatting[i] is .Element { node } {
+      let element = copy_element(mut parser, node)
+      insert_node(mut parser, element)
+      parser.open_elements.push(element)
+      parser.active_formatting[i] = .Element { node: element }
+    }
+  }
+}
+
+fn is_closed_formatting(parser: Parser, entry: FormattingEntry) -> bool {
+  match entry {
+    .Marker => false,
+    .Element { node } => !parser.open_elements.contains(node),
+  }
+}
+
+// Remembers a formatting element that was just opened.
+fn push_formatting(mut parser: Parser, element: html_parser.dom.NodeId) {
+  // Keeps at most three that are the same, so that a page that never closes <b> does not open more and more of them.
+  let same: Vec<u64> = []
+  let i = parser.active_formatting.len()
+  while i > 0 && parser.active_formatting[i - 1] is .Element { node } {
+    i -= 1
+    if is_same_element(parser, node, element) { same.push(i) }
+  }
+  if same.len() >= 3 {
+    let _ = parser.active_formatting.remove(same[same.len() - 1]) ?? .Marker
+  }
+  parser.active_formatting.push(.Element { node: element })
+}
+
+// The order of the attributes does not matter.
+fn is_same_element(parser: Parser, a: html_parser.dom.NodeId, b: html_parser.dom.NodeId) -> bool {
+  match (parser.document.data(a), parser.document.data(b)) {
+    (.Element { name: name_a, attrs: attrs_a, .. }, .Element { name: name_b, attrs: attrs_b, .. }) => name_a == name_b
+      && attrs_a.len() == attrs_b.len() && !attrs_a.any({ attr => !attrs_b.contains(attr) }),
+    _ => false,
+  }
+}
+
+// Starts a place that formatting neither enters nor leaves, such as a table cell.
+fn push_marker(mut parser: Parser) {
+  parser.active_formatting.push(.Marker)
+}
+
+// Forgets the formatting inside that place.
+fn clear_to_marker(mut parser: Parser) {
+  while parser.active_formatting.try_pop() is .Some(entry) {
+    if entry is .Marker { return }
+  }
+}
+
+// The innermost formatting element named `name` that is in effect here.
+fn find_formatting(parser: Parser, name: str) -> Option<html_parser.dom.NodeId> {
+  let i = parser.active_formatting.len()
+  while i > 0 && parser.active_formatting[i - 1] is .Element { node } {
+    if element_name(parser, node) == name { return .Some(node) }
+    i -= 1
+  }
+  .None
+}
+
+fn forget_formatting(mut parser: Parser, element: html_parser.dom.NodeId) {
+  parser.active_formatting.retain { entry => entry != (FormattingEntry.Element { node: element }) }
+}

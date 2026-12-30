@@ -13,6 +13,17 @@ fn has_in_scope(parser: Parser, name: str, extra_limits: Vec<str>) -> bool {
   false
 }
 
+// Like has_in_scope, but for one element instead of a name.
+fn is_in_scope(parser: Parser, element: html_parser.dom.NodeId) -> bool {
+  let len = parser.open_elements.len()
+  for i in 0..len {
+    let open = parser.open_elements[len - 1 - i]
+    if open == element { return true }
+    if is_scope_limit(element_name(parser, open)) { return false }
+  }
+  false
+}
+
 // Like has_in_scope, but only a table limits the search. This is how the parts of a table look for each other.
 // https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-table-scope
 fn has_in_table_scope(parser: Parser, name: str) -> bool {

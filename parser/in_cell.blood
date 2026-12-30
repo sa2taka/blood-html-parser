@@ -6,6 +6,7 @@ fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
     .EndTag { name } if name == "td" || name == "th" => {
       if has_in_table_scope(parser, name) {
         close_element(mut parser, name)
+        clear_to_marker(mut parser)
         parser.mode = .InRow
       }
       false
@@ -21,6 +22,7 @@ fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
 
 fn leave_cell(mut parser: Parser) -> bool {
   close_element(mut parser, if has_in_table_scope(parser, "td") { "td" } else { "th" })
+  clear_to_marker(mut parser)
   parser.mode = .InRow
   true
 }

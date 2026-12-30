@@ -18,6 +18,7 @@ fn in_caption(mut parser: Parser, token: html_parser.Token) -> bool {
 fn leave_caption(mut parser: Parser) -> bool {
   if !has_in_table_scope(parser, "caption") { return false }
   close_element(mut parser, "caption")
+  clear_to_marker(mut parser)
   parser.mode = .InTable
   true
 }

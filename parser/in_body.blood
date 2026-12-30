@@ -2,7 +2,10 @@ namespace html_parser.parser
 
 fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
-    .Text(text) => insert_text(mut parser, text),
+    .Text(text) => {
+      reopen_formatting(mut parser)
+      insert_text(mut parser, text)
+    },
     // A second <html> or <body> only adds the attributes that are not there yet.
     .StartTag { name, attrs, .. } if name == "html" => {
       let html = parser.open_elements[0]
@@ -48,10 +51,29 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
     parser.skip_newline = true
   }
 
+  if name == "a" {
+    close_previous_link(mut parser)
+  }
+  if !leaves_formatting_closed(name) {
+    reopen_formatting(mut parser)
+  }
+  if name == "nobr" && has_in_scope(parser, name, []) {
+    close_formatting(mut parser, name)
+    reopen_formatting(mut parser)
+  }
+
   match name {
     "table" => {
       insert_element(mut parser, name, attrs)
       parser.mode = .InTable
+    },
+    _ if is_formatting(name) => {
+      let element = insert_element(mut parser, name, attrs)
+      push_formatting(mut parser, element)
+    },
+    "applet" | "marquee" | "object" => {
+      insert_element(mut parser, name, attrs)
+      push_marker(mut parser)
     },
     "form" => parser.form = .Some(insert_element(mut parser, name, attrs)),
     "image" => insert_void_element(mut parser, "img", attrs),
@@ -62,6 +84,15 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
       let _ = insert_element(mut parser, name, attrs)
     },
   }
+}
+
+// A link cannot be inside another, so the next <a> closes it.
+fn close_previous_link(mut parser: Parser) {
+  let .Some(link) = find_formatting(parser, "a") else { return }
+  close_formatting(mut parser, "a")
+  // It is still there when it is out of scope, as in <a><table><a>.
+  forget_formatting(mut parser, link)
+  parser.open_elements.retain { open => open != link }
 }
 
 fn end_tag_in_body(mut parser: Parser, name: str) {
@@ -76,11 +107,20 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
     "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
     "form" => close_form(mut parser),
     // TODO: </h2> also closes <h1>
+    "applet" | "marquee" | "object" => {
+      if has_in_scope(parser, name, []) {
+        close_element(mut parser, name)
+        clear_to_marker(mut parser)
+      }
+    },
     _ if is_block(name) => close_in_scope(mut parser, name, []),
-    "br" => insert_void_element(mut parser, "br", []),
+    "br" => {
+      reopen_formatting(mut parser)
+      insert_void_element(mut parser, "br", [])
+    },
     // <body> is not in scope
     "body" | "html" => {},
-    // TODO: </b> and other formatting elements need the adoption agency algorithm
+    _ if is_formatting(name) => close_formatting(mut parser, name),
     _ => close_inline(mut parser, name),
   }
 }

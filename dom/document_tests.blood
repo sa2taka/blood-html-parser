@@ -130,3 +130,17 @@ test "add_missing_attrsは同じ名前の属性を変えない" {
   document.add_missing_attrs(a, [html_parser.Attr { name: "id", value: "2" }, html_parser.Attr { name: "lang", value: "ja" }])
   assert_tree(document, ["| <a>", "|   id=\"1\"", "|   lang=\"ja\""])
 }
+
+test "子をまとめて移す" {
+  let document = Document.new()
+  let from = document.create_element("p", .Html, [])
+  let to = document.create_element("b", .Html, [])
+  document.append(document.root(), from)
+  document.append(document.root(), to)
+  document.append(to, document.create_text("a"))
+  document.append(from, document.create_text("b"))
+  document.append(from, document.create_comment("c"))
+  document.move_children(from, to)
+  assert document.dump() == "| <p>\n| <b>\n|   \"a\"\n|   \"b\"\n|   <!-- c -->"
+  assert document.parent(document.children(to)[2]) == .Some(to)
+}

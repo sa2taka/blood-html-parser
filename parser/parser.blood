@@ -13,6 +13,7 @@ enum FormattingEntry {
 struct Parser {
   document: html_parser.dom.Document,
   errors: Vec<html_parser.ParseError>,
+  tokenizer: html_parser.Tokenizer,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
@@ -31,6 +32,7 @@ fn Parser.new() -> Parser {
   Parser {
     document: html_parser.dom.Document.new(),
     errors: [],
+    tokenizer: html_parser.Tokenizer.new(),
     mode: .Initial,
     original_mode: .None,
     template_modes: [],

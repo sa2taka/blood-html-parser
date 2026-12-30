@@ -1,14 +1,18 @@
 namespace html_parser
 
 pub enum ParseErrorKind {
+  AbruptClosingOfEmptyComment,
   DuplicateAttribute,
+  EofInComment,
   EofInTag,
   EndBeforeTagName,
   EndTagWithAttributes,
+  IncorrectlyOpenedComment,
   InvalidFirstCharacterOfTagName,
   MissingAttributeValue,
   MissingWhiteSpaceBetweenAttributes,
   UnexpectedCharacterInAttributeValue,
+  UnexpectedQuestionMarkInsteadOfTagName,
   UnexpectedSolidusInTag,
   Unexpected,
 }

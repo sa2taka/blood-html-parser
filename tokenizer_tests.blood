@@ -188,3 +188,69 @@ test "終了タグの / は無視する" {
   assert_tokens(tokens, [.EndTag("p"), .EOF])
   assert errors.len() == 0
 }
+
+test "コメント" {
+  let (tokens, errors) = tokenize("a<!-- hi -->b")
+  assert_tokens(tokens, [.Text("a"), .Comment(" hi "), .Text("b"), .EOF])
+  assert errors.is_empty()
+}
+
+test "空のコメント" {
+  let (tokens, errors) = tokenize("<!---->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.is_empty()
+}
+
+test "コメントの中のタグとハイフン" {
+  let (tokens, errors) = tokenize("<!--<p>a-b--c-->")
+  assert_tokens(tokens, [.Comment("<p>a-b--c"), .EOF])
+  assert errors.is_empty()
+}
+
+test "閉じのハイフンが多いコメント" {
+  let (tokens, errors) = tokenize("<!--a--->")
+  assert_tokens(tokens, [.Comment("a-"), .EOF])
+  assert errors.is_empty()
+}
+
+test "早すぎるコメントの閉じ" {
+  let (tokens, errors) = tokenize("<!-->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.len() == 1
+}
+
+test "早すぎるコメントの閉じ ハイフン3つ" {
+  let (tokens, errors) = tokenize("<!--->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.len() == 1
+}
+
+test "閉じないコメントは捨てずに出す" {
+  let (tokens, errors) = tokenize("<!--a")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "閉じかけのコメントはハイフンを含めない" {
+  let (tokens, errors) = tokenize("<!--a--")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメントもどき !" {
+  let (tokens, errors) = tokenize("<!x>")
+  assert_tokens(tokens, [.Comment("x"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメントもどき ハイフン1つ" {
+  let (tokens, errors) = tokenize("<!-x>")
+  assert_tokens(tokens, [.Comment("-x"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメントもどき ?" {
+  let (tokens, errors) = tokenize("<?x>")
+  assert_tokens(tokens, [.Comment("?x"), .EOF])
+  assert errors.len() == 1
+}

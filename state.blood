@@ -15,6 +15,13 @@ pub enum State {
   AttributeValueUnquoted { at: u64 },
   AfterAttributeValueQuoted { at: u64 },
   SelfClosingStartTag { at: u64 },
+  BogusComment { at: u64 },
+  MarkupDeclarationOpen { at: u64 },
+  CommentStart { at: u64 },
+  CommentStartDash { at: u64 },
+  Comment { at: u64 },
+  CommentEndDash { at: u64 },
+  CommentEnd { at: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -39,5 +46,12 @@ fn next_state(
     State.AttributeValueUnquoted { at } => attribute_value_unquoted(str, pos, at, move tag_draft),
     State.AfterAttributeValueQuoted { at } => after_attribute_value_quated(str, pos, at, move tag_draft),
     State.SelfClosingStartTag { at } => self_closing_start_tag(str, pos, at, move tag_draft),
+    State.BogusComment { at } => bogus_comment(str, pos, at),
+    State.MarkupDeclarationOpen { at } => markup_declaration_open(str, pos, at),
+    State.CommentStart { at } => comment_start(str, pos, at),
+    State.CommentStartDash { at } => comment_start_dash(str, pos, at),
+    State.Comment { at } => comment(str, pos, at),
+    State.CommentEndDash { at } => comment_end_dash(str, pos, at),
+    State.CommentEnd { at } => comment_end(str, pos, at),
   }
 }

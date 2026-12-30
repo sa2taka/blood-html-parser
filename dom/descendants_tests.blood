@@ -1,0 +1,45 @@
+namespace html_parser.dom
+
+priv fn t_names(document: Document, id: NodeId) -> str {
+  let names: Vec<str> = []
+  for node in document.descendants(id) {
+    match document.data(node) {
+      .Element { name, .. } => names.push(name.clone()),
+      .Text { value } => names.push("\"$value\""),
+      _ => names.push("?"),
+    }
+  }
+  std.text.join(names, " ")
+}
+
+test "中のノードを上から順にたどる" {
+  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><title>One</title><p>Two<b>Three</b></p><!--a--><p>Four")
+  assert t_names(document, document.root()) == "? html head title \"One\" body p \"Two\" b \"Three\" ? p \"Four\""
+}
+
+test "指定したノードの外には出ない" {
+  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><div><p>One</p></div><p>Two")
+  let nodes: Vec<NodeId> = []
+  for node in document.descendants(document.root()) { nodes.push(node) }
+  let div = nodes[4]
+  assert t_names(document, div) == "p \"One\""
+  assert t_names(document, nodes[6]) == ""
+}
+
+test "templateの中身はたどらない" {
+  let context = html_parser.parser.FragmentContext { name: "div" }
+  let (document, _) = html_parser.parser.parse_fragment("<template><p>One</p></template><p>Two", context)
+  assert t_names(document, document.root()) == "template p \"Two\""
+  let template = document.children(document.root())[0]
+  assert t_names(document, document.template_contents(template) ?? template) == "p \"One\""
+}
+
+test "途中でやめられる" {
+  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><p>One<p>Two")
+  let count: u64 = 0
+  for node in document.descendants(document.root()) {
+    count += 1
+    if document.data(node) is .Text(_) { break }
+  }
+  assert count == 6
+}

@@ -1,10 +1,15 @@
 namespace html_parser.state_machine
 
 // The content of an element such as <title> or <script>. Everything up to its end tag is text.
-// TODO: in <script>, a </script> between <!--<script> and --> does not end the element
-pub fn raw_text(str: [u8], pos: u64, at: u64) -> StepResult {
+pub fn raw_text(str: [u8], pos: u64, at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
+  let next_escape = if raw_text_name == "script" { update_script_escape(str, pos, at, escape) } else { escape }
   return StepResult {
-    next: if str[pos] == '<' { State.RawTextLessThan { at: at } } else { State.RawText { at: at } },
+    // No end tag ends the text while it is Double.
+    next: if str[pos] == '<' && escape != .Double {
+      State.RawTextLessThan { at: at, escape: next_escape }
+    } else {
+      State.RawText { at: at, escape: next_escape }
+    },
     tag_draft: .None,
     is_reconsume: false,
     token: .None,

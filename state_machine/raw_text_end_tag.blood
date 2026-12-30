@@ -1,12 +1,12 @@
 namespace html_parser.state_machine
 
 // After `</` in raw text. Only the end tag named `raw_text_name` ends the text.
-pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, raw_text_name: str) -> StepResult {
+pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
   let c = str[pos]
 
   if is_ascii_alpha(c) {
     return StepResult {
-      next: State.RawTextEndTag { at: at, name_at: name_at },
+      next: State.RawTextEndTag { at: at, name_at: name_at, escape: escape },
       tag_draft: .None,
       is_reconsume: false,
       token: .None,
@@ -30,7 +30,7 @@ pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, raw_text_nam
   }
 
   return StepResult {
-    next: State.RawText { at: at },
+    next: State.RawText { at: at, escape: escape },
     tag_draft: .None,
     is_reconsume: true,
     token: .None,

@@ -14,17 +14,10 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
         inner_errors: move errors,
       }
     },
-    State.RawText { at } | State.RawTextLessThan { at } | State.RawTextEndTag { at, .. } | State.Plaintext { at } => {
-      let errors: Vec<html_parser.ParseError> = []
-      return StepResult {
-        next: state,
-        tag_draft: .None,
-        is_reconsume: false,
-        token: html_parser.state_machine.util.raw_text_token(src[at..], at, raw_text_name, mut errors),
-        error: .None,
-        inner_errors: move errors,
-      }
+    State.RawText { at, escape } | State.RawTextLessThan { at, escape } | State.RawTextEndTag { at, escape, .. } => {
+      eof_in_raw_text(state, src, at, escape, raw_text_name)
     },
+    State.Plaintext { at } => eof_in_raw_text(state, src, at, .None, raw_text_name),
     State.CdataSection { at } => {
       return StepResult {
         next: state,
@@ -127,6 +120,22 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>, raw
     },
     State.DoctypeName { at } => eof_in_doctype(state, src, at, src.len()),
     State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, src, at, name_end),
+  }
+}
+
+fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, raw_text_name: str) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let token = util.raw_text_token(src[at..], at, raw_text_name, mut errors)
+  if escape != .None {
+    errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: at })
+  }
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: move token,
+    error: .None,
+    inner_errors: move errors,
   }
 }
 

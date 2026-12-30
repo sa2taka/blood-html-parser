@@ -516,3 +516,23 @@ test "本文のNULはそのままパーサーに渡す" {
   assert errors.len() == 1
   assert errors[0].at == 1
 }
+
+test "scriptのコメントの中ではscriptを入れ子にできる" {
+  assert_tokens(
+    tokenize_raw_text("script", "<!--<script>a</script>b--></script>c"),
+    [.Text("<!--<script>a</script>b-->"), .EndTag("script"), .Text("c"), .EOF],
+  )
+  // Ends at the second one, even without -->
+  assert_tokens(
+    tokenize_raw_text("script", "<!--<SCRIPT >a</script/>b</script>c"),
+    [.Text("<!--<SCRIPT >a</script/>b"), .EndTag("script"), .Text("c"), .EOF],
+  )
+}
+
+test "入れ子でなければscriptのコメントの中でも閉じる" {
+  assert_tokens(tokenize_raw_text("script", "<!--a</script>"), [.Text("<!--a"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text("script", "<!--<scripts></script>"), [.Text("<!--<scripts>"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text("script", "<!--><script></script>"), [.Text("<!--><script>"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text("script", "<!--<script>--></script>"), [.Text("<!--<script>-->"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text("style", "<!--<script></style>"), [.Text("<!--<script>"), .EndTag("style"), .EOF])
+}

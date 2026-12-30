@@ -2941,3 +2941,21 @@ test "svgの中のNULは置き換える" {
     ],
   )
 }
+
+test "scriptの中に書いたscriptは文字のまま" {
+  let (document, errors) = parse("<!DOCTYPE html><script><!--\nf('<script>a</script>')\n--></script><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <script>",
+      "|       \"<!--\nf('<script>a</script>')\n-->\"",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}

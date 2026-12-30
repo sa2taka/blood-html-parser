@@ -208,7 +208,7 @@ test "/ の後が > でなければ無視する" {
 test "終了タグの / は無視する" {
   let (tokens, errors) = tokenize("</p/>")
   assert_tokens(tokens, [.EndTag("p"), .EOF])
-  assert errors.len() == 0
+  assert errors.len() == 1
 }
 
 test "コメント" {
@@ -557,4 +557,40 @@ test "属性の名前の前の = は名前に入る" {
   let (tokens, errors) = tokenize("<p =a><p ==b>")
   assert_tokens(tokens, [t_start("p", [t_attr("=a", "")]), t_start("p", [t_attr("=", "b")]), .EOF])
   assert errors.len() == 2
+}
+
+test "属性の名前の中の引用符と < は名前に入る" {
+  let (tokens, errors) = tokenize("<p a\"b><p '><p <>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a\"b", "")]), t_start("p", [t_attr("'", "")]), t_start("p", [t_attr("<", "")]), .EOF])
+  assert errors.len() == 3
+  assert errors.all({ x => x.kind == .UnexpectedCharacterInAttributeName })
+  assert errors[0].at == 4
+}
+
+test "引用符のない属性値の中の余計な文字" {
+  let (tokens, errors) = tokenize("<p a=b\"c>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b\"c")]), .EOF])
+  assert errors.len() == 1
+  assert errors[0].kind == .UnexpectedCharacterInUnquotedAttributeValue
+  assert errors[0].at == 6
+}
+
+test "コメントは入れ子にならない" {
+  let (tokens, errors) = tokenize("<!--a<!--b-->")
+  assert_tokens(tokens, [.Comment("a<!--b"), .EOF])
+  assert errors.len() == 1
+  assert errors[0].kind == .NestedComment
+  assert errors[0].at == 5
+
+  let (tokens, errors) = tokenize("<!--a<!-->")
+  assert_tokens(tokens, [.Comment("a<!"), .EOF])
+  assert errors.is_empty()
+}
+
+test "終了タグの / と属性は無視する" {
+  let (tokens, errors) = tokenize("</p a/>")
+  assert_tokens(tokens, [.EndTag { name: "p" }, .EOF])
+  assert errors.len() == 2
+  assert errors.any({ x => x.kind == .EndTagWithAttributes })
+  assert errors.any({ x => x.kind == .EndTagWithTrailingSolidus })
 }

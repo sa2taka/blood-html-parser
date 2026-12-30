@@ -1,0 +1,10 @@
+namespace html_parser.parser
+
+fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
+  // TODO: whitespace, comments and DOCTYPE
+
+  // No DOCTYPE
+  parser.document.quirks_mode = .Quirks
+  parser.mode = .BeforeHtml
+  true
+}

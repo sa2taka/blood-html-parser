@@ -1,0 +1,10 @@
+namespace html_parser.parser
+
+fn before_head(mut parser: Parser, token: html_parser.Token) -> bool {
+  // TODO: whitespace, comments and <head>
+
+  let head = insert_element(mut parser, "head", [])
+  parser.head = .Some(head)
+  parser.mode = .InHead
+  true
+}

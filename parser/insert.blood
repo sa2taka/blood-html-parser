@@ -1,0 +1,20 @@
+namespace html_parser.parser
+
+// The innermost open element, or the document when nothing is open.
+fn current_node(parser: Parser) -> html_parser.dom.NodeId {
+  let len = parser.open_elements.len()
+  if len == 0 {
+    parser.document.root()
+  } else {
+    parser.open_elements[len - 1]
+  }
+}
+
+// Adds an element to the current node and opens it, so that what follows goes inside it.
+fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
+  let parent = current_node(parser)
+  let element = parser.document.create_element(name, .Html, attrs.clone())
+  parser.document.append(parent, element)
+  parser.open_elements.push(element)
+  element
+}

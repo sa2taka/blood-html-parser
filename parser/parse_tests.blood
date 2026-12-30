@@ -1,0 +1,22 @@
+namespace html_parser.parser
+
+priv fn assert_tree(document: html_parser.dom.Document, lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "空の入力でも html と head と body を作る" {
+  let (document, _) = parse("")
+  assert_tree(
+    document,
+    [
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}

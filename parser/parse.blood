@@ -1,0 +1,29 @@
+namespace html_parser.parser
+
+// srcはUTF-8のバイト列であることを前提とする
+pub fn parse(src: [u8]) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
+  let (tokens, errors) = html_parser.tokenize(src)
+  let parser = Parser.new()
+  parser.errors = move errors
+
+  for token in tokens {
+    while step(mut parser, token) {}
+  }
+
+  let Parser { document, errors, .. } = move parser
+  (move document, move errors)
+}
+
+// Each mode returns true to have the same token processed again, usually after switching the mode.
+fn step(mut parser: Parser, token: html_parser.Token) -> bool {
+  match parser.mode {
+    .Initial => initial(mut parser, token),
+    .BeforeHtml => before_html(mut parser, token),
+    .BeforeHead => before_head(mut parser, token),
+    .InHead => in_head(mut parser, token),
+    .AfterHead => after_head(mut parser, token),
+    .InBody => in_body(mut parser, token),
+    // TODO: no mode switches to the others yet
+    _ => false,
+  }
+}

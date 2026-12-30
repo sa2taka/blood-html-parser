@@ -1,0 +1,6 @@
+namespace html_parser.parser
+
+fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
+  // TODO: text, comments and tags
+  false
+}

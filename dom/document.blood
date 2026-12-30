@@ -4,7 +4,8 @@ namespace html_parser.dom
 pub enum QuirksMode { NoQuirks, LimitedQuirks, Quirks }
 
 // `parent` and `children` always agree, because only this file changes them.
-priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, data: NodeData }
+// `contents` is the Fragment of a <template>. Other nodes have none.
+priv struct Node { parent: Option<NodeId>, children: Vec<NodeId>, contents: Option<NodeId>, data: NodeData }
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
@@ -35,7 +36,12 @@ pub fn Document.create_element(
   move attrs: Vec<html_parser.Attr>,
 ) -> NodeId
 {
-  document.create(.Element { name: name.clone(), ns: ns, attrs: move attrs })
+  let element = document.create(.Element { name: name.clone(), ns: ns, attrs: move attrs })
+  if name == "template" && ns == .Html {
+    let contents = document.create(.Fragment)
+    document.nodes.update_at(element) { mut node => node.contents = .Some(contents) }
+  }
+  element
 }
 
 pub fn Document.create_text(mut document: Document, value: str) -> NodeId {
@@ -56,6 +62,11 @@ pub fn Document.parent(document: Document, id: NodeId) -> Option<NodeId> {
 
 pub fn Document.children(document: Document, id: NodeId) -> [NodeId] {
   document.nodes.at_view(id).children.view_of()
+}
+
+// Where the content of a <template> goes instead of its children. Other nodes have none.
+pub fn Document.template_contents(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).contents
 }
 
 // Moves `child` to the end of `parent`, wherever it was before.
@@ -125,5 +136,5 @@ pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec
 }
 
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
-  document.nodes.alloc(Node { parent: .None, children: [], data: move data })
+  document.nodes.alloc(Node { parent: .None, children: [], contents: .None, data: move data })
 }

@@ -144,3 +144,25 @@ test "子をまとめて移す" {
   assert document.dump() == "| <p>\n| <b>\n|   \"a\"\n|   \"b\"\n|   <!-- c -->"
   assert document.parent(document.children(to)[2]) == .Some(to)
 }
+
+test "templateの中身は子ではなく専用の入れ物に入る" {
+  let document = Document.new()
+  let template = document.create_element("template", .Html, [])
+  let p = document.create_element("p", .Html, [])
+  document.append(document.root(), template)
+  let contents = document.template_contents(template) ?? document.root()
+  document.append(contents, p)
+  document.append(p, document.create_text("a"))
+  assert document.children(template).is_empty()
+  assert document.parent(contents) == .None
+  assert document.data(contents) == .Fragment
+  assert document.dump() == "| <template>\n|   content\n|     <p>\n|       \"a\""
+}
+
+test "templateでなければ入れ物はない" {
+  let document = Document.new()
+  let p = document.create_element("p", .Html, [])
+  let svg = document.create_element("template", .Svg, [])
+  assert document.template_contents(p) == .None
+  assert document.template_contents(svg) == .None
+}

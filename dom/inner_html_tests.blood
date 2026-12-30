@@ -55,3 +55,29 @@ test "文字だけの要素の中はそのまま書く" {
   assert t_fragment("<textarea>a < b</textarea>") == "<textarea>a &lt; b</textarea>"
   assert t_fragment("<svg><style>a &lt; b</style></svg>") == "<svg><style>a &lt; b</style></svg>"
 }
+
+test "templateの中身を書き戻す" {
+  assert t_fragment("<template><td>One</td></template>") == "<template><td>One</td></template>"
+
+  let (document, _) = html_parser.parser.parse_fragment("<template>One</template>", html_parser.parser.FragmentContext { name: "div" })
+  let template = document.children(document.root())[0]
+  assert document.inner_html(template) == "One"
+}
+
+test "svgの属性の名前を元に戻す" {
+  assert t_fragment("<svg viewbox=a xmlns:xlink=b><a xlink:href=c xml:lang=d></a></svg>")
+    == "<svg viewBox=\"a\" xmlns:xlink=\"b\"><a xlink:href=\"c\" xml:lang=\"d\"></a></svg>"
+  assert t_fragment("<svg xmlns=a></svg>") == "<svg xmlns=\"a\"></svg>"
+}
+
+test "とても深い入れ子も書き戻す" {
+  let depth: u64 = 100000
+  let document = Document.new()
+  let parent = document.root()
+  for _ in 0..depth {
+    let b = document.create_element("b", .Html, [])
+    document.append(parent, b)
+    parent = b
+  }
+  assert document.inner_html(document.root()) == "${"<b>".repeat(depth)}${"</b>".repeat(depth)}"
+}

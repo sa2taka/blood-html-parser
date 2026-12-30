@@ -265,6 +265,12 @@ test "DOCTYPE" {
   assert errors.is_empty()
 }
 
+test "DOCTYPEは大文字小文字を区別しない" {
+  let (tokens, errors) = tokenize("<!docTYPE HTML >")
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.is_empty()
+}
+
 test "名前のないDOCTYPE" {
   let (tokens, errors) = tokenize("<!DOCTYPE>")
   assert_tokens(tokens, [.Doctype { name: .None, force_quirks: true }, .EOF])
@@ -275,6 +281,12 @@ test "DOCTYPEの後に空白がない" {
   let (tokens, errors) = tokenize("<!DOCTYPEhtml>")
   assert_tokens(tokens, [t_doctype("html", false), .EOF])
   assert errors.len() == 1
+}
+
+test "古いDOCTYPEの識別子は読み飛ばす" {
+  let (tokens, errors) = tokenize(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">"#)
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.is_empty()
 }
 
 test "途中で終わったDOCTYPEも出す" {

@@ -3,7 +3,15 @@ namespace html_parser.state_machine
 pub fn doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
 
-  // TODO: whitespace ends the name
+  if html_parser.util.is_whitespace(c) {
+    return StepResult {
+      next: State.AfterDoctypeName { at: at, name_end: pos },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
 
   if c == '>' {
     return StepResult {

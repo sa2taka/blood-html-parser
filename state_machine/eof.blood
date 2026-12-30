@@ -117,6 +117,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<html_parser.TagDraft>) -> 
     State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
     State.Doctype { at } | State.BeforeDoctypeName { at } => eof_in_doctype(state, .None, at),
     State.DoctypeName { at } => eof_in_doctype(state, .Some(html_parser.util.ascii_lower_name(src[at..])), at),
+    State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, .Some(html_parser.util.ascii_lower_name(src[at..name_end])), at),
   }
 }
 

@@ -25,6 +25,7 @@ pub enum State {
   Doctype { at: u64 },
   BeforeDoctypeName { at: u64 },
   DoctypeName { at: u64 },
+  AfterDoctypeName { at: u64, name_end: u64 },
 }
 
 // @return (next_state, is_reconsume)
@@ -59,5 +60,6 @@ fn next_state(
     State.Doctype { at } => doctype(str, pos, at),
     State.BeforeDoctypeName { at } => before_doctype_name(str, pos, at),
     State.DoctypeName { at } => doctype_name(str, pos, at),
+    State.AfterDoctypeName { at, name_end } => after_doctype_name(str, pos, at, name_end),
   }
 }

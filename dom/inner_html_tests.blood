@@ -60,7 +60,7 @@ test "templateの中身を書き戻す" {
   assert t_fragment("<template><td>One</td></template>") == "<template><td>One</td></template>"
 
   let (document, _) = html_parser.parse_fragment("<template>One</template>", html_parser.FragmentContext { name: "div" })
-  let template = document.children(document.root())[0]
+  let .Some(template) = document.first_child(document.root()) else { assert false }
   assert document.inner_html(template) == "One"
 }
 
@@ -98,7 +98,7 @@ test "シャドウルートは頼まれたときだけ書く" {
   let two = "<p><template shadowrootmode=\"closed\" shadowrootserializable=\"\">Two</template>Three</p>"
   assert document.to_html(root, HtmlOptions { has_serializable_shadow_roots: true }) == "<div></div>$two"
 
-  let div = document.children(root)[0]
+  let .Some(div) = document.first_child(root) else { assert false }
   let .Some(shadow) = document.shadow_root(div) else { assert false }
   let options = HtmlOptions { shadow_roots: [shadow] }
   assert document.to_html(root, options) == "<div><template shadowrootmode=\"open\">One</template></div><p>Three</p>"

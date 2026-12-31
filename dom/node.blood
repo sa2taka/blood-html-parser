@@ -1,8 +1,9 @@
 namespace html_parser.dom
 
 // Points to a node in a Document. Only valid for the document that created it.
+// It takes 4 bytes, also as an Option, because a node has six of them.
 @derive(std.arena.Ordinal, Copy, Eq, Hash, Show)
-pub struct NodeId { priv index: u64 }
+pub struct NodeId { priv index: std.NonMaxU32 }
 
 @derive(Copy, Eq, Show)
 pub enum Namespace { Html, MathMl, Svg }

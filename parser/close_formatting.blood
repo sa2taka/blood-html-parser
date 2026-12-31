@@ -82,7 +82,7 @@ fn move_formatting_into(mut parser: Parser, element: html_parser.dom.NodeId, blo
   if selection_parts(parser, block).is_empty() {
     parser.document.move_children(block, copy)
   } else {
-    for child in parser.document.children(block).to_vec() {
+    while parser.document.first_child(block) is .Some(child) {
       place_node(mut parser, copy, .None, child)
     }
   }

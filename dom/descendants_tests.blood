@@ -30,7 +30,7 @@ test "templateの中身はたどらない" {
   let context = html_parser.FragmentContext { name: "div" }
   let (document, _) = html_parser.parse_fragment("<template><p>One</p></template><p>Two", context)
   assert t_names(document, document.root()) == "template p \"Two\""
-  let template = document.children(document.root())[0]
+  let .Some(template) = document.first_child(document.root()) else { assert false }
   assert t_names(document, document.template_contents(template) ?? template) == "p \"One\""
 }
 

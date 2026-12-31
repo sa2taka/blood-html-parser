@@ -136,14 +136,7 @@ fn insert_text(mut parser: Parser, value: str) {
 
 fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
   let (parent, sibling) = insertion_place(parser, current_node(parser))
-  let children = parser.document.children(parent)
-  let index = children.len
-  if sibling is .Some(sibling) {
-    // The table is still open, so it is near the end.
-    while index > 0 && children[index - 1] != sibling { index -= 1 }
-    index -= 1
-  }
-  if index > 0 { .Some(children[index - 1]) } else { .None }
+  if sibling is .Some(next) { parser.document.previous_sibling(next) } else { parser.document.last_child(parent) }
 }
 
 fn insert_comment(mut parser: Parser, token: html_parser.tokenizer.Token) {

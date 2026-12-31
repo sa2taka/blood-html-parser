@@ -1,0 +1,19 @@
+namespace html_parser.dom
+
+// Walks through the children of a node, from the first one to the last one.
+pub struct Children {
+  priv document: view Document,
+  priv next: Option<NodeId>,
+}
+
+pub fn Document.children(document: Document, id: NodeId) -> Children {
+  Children { document: document, next: document.first_child(id) }
+}
+
+impl std.Iter<NodeId> for Children {
+  fn next(mut walk: Self) -> Option<NodeId> {
+    let child = walk.next?
+    walk.next = walk.document.next_sibling(child)
+    .Some(child)
+  }
+}

@@ -69,9 +69,10 @@ priv fn shadow_root_start_tag(options: ShadowRootOptions) -> str {
 
 // In reverse, so that the first child is popped first.
 priv fn push_children_of(mut rest: Vec<Part>, document: Document, id: NodeId) {
-  let children = document.children(id)
-  for i in 0..children.len() {
-    rest.push(.Node(children[children.len() - 1 - i]))
+  let next = document.last_child(id)
+  while next is .Some(child) {
+    rest.push(.Node(child))
+    next = document.previous_sibling(child)
   }
 }
 

@@ -3,26 +3,29 @@ namespace html_parser.dom
 @derive(Copy, Eq, Show)
 pub enum QuirksMode { NoQuirks, LimitedQuirks, Quirks }
 
-// `parent` and `children` always agree, because only this file changes them.
-// `inner` is the Fragment of a <template>, or the ShadowRoot of another element. Most nodes have none.
-// `name` is the name of an element as a number, for the parser.
-// `placed_at` tells when the node got its parent, as a number that only grows.
+// The links to the nodes around it always agree with each other, because only this file changes them.
 priv struct Node {
-  parent: Option<NodeId>,
-  children: Vec<NodeId>,
-  inner: Option<NodeId>,
+  parent: Option<NodeId> = .None,
+  first_child: Option<NodeId> = .None,
+  last_child: Option<NodeId> = .None,
+  previous_sibling: Option<NodeId> = .None,
+  next_sibling: Option<NodeId> = .None,
+  // The Fragment of a <template>, or the ShadowRoot of another element. Most nodes have none.
+  inner: Option<NodeId> = .None,
+  // The name of an element as a number, for the parser.
+  name: html_parser.names.ElementName = .Foreign,
+  // Tells when the node got its parent, as a number that only grows.
+  placed_at: u32 = 0,
   data: NodeData,
-  name: html_parser.names.ElementName,
-  placed_at: u64,
 }
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
   priv nodes: std.arena.Arena<NodeId, Node>,
   // How many times a node got a parent.
-  priv placed: u64,
+  priv placed: u32,
   // The <form> that was open when the parser added a control, and when that was.
-  priv parsed_forms: std.Map<NodeId, (NodeId, u64)>,
+  priv parsed_forms: std.Map<NodeId, (NodeId, u32)>,
   pub quirks_mode: QuirksMode,
   // How the page was written. Forms and links of the page use it too.
   pub encoding: html_parser.encoding.Encoding,
@@ -112,8 +115,20 @@ pub fn Document.parent(document: Document, id: NodeId) -> Option<NodeId> {
   document.nodes.at_view(id).parent
 }
 
-pub fn Document.children(document: Document, id: NodeId) -> [NodeId] {
-  document.nodes.at_view(id).children.view_of()
+pub fn Document.first_child(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).first_child
+}
+
+pub fn Document.last_child(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).last_child
+}
+
+pub fn Document.previous_sibling(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).previous_sibling
+}
+
+pub fn Document.next_sibling(document: Document, id: NodeId) -> Option<NodeId> {
+  document.nodes.at_view(id).next_sibling
 }
 
 // Where the content of a <template> goes instead of its children. Other nodes have none.
@@ -142,8 +157,8 @@ pub fn Document.append(mut document: Document, parent: NodeId, child: NodeId)
   requires parent != child
 {
   document.detach(child)
-  document.nodes.update_at(parent) { mut node => node.children.push(child) }
-  document.set_parent(child, parent)
+  let last = document.last_child(parent)
+  document.link(child, parent, last, .None)
 }
 
 // Moves `child` to just before `sibling`, wherever it was before. `sibling` must have a parent.
@@ -153,38 +168,34 @@ pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: No
   assert document.parent(sibling).is_some()
   let .Some(parent) = document.parent(sibling) else { return }
   document.detach(child)
-  document.nodes.update_at(parent) { mut node =>
-    let index = node.children.index_of(sibling) ?? node.children.len()
-    node.children.insert(index, child) ?? ()
-  }
-  document.set_parent(child, parent)
+  let previous = document.previous_sibling(sibling)
+  document.link(child, parent, previous, .Some(sibling))
 }
 
 // Moves all children of `from` to the end of `to`, in the same order.
 pub fn Document.move_children(mut document: Document, from: NodeId, to: NodeId)
   requires from != to
 {
-  let children = document.children(from).to_vec()
-  document.nodes.update_at(from) { mut node => node.children.clear() }
-  for child in children {
-    document.set_parent(child, to)
-    document.nodes.update_at(to) { mut node => node.children.push(child) }
-  }
+  while document.first_child(from) is .Some(child) { document.append(to, child) }
 }
 
 // Removes all children of `id`. Their own children stay with them.
 pub fn Document.remove_children(mut document: Document, id: NodeId) {
-  for child in document.children(id).to_vec() {
-    document.nodes.update_at(child) { mut node => node.parent = .None }
-  }
-  document.nodes.update_at(id) { mut node => node.children.clear() }
+  while document.first_child(id) is .Some(child) { document.detach(child) }
 }
 
 // Removes `id` from its parent. Its children stay with it.
 pub fn Document.detach(mut document: Document, id: NodeId) {
   let .Some(parent) = document.parent(id) else { return }
-  document.nodes.update_at(parent) { mut node => node.children.retain { child => child != id } }
-  document.nodes.update_at(id) { mut node => node.parent = .None }
+  let previous = document.previous_sibling(id)
+  let next = document.next_sibling(id)
+  document.set_next(parent, previous, next)
+  document.set_previous(parent, next, previous)
+  document.nodes.update_at(id) { mut node =>
+    node.parent = .None
+    node.previous_sibling = .None
+    node.next_sibling = .None
+  }
 }
 
 // Adds to the end of a Text node. Does nothing to other nodes.
@@ -216,23 +227,51 @@ fn Document.remember_form(mut document: Document, control: NodeId, form: NodeId)
   let _ = document.parsed_forms.put(control, (form, document.placed))
 }
 
-fn Document.parsed_form(document: Document, control: NodeId) -> Option<(NodeId, u64)> {
+fn Document.parsed_form(document: Document, control: NodeId) -> Option<(NodeId, u32)> {
   document.parsed_forms.get_cloned(control)
 }
 
-fn Document.placed_at(document: Document, id: NodeId) -> u64 {
+fn Document.placed_at(document: Document, id: NodeId) -> u32 {
   document.nodes.at_view(id).placed_at
 }
 
-priv fn Document.set_parent(mut document: Document, id: NodeId, parent: NodeId) {
+// Puts a node without a parent between two siblings, which are None at the ends.
+priv fn Document.link(
+  mut document: Document,
+  id: NodeId,
+  parent: NodeId,
+  previous: Option<NodeId>,
+  next: Option<NodeId>,
+)
+{
+  document.set_next(parent, previous, .Some(id))
+  document.set_previous(parent, next, .Some(id))
   document.placed += 1
   let placed_at = document.placed
   document.nodes.update_at(id) { mut node =>
     node.parent = .Some(parent)
+    node.previous_sibling = previous
+    node.next_sibling = next
     node.placed_at = placed_at
   }
 }
 
+// Changes what comes after `id`. At the beginning, where `id` is None, that is the first child of `parent`.
+priv fn Document.set_next(mut document: Document, parent: NodeId, id: Option<NodeId>, next: Option<NodeId>) {
+  match id {
+    .Some(id) => document.nodes.update_at(id) { mut node => node.next_sibling = next },
+    .None => document.nodes.update_at(parent) { mut node => node.first_child = next },
+  }
+}
+
+// Changes what comes before `id`. At the end, where `id` is None, that is the last child of `parent`.
+priv fn Document.set_previous(mut document: Document, parent: NodeId, id: Option<NodeId>, previous: Option<NodeId>) {
+  match id {
+    .Some(id) => document.nodes.update_at(id) { mut node => node.previous_sibling = previous },
+    .None => document.nodes.update_at(parent) { mut node => node.last_child = previous },
+  }
+}
+
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
-  document.nodes.alloc(Node { parent: .None, children: [], inner: .None, data: move data, name: .Foreign, placed_at: 0 })
+  document.nodes.alloc(Node { data: move data })
 }

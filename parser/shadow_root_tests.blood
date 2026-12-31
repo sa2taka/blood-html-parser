@@ -4,7 +4,7 @@ priv fn assert_shadow(src: str, expected: Vec<str>)
   needs { std.test.Asserts }
 {
   let (document, _) = html_parser.parse("<!DOCTYPE html>$src")
-  let body = document.children(document.children(document.root())[1])[1]
+  let body = document.find_all(document.root(), "body")[0]
   let left = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
   let right = std.text.join(expected, "")
   std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")

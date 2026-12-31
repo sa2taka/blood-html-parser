@@ -37,9 +37,10 @@ fn selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> Vec<html_par
 
 // In reverse, so that the first child is popped first.
 priv fn push_children(mut rest: Vec<html_parser.dom.NodeId>, parser: Parser, node: html_parser.dom.NodeId) {
-  let children = parser.document.children(node)
-  for i in 0..children.len {
-    rest.push(children[children.len - 1 - i])
+  let next = parser.document.last_child(node)
+  while next is .Some(child) {
+    rest.push(child)
+    next = parser.document.previous_sibling(child)
   }
 }
 
@@ -132,7 +133,9 @@ priv fn update_copies(mut parser: Parser, select: html_parser.dom.NodeId) {
 priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_parser.dom.NodeId) {
   let rest: Vec<(html_parser.dom.NodeId, html_parser.dom.NodeId, bool)> = [(from, to, false)]
   while rest.try_pop() is .Some((source, target, is_in_template)) {
-    for child in parser.document.children(source).to_vec() {
+    let next = parser.document.first_child(source)
+    while next is .Some(child) {
+      next = parser.document.next_sibling(child)
       if !is_in_template && is_never_copied(element_name(parser, child)) { continue }
       let copy = parser.document.copy_node(child)
       parser.document.append(target, copy)

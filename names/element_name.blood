@@ -1,7 +1,7 @@
 namespace html_parser.names
 
 // The name of an element as a number, so that comparing two of them takes one instruction.
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.EnumTag)
 enum ElementName {
   // A name that no rule mentions. NameTable knows which one it is.
   Other { id: u64 },
@@ -401,4 +401,13 @@ fn ElementName.text(name: ElementName) -> Option<str> {
     _ => return .None,
   }
   .Some(text)
+}
+
+// A small number that is different for each name, to look something up in a list.
+fn ElementName.index(name: ElementName) -> u64 {
+  match name {
+    // After all the names above.
+    .Other { id } => ElementName.SvgTitle.tag() + 1 + id,
+    _ => name.tag(),
+  }
 }

@@ -5,7 +5,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.tokenizer.Token) -> bo
   match token {
     .Text(text) if is_all_whitespace(text) => insert_text(mut parser, text),
     // In a <template> there may be no <colgroup> to close. Then only the whitespace stays.
-    .Text(text) if element_name(parser, current_node(parser)) != .Colgroup => {
+    .Text(text) if current_name(parser) != .Colgroup => {
       report_unexpected(mut parser, token)
       let whitespace = keep_whitespace(text)
       if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
@@ -26,7 +26,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.tokenizer.Token) -> bo
 }
 
 fn leave_column_group(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  if element_name(parser, current_node(parser)) != .Colgroup {
+  if current_name(parser) != .Colgroup {
     report_unexpected(mut parser, token)
     return false
   }

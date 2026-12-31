@@ -2,7 +2,7 @@ namespace html_parser.parser
 
 // Inside <tbody>, <thead> or <tfoot>.
 fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  let bodies: Vec<html_parser.names.ElementName> = [.Tbody, .Tfoot, .Thead]
+  let bodies: [html_parser.names.ElementName; 3] = [.Tbody, .Tfoot, .Thead]
   match token {
     .StartTag { name, attrs, .. } if name == .Tr => {
       close_until(mut parser, bodies)
@@ -18,8 +18,8 @@ fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool
       parser.mode = .InRow
       true
     },
-    .EndTag { name } if bodies.contains(name) => {
-      if has_in_table_scope(parser, name) {
+    .EndTag { name } if name.is_table_body() => {
+      if has_in_scope(parser, name, .TableScopeLimit) {
         close_element(mut parser, name)
         parser.mode = .InTable
       } else {
@@ -39,9 +39,9 @@ fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool
 }
 
 fn leave_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  let bodies: Vec<html_parser.names.ElementName> = [.Tbody, .Tfoot, .Thead]
+  let bodies: [html_parser.names.ElementName; 3] = [.Tbody, .Tfoot, .Thead]
   for name in bodies {
-    if has_in_table_scope(parser, name) {
+    if has_in_scope(parser, name, .TableScopeLimit) {
       close_element(mut parser, name)
       parser.mode = .InTable
       return true

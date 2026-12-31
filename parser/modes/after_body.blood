@@ -4,7 +4,7 @@ namespace html_parser.parser
 fn after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Comment(_) | .ProcessingInstruction { .. } => {
-      let html = parser.open_elements[0]
+      let html = parser.open_elements.node_at(1)
       insert_comment_into(mut parser, html, token)
       false
     },

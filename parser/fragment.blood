@@ -9,7 +9,7 @@ fn start_fragment(context: html_parser.FragmentContext) -> Parser {
   let name = element_name(parser, element)
   let html = create_element(mut parser, .Html, [])
   parser.context = .Some(element)
-  parser.open_elements.push(html)
+  parser.open_elements.push(html, .Html)
   if name == .Template { parser.template_modes.push(.InTemplate) }
   // Any element will do here. It only has to be one that is not open.
   if context.is_in_form || name == .Form { parser.form = .Some(element) }

@@ -17,8 +17,8 @@ fn in_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     // The next row or part, or the end of the table, closes this row.
     .StartTag { name, .. } if name.is_table_part() => leave_row(mut parser, token),
     .EndTag { name } if name == .Table => leave_row(mut parser, token),
-    .EndTag { name } if name == .Tbody || name == .Tfoot || name == .Thead => {
-      if has_in_table_scope(parser, name) { return has_in_table_scope(parser, .Tr) && leave_row(mut parser, token) }
+    .EndTag { name } if name.is_table_body() => {
+      if has_in_scope(parser, name, .TableScopeLimit) { return has_in_scope(parser, .Tr, .TableScopeLimit) && leave_row(mut parser, token) }
       report_unexpected(mut parser, token)
       false
     },
@@ -31,7 +31,7 @@ fn in_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
 }
 
 fn leave_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  if !has_in_table_scope(parser, .Tr) {
+  if !has_in_scope(parser, .Tr, .TableScopeLimit) {
     report_unexpected(mut parser, token)
     return false
   }

@@ -1,0 +1,65 @@
+namespace html_parser.parser
+
+// Closes the current node, and returns it.
+fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let popped = parser.open_elements.pop()
+  if popped is .Some(element) { after_closing(mut parser, element) }
+  popped
+}
+
+// Takes one element out of the open ones, if it is there. What is open inside it stays open.
+fn close_only(mut parser: Parser, element: html_parser.dom.NodeId) {
+  let depth = open_depth(parser, element)
+  if depth > 0 { parser.open_elements.remove(depth) }
+}
+
+// Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".
+fn close_until(mut parser: Parser, names: [html_parser.names.ElementName]) {
+  loop {
+    let open = current_name(parser)
+    if names.any({ name => name == open }) || open == .Template || open == .Html { return }
+    if pop_element(mut parser) is .None { return }
+  }
+}
+
+// Closes the elements whose end tags can be left out, but stops at an element named `kept`.
+// https://html.spec.whatwg.org/multipage/parsing.html#generate-implied-end-tags
+fn close_implied(mut parser: Parser, kept: Option<html_parser.names.ElementName> = .None) {
+  loop {
+    let open = current_name(parser)
+    if !open.has_implied_end() || kept == .Some(open) { return }
+    let _ = pop_element(mut parser)
+  }
+}
+
+// Closes the innermost element named `name`. Only the elements whose end tags can be left out may still be open inside it.
+fn close_with_implied(mut parser: Parser, name: html_parser.names.ElementName) {
+  close_implied(mut parser, .Some(name))
+  if current_name(parser) != name { report(mut parser, .UnclosedElement) }
+  close_element(mut parser, name)
+}
+
+// Closes the innermost element named `name`, along with everything still open inside it.
+fn close_element(mut parser: Parser, name: html_parser.names.ElementName) {
+  while pop_element(mut parser) is .Some(closed) {
+    if element_name(parser, closed) == name { return }
+  }
+}
+
+fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.names.ElementName {
+  parser.document.element_name(id)
+}
+
+// How the content of an open element is read. Only different for a <template for> that puts its content into an <svg> or <math>.
+// https://html.spec.whatwg.org/multipage/parsing.html#parser-namespace
+fn parser_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
+  if redirect_of(parser, id) is .Some(redirect) { return redirect.ns }
+  element_namespace(parser, id)
+}
+
+fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
+  match parser.document.data(id) {
+    .Element { ns, .. } => ns,
+    _ => .Html,
+  }
+}

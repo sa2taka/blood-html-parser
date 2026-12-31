@@ -2,12 +2,14 @@ namespace html_parser.parser
 
 // The innermost open element, or the document when nothing is open.
 fn current_node(parser: Parser) -> html_parser.dom.NodeId {
-  let len = parser.open_elements.len()
-  if len == 0 {
-    parser.document.root()
-  } else {
-    parser.open_elements[len - 1]
-  }
+  let depth = parser.open_elements.len()
+  if depth == 0 { parser.document.root() } else { parser.open_elements.node_at(depth) }
+}
+
+// Foreign when nothing is open, because no rule is about that either.
+fn current_name(parser: Parser) -> html_parser.names.ElementName {
+  let depth = parser.open_elements.len()
+  if depth == 0 { .Foreign } else { parser.open_elements.name_at(depth) }
 }
 
 // The element that decides whether the rules for SVG and MathML apply. At the top of a fragment, it is the one the fragment is for.
@@ -22,27 +24,23 @@ fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   let target = parent
   if parser.foster_parenting && element_name(parser, parent).is_table_structure() {
-    // A fragment can have a <tr> without a <table>.
-    target = parser.open_elements[0]
-    let len = parser.open_elements.len()
-    for i in 0..len {
-      let open = parser.open_elements[len - 1 - i]
-      let name = element_name(parser, open)
-      if name == .Table {
-        if parser.document.parent(open) is .Some(table_parent) { return (table_parent, .Some(open)) }
-        // An update of <selectedcontent> has thrown the table away.
-        target = parser.open_elements[len - 2 - i]
-        break
-      }
-      // A <template> can have a <tr> without a <table>, so there is nothing to go before.
-      if name == .Template {
-        target = open
-        break
-      }
+    let table = parser.open_elements.find(.Table)
+    let template = parser.open_elements.find(.Template)
+    target = if template > table {
+      // It can have a <tr> without a <table>, so there is nothing to go before.
+      parser.open_elements.node_at(template)
+    } else if table == 0 {
+      // A fragment can too.
+      parser.open_elements.node_at(1)
+    } else {
+      let open = parser.open_elements.node_at(table)
+      if parser.document.parent(open) is .Some(table_parent) { return (table_parent, .Some(open)) }
+      // An update of <selectedcontent> has thrown the table away.
+      parser.open_elements.node_at(table - 1)
     }
   }
   // The <html> of a fragment only stands for the place where the nodes go.
-  if parser.context is .Some(_) && target == parser.open_elements[0] {
+  if parser.context is .Some(_) && target == parser.open_elements.node_at(1) {
     return (parser.document.root(), .None)
   }
   if redirect_of(parser, target) is .Some(redirect) {
@@ -99,7 +97,7 @@ fn insert_element(mut parser: Parser, name: html_parser.names.ElementName, attrs
   if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && name.is_form_associated() {
     parser.document.remember_form(element, form)
   }
-  parser.open_elements.push(element)
+  parser.open_elements.push(element, element_name(parser, element))
   element
 }
 

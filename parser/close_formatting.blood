@@ -16,7 +16,7 @@ fn close_formatting(mut parser: Parser, name: html_parser.names.ElementName) {
       close_inline(mut parser, name)
       return
     }
-    if !parser.open_elements.contains(element) {
+    if open_depth(parser, element) == 0 {
       report(mut parser, .UnexpectedEndTag)
       forget_formatting(mut parser, element)
       return
@@ -40,41 +40,39 @@ fn close_formatting(mut parser: Parser, name: html_parser.names.ElementName) {
 
 // The block that is open inside a formatting element, such as the <p> of <b><p>. It has to stay open after </b>.
 fn outermost_block_inside(parser: Parser, element: html_parser.dom.NodeId) -> Option<html_parser.dom.NodeId> {
-  let is_inside = false
-  for open in parser.open_elements {
-    if is_inside && element_name(parser, open).is_special() { return .Some(open) }
-    if open == element { is_inside = true }
+  for depth in open_depth(parser, element) + 1..parser.open_elements.len() + 1 {
+    if parser.open_elements.name_at(depth).is_special() { return .Some(parser.open_elements.node_at(depth)) }
   }
   .None
 }
 
 // Turns <b>1<p>2 into <b>1</b><p><b>2, so that </b> can then close the <b> without closing the <p>.
 fn move_formatting_into(mut parser: Parser, element: html_parser.dom.NodeId, block: html_parser.dom.NodeId) {
-  let element_at = parser.open_elements.index_of(element) ?? 0
-  let outside = parser.open_elements[element_at - 1]
+  let element_depth = open_depth(parser, element)
+  let outside = parser.open_elements.node_at(element_depth - 1)
   // The copy of `element` goes after this one in the list of formatting. Without one, it takes the place of `element`.
   let list_after: Option<html_parser.dom.NodeId> = .None
 
   // Goes outward from the block to the element. What is open in between, such as the <i> of <b><i><p>,
   // stays where it is, and the block goes into a copy of it.
   let moved = block
-  let i = parser.open_elements.index_of(block) ?? 0
+  let depth = open_depth(parser, block)
   let count: u64 = 0
-  while i > element_at + 1 {
-    i -= 1
+  while depth > element_depth + 1 {
+    depth -= 1
     count += 1
-    let between = parser.open_elements[i]
+    let between = parser.open_elements.node_at(depth)
     // The limit of three is from the spec.
     if count > 3 { forget_formatting(mut parser, between) }
     if formatting_index(parser, between) is .Some(index) {
       let copy = parser.document.copy_node(between)
       parser.active_formatting[index] = .Element { node: copy }
-      parser.open_elements[i] = copy
+      parser.open_elements.replace(depth, copy)
       if moved == block { list_after = .Some(copy) }
       place_node(mut parser, copy, .None, moved)
       moved = copy
     } else {
-      parser.open_elements.retain { open => open != between }
+      parser.open_elements.remove(depth)
       after_closing(mut parser, between)
     }
   }
@@ -94,9 +92,8 @@ fn move_formatting_into(mut parser: Parser, element: html_parser.dom.NodeId, blo
   parser.active_formatting.insert(list_at + 1, .Element { node: copy }) ?? ()
   forget_formatting(mut parser, element)
 
-  parser.open_elements.retain { open => open != element }
-  let block_at = parser.open_elements.index_of(block) ?? 0
-  parser.open_elements.insert(block_at + 1, copy) ?? ()
+  parser.open_elements.remove(open_depth(parser, element))
+  parser.open_elements.insert_after(open_depth(parser, block), copy, element_name(parser, copy))
 }
 
 fn formatting_index(parser: Parser, element: html_parser.dom.NodeId) -> Option<u64> {

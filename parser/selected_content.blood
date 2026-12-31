@@ -100,7 +100,7 @@ fn update_all_outdated(mut parser: Parser) {
 
 priv fn mark_outdated(mut parser: Parser, select: html_parser.dom.NodeId) {
   // All of its <option>s are copied at once when it closes.
-  if has_attr(parser, select, "multiple") && parser.open_elements.contains(select) { return }
+  if has_attr(parser, select, "multiple") && open_depth(parser, select) > 0 { return }
   if parser.selection.outdated.contains(select) || targets_of(parser, select).is_empty() { return }
   parser.selection.outdated.push(select)
 }
@@ -108,7 +108,7 @@ priv fn mark_outdated(mut parser: Parser, select: html_parser.dom.NodeId) {
 priv fn update_copies(mut parser: Parser, select: html_parser.dom.NodeId) {
   parser.selection.outdated.retain { outdated => outdated != select }
   let multiple = has_attr(parser, select, "multiple")
-  if multiple && parser.open_elements.contains(select) { return }
+  if multiple && open_depth(parser, select) > 0 { return }
   let targets = targets_of(parser, select)
   if targets.is_empty() { return }
 

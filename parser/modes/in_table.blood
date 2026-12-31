@@ -3,7 +3,7 @@ namespace html_parser.parser
 // Just inside <table>, where only parts of the table can come. The modes for its parts also use this for what they do not handle.
 fn in_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(_) if element_name(parser, current_node(parser)).is_table_structure_or_template() => {
+    .Text(_) if current_name(parser).is_table_structure_or_template() => {
       parser.original_mode = .Some(parser.mode)
       parser.mode = .InTableText
       return true
@@ -12,7 +12,7 @@ fn in_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .Doctype { .. } => report_unexpected(mut parser, token),
     .StartTag { name, attrs, .. } => return start_tag_in_table(mut parser, token, name, attrs),
     .EndTag { name } if name == .Table => {
-      if has_in_table_scope(parser, name) {
+      if has_in_scope(parser, name, .TableScopeLimit) {
         close_element(mut parser, name)
         reset_mode(mut parser)
       } else {
@@ -74,7 +74,7 @@ fn start_tag_in_table(
     // Without </table>, the next <table> closes this one. A nested table is always inside a cell.
     .Table => {
       report_unexpected(mut parser, token)
-      if !has_in_table_scope(parser, name) { return false }
+      if !has_in_scope(parser, name, .TableScopeLimit) { return false }
       close_element(mut parser, name)
       reset_mode(mut parser)
       true

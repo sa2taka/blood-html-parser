@@ -1,106 +1,165 @@
 namespace html_parser.parser
 
-// Whether an element named `name` is open, without looking beyond an element that limits the search, such as <table>.
-// `extra_limits` are added to the usual limits.
-// https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-scope
-fn has_in_scope(parser: Parser, name: html_parser.names.ElementName, extra_limits: Vec<html_parser.names.ElementName>) -> bool {
-  let len = parser.open_elements.len()
-  for i in 0..len {
-    let open = element_name(parser, parser.open_elements[len - 1 - i])
-    if open == name { return true }
-    if open.is_scope_limit() || extra_limits.contains(open) { return false }
-  }
-  false
+// The elements that are open, from <html> to the current node. The spec calls this the stack of open elements.
+// Most rules look outward from the current node for some element. Nothing is searched for that here:
+// each element already knows how deep the last one of each group is, so the answer is only a comparison.
+//
+// A depth is a position in this list. <html> has depth 1, and 0 means that no such element is open.
+struct OpenElements {
+  priv elements: Vec<OpenElement>,
+  // The depth of the innermost element of each name, by ElementName.index().
+  priv by_name: Vec<u32>,
 }
 
-// The innermost open heading, with the usual limits.
-fn find_heading_in_scope(parser: Parser) -> Option<html_parser.names.ElementName> {
-  let len = parser.open_elements.len()
-  for i in 0..len {
-    let open = element_name(parser, parser.open_elements[len - 1 - i])
-    if open.is_heading() { return .Some(open) }
-    if open.is_scope_limit() { return .None }
-  }
-  .None
+@derive(Copy)
+priv struct OpenElement {
+  node: html_parser.dom.NodeId,
+  name: html_parser.names.ElementName,
+  // The depth of the next element outward with the same name.
+  same_name: u32,
+  // The depth of the innermost element of each group, counting this one.
+  groups: [u32; 8],
 }
 
-// Like has_in_scope, but for one element instead of a name.
-fn is_in_scope(parser: Parser, element: html_parser.dom.NodeId) -> bool {
-  let len = parser.open_elements.len()
-  for i in 0..len {
-    let open = parser.open_elements[len - 1 - i]
-    if open == element { return true }
-    if element_name(parser, open).is_scope_limit() { return false }
-  }
-  false
+// Elements that a search through the open elements looks for, or stops at.
+@derive(Copy, std.EnumTag)
+enum ElementGroup {
+  // https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-scope
+  ScopeLimit,
+  // With <button>, for <p>.
+  ButtonScopeLimit,
+  // With <ul> and <ol>, for <li>.
+  ListScopeLimit,
+  // Only <table> and what is outside of it, for the parts of a table.
+  TableScopeLimit,
+  // https://html.spec.whatwg.org/multipage/parsing.html#special
+  Special,
+  // What keeps a new <li>, <dd> or <dt> from closing the one before it.
+  ItemLimit,
+  // Has to be closed before the end of the page.
+  NeedsEndTag,
+  // Decides which mode the content is read in. See reset_mode.
+  HasMode,
 }
 
-// Like has_in_scope, but only a table limits the search. This is how the parts of a table look for each other.
-// https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-table-scope
-fn has_in_table_scope(parser: Parser, name: html_parser.names.ElementName) -> bool {
-  let len = parser.open_elements.len()
-  for i in 0..len {
-    let open = element_name(parser, parser.open_elements[len - 1 - i])
-    if open == name { return true }
-    if open.is_table_scope_limit() { return false }
+const GROUPS: [ElementGroup; 8] = [
+  .ScopeLimit,
+  .ButtonScopeLimit,
+  .ListScopeLimit,
+  .TableScopeLimit,
+  .Special,
+  .ItemLimit,
+  .NeedsEndTag,
+  .HasMode,
+]
+
+// Inlined, so that the loop over GROUPS becomes a few instructions for each group.
+@inline(always)
+fn ElementGroup.contains(group: ElementGroup, name: html_parser.names.ElementName) -> bool {
+  match group {
+    .ScopeLimit => name.is_scope_limit(),
+    .ButtonScopeLimit => name == .Button || name.is_scope_limit(),
+    .ListScopeLimit => name == .Ul || name == .Ol || name.is_scope_limit(),
+    .TableScopeLimit => name.is_table_scope_limit(),
+    .Special => name.is_special(),
+    .ItemLimit => name.is_special() && name != .Address && name != .Div && name != .P,
+    .NeedsEndTag => !name.can_stay_open(),
+    .HasMode => name.has_mode(),
   }
-  false
 }
 
-// Closes the current node, and returns it.
-fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
-  let popped = parser.open_elements.try_pop()
-  if popped is .Some(element) { after_closing(mut parser, element) }
+fn OpenElements.new() -> OpenElements {
+  OpenElements { elements: [], by_name: [] }
+}
+
+fn OpenElements.len(open: OpenElements) -> u64 {
+  open.elements.len()
+}
+
+fn OpenElements.push(mut open: OpenElements, node: html_parser.dom.NodeId, name: html_parser.names.ElementName) {
+  let index = name.index()
+  while open.by_name.len() <= index { open.by_name.push(0) }
+  let len = open.elements.len()
+  let depth = (len + 1).to_u32()
+  let groups: [u32; 8] = if len > 0 { open.elements[len - 1].groups } else { [0u32; 8] }
+  for group in GROUPS {
+    if group.contains(name) { groups[group.tag()] = depth }
+  }
+  open.elements.push(OpenElement { node: node, name: name, same_name: open.by_name[index], groups: groups })
+  open.by_name[index] = depth
+}
+
+fn OpenElements.pop(mut open: OpenElements) -> Option<html_parser.dom.NodeId> {
+  let last = open.elements.try_pop()?
+  open.by_name[last.name.index()] = last.same_name
+  .Some(last.node)
+}
+
+fn OpenElements.node_at(open: OpenElements, depth: u64) -> html_parser.dom.NodeId {
+  open.elements[depth - 1].node
+}
+
+fn OpenElements.name_at(open: OpenElements, depth: u64) -> html_parser.names.ElementName {
+  open.elements[depth - 1].name
+}
+
+// The depth of the innermost element with this name.
+fn OpenElements.find(open: OpenElements, name: html_parser.names.ElementName) -> u64 {
+  let index = name.index()
+  if index < open.by_name.len() { open.by_name[index].to_u64() } else { 0 }
+}
+
+// The depth of the innermost element of this group.
+fn OpenElements.find_group(open: OpenElements, group: ElementGroup) -> u64 {
+  let len = open.elements.len()
+  if len > 0 { open.elements[len - 1].groups[group.tag()].to_u64() } else { 0 }
+}
+
+// The depth of one element. Only looks at the ones with the same name.
+fn OpenElements.find_node(open: OpenElements, node: html_parser.dom.NodeId, name: html_parser.names.ElementName) -> u64 {
+  let depth = open.find(name)
+  while depth > 0 && open.elements[depth - 1].node != node { depth = open.elements[depth - 1].same_name.to_u64() }
+  depth
+}
+
+// The next three change the list in the middle, so that everything further in has to be counted again.
+
+fn OpenElements.remove(mut open: OpenElements, depth: u64) {
+  let inner = open.pop_down_to(depth)
+  let _ = open.pop()
+  open.push_all(inner)
+}
+
+fn OpenElements.insert_after(
+  mut open: OpenElements,
+  depth: u64,
+  node: html_parser.dom.NodeId,
+  name: html_parser.names.ElementName,
+)
+{
+  let inner = open.pop_down_to(depth)
+  open.push(node, name)
+  open.push_all(inner)
+}
+
+// The new element has the same name, so nothing else changes.
+fn OpenElements.replace(mut open: OpenElements, depth: u64, copy: html_parser.dom.NodeId) {
+  open.elements[depth - 1].node = copy
+}
+
+// Leaves `depth` elements open. Returns the others, the innermost one first.
+priv fn OpenElements.pop_down_to(mut open: OpenElements, depth: u64) -> Vec<OpenElement> {
+  let popped: Vec<OpenElement> = []
+  while open.elements.len() > depth {
+    popped.push(open.elements[open.elements.len() - 1])
+    let _ = open.pop()
+  }
   popped
 }
 
-// Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".
-fn close_until(mut parser: Parser, names: Vec<html_parser.names.ElementName>) {
-  loop {
-    let open = element_name(parser, current_node(parser))
-    if names.contains(open) || open == .Template || open == .Html { return }
-    if pop_element(mut parser) is .None { return }
-  }
-}
-
-// Closes the elements whose end tags can be left out, but stops at an element named `kept`.
-// https://html.spec.whatwg.org/multipage/parsing.html#generate-implied-end-tags
-fn close_implied(mut parser: Parser, kept: Option<html_parser.names.ElementName> = .None) {
-  loop {
-    let open = element_name(parser, current_node(parser))
-    if !open.has_implied_end() || kept == .Some(open) { return }
-    let _ = pop_element(mut parser)
-  }
-}
-
-// Closes the innermost element named `name`. Only the elements whose end tags can be left out may still be open inside it.
-fn close_with_implied(mut parser: Parser, name: html_parser.names.ElementName) {
-  close_implied(mut parser, .Some(name))
-  if element_name(parser, current_node(parser)) != name { report(mut parser, .UnclosedElement) }
-  close_element(mut parser, name)
-}
-
-// Closes the innermost element named `name`, along with everything still open inside it.
-fn close_element(mut parser: Parser, name: html_parser.names.ElementName) {
-  while pop_element(mut parser) is .Some(closed) {
-    if element_name(parser, closed) == name { return }
-  }
-}
-
-fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.names.ElementName {
-  parser.document.element_name(id)
-}
-
-// How the content of an open element is read. Only different for a <template for> that puts its content into an <svg> or <math>.
-// https://html.spec.whatwg.org/multipage/parsing.html#parser-namespace
-fn parser_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
-  if redirect_of(parser, id) is .Some(redirect) { return redirect.ns }
-  element_namespace(parser, id)
-}
-
-fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
-  match parser.document.data(id) {
-    .Element { ns, .. } => ns,
-    _ => .Html,
+priv fn OpenElements.push_all(mut open: OpenElements, popped: Vec<OpenElement>) {
+  for i in 0..popped.len() {
+    let element = popped[popped.len() - 1 - i]
+    open.push(element.node, element.name)
   }
 }

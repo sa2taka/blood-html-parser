@@ -19,7 +19,7 @@ fn in_caption(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
 }
 
 fn leave_caption(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  if !has_in_table_scope(parser, .Caption) {
+  if !has_in_scope(parser, .Caption, .TableScopeLimit) {
     report_unexpected(mut parser, token)
     return false
   }

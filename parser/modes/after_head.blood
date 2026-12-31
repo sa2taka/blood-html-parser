@@ -23,9 +23,9 @@ fn after_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   // Too late for <head>, but it still goes there. Opens <head> again only for this token.
   if token is .StartTag { name, .. } && name.is_allowed_in_head() && parser.head is .Some(head) {
     report_unexpected(mut parser, token)
-    parser.open_elements.push(head)
+    parser.open_elements.push(head, .Head)
     let again = in_head(mut parser, token)
-    parser.open_elements.retain { open => open != head }
+    close_only(mut parser, head)
     return again
   }
 

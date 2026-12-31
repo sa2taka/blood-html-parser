@@ -6,7 +6,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
   match token {
     .Text { is_whitespace } => {
       if !is_whitespace && !is_all_whitespace(html_parser.text.remove_nul(parser.tokenizer.text)) { parser.frameset_ok = false }
-      parser.tokenizer.text = html_parser.text.replace_nul(parser.tokenizer.text)
+      parser.tokenizer.text = html_parser.text.replace_nul(std.mem.take(mut parser.tokenizer.text))
       insert_text(mut parser)
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),

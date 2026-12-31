@@ -9,6 +9,7 @@ fn start(options: html_parser.ParseOptions) -> Parser {
 
 fn read_tokens(mut parser: Parser, src: [u8]) {
   parser.errors = html_parser.tokenizer.input_stream_errors(src)
+  parser.has_nul = html_parser.text.has_nul(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {

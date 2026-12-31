@@ -42,6 +42,8 @@ struct Parser {
   // How many errors there were before it, including the ones of the tokenizer.
   token_errors_from: u64,
   tokenizer: html_parser.tokenizer.Tokenizer,
+  // Whether there is any U+0000 in the source. Without one, there is no need to look for it in each text.
+  has_nul: bool,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
@@ -84,6 +86,7 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     token_at: 0,
     token_errors_from: 0,
     tokenizer: html_parser.tokenizer.Tokenizer.new(),
+    has_nul: true,
     mode: .Initial,
     original_mode: .None,
     template_modes: [],

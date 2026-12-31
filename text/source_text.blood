@@ -4,7 +4,7 @@ namespace html_parser.text
 // The spec does this for the whole source beforehand. Doing it here keeps the positions of the errors right.
 fn source_text(raw: [u8]) -> str {
   let text = std.text.from_utf8_lossy(raw)
-  if !text.contains("\r") { return text }
+  if std.bytes.find_byte(raw, 0, raw.len, '\r') == raw.len { return text }
   text.replace("\r\n", "\n").replace("\r", "\n")
 }
 
@@ -13,7 +13,8 @@ fn has_nul(text: [u8]) -> bool {
 }
 
 // Replaces U+0000, which could hide markup from other programs. Only ordinary text keeps it, and there the parser decides.
-fn replace_nul(text: str) -> str {
+fn replace_nul(move text: str) -> str {
+  if !has_nul(text) { return text }
   text.replace("\u{0}", "\u{fffd}")
 }
 

@@ -27,7 +27,7 @@ fn report_unexpected(mut parser: Parser, token: html_parser.tokenizer.Token) {
 
 // The tokenizer reports NUL everywhere but in CDATA sections, which the spec leaves to the parser.
 fn report_nul(mut parser: Parser, src: [u8], start: u64) {
-  if !html_parser.text.has_nul(parser.tokenizer.text) { return }
+  if !parser.has_nul || !html_parser.text.has_nul(parser.tokenizer.text) { return }
   for i in parser.token_errors_from..parser.errors.len() {
     if parser.errors[i].kind == .UnexpectedNullCharacter { return }
   }

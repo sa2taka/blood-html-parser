@@ -15,7 +15,7 @@ fn keep_whitespace(text: str) -> str {
 
 // Drops U+0000 from the current text. Returns whether there was any.
 fn remove_nul(mut parser: Parser) -> bool {
-  if !html_parser.text.has_nul(parser.tokenizer.text) { return false }
+  if !parser.has_nul || !html_parser.text.has_nul(parser.tokenizer.text) { return false }
   parser.tokenizer.text = html_parser.text.remove_nul(parser.tokenizer.text)
   true
 }

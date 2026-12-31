@@ -32,7 +32,7 @@ pub fn Document.attr(document: Document, id: NodeId, name: str) -> Option<str> {
   let .Element { ns, attrs, .. } = document.data(id) else { return .None }
   let wanted = if ns == .Html { std.text.ascii_lower_str(name) } else { name.clone() }
   for attr in attrs {
-    if attr_name(attr) == wanted { return .Some(attr.value.clone()) }
+    if is_attr_name(attr, wanted) { return .Some(attr.value.clone()) }
   }
   .None
 }

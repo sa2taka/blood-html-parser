@@ -36,6 +36,11 @@ test "属性値では引用符も文字参照にする" {
   assert t_fragment("<p title='\"a\" & <b>'></p>") == "<p title=\"&quot;a&quot; &amp; &lt;b&gt;\"></p>"
 }
 
+// U+00A0 begins with the same byte as ©.
+test "見えない空白だけを文字参照にする" {
+  assert t_fragment("&copy;&nbsp;&nbsp;¢<p title='&nbsp;&copy;'>&Acirc;&nbsp;") == "©&nbsp;&nbsp;¢<p title=\"&nbsp;©\">Â&nbsp;</p>"
+}
+
 test "コメントと処理命令を書き戻す" {
   assert t_fragment("<!--a & b--><?c d?>") == "<!--a & b--><?c d?>"
 }

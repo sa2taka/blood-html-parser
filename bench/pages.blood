@@ -1,0 +1,40 @@
+namespace html_parser.bench
+
+// Pages that each make a different part of the parser work. They are about 100 KB, and have no errors.
+
+// Long paragraphs with few tags, as in an article.
+fn prose_page() -> str {
+  page(
+    "<p>The quick brown fox jumps over the lazy dog, while the rain falls on the old town and nobody in the street looks up at the sky. It was a <em>long</em> way home, and the last train had left an hour before.\n",
+    500,
+  )
+}
+
+// Many small elements with attributes, as in a page of an application.
+fn markup_page() -> str {
+  page(
+    "<div class=\"card is-open\" id=main><ul class=list><li><a href=\"/items/1?page=2\" title='One'>One</a><li><b>Two</b></ul><img src=\"a.png\" alt=\"\"></div>\n",
+    700,
+  )
+}
+
+fn table_page() -> str {
+  page("<table><thead><tr><th>Name<th>Size<tbody><tr><td>One<td>1<tr><td>Two<td>2</table>\n", 1200)
+}
+
+fn reference_page() -> str {
+  page("<p>a &lt; b &amp;&amp; b &gt; c &copy; 2026 &#x3042;&#12356; caf&eacute; &nbsp;&hellip;</p>\n", 1200)
+}
+
+fn script_page() -> str {
+  page("<script>for (let i = 0; i < 10; i++) { if (a[i] > 1 && b) { document.title = '<b>' + i } }</script>\n", 1000)
+}
+
+// Every element is in the one before it.
+fn deep_page() -> str {
+  "<!DOCTYPE html><title>Deep</title>${"<div>".repeat(1000)}${"<input>".repeat(1000)}${"</div>".repeat(1000)}"
+}
+
+priv fn page(part: str, count: u64) -> str {
+  "<!DOCTYPE html>\n<html lang=en>\n<head><meta charset=utf-8><title>Page</title></head>\n<body>\n${part.repeat(count)}</body>\n</html>\n"
+}

@@ -1,0 +1,47 @@
+namespace html_parser.bench
+
+// Speed on pages that are always the same, to compare two versions of the code.
+//   blood bench
+
+pub fn bench_parse_prose(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, prose_page()) }
+
+pub fn bench_parse_markup(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, markup_page()) }
+
+pub fn bench_parse_table(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, table_page()) }
+
+pub fn bench_parse_references(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, reference_page()) }
+
+pub fn bench_parse_script(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, script_page()) }
+
+pub fn bench_parse_deep(mut b: std.perf.Bencher) -> u64 { bench_parse(mut b, deep_page()) }
+
+pub fn bench_tokenize_markup(mut b: std.perf.Bencher) -> u64 {
+  let src = markup_page()
+  b.set_bytes_per_iter(src.len())
+  let count: u64 = 0
+  while b.step() {
+    let (tokens, _) = html_parser.tokenize(src)
+    count = count.wrapping_add(tokens.len())
+  }
+  count
+}
+
+pub fn bench_write_markup(mut b: std.perf.Bencher) -> u64 {
+  let (document, _) = html_parser.parser.parse(markup_page())
+  b.set_bytes_per_iter(document.inner_html(document.root()).len())
+  let count: u64 = 0
+  while b.step() {
+    count = count.wrapping_add(document.inner_html(document.root()).len())
+  }
+  count
+}
+
+priv fn bench_parse(mut b: std.perf.Bencher, src: str) -> u64 {
+  b.set_bytes_per_iter(src.len())
+  let count: u64 = 0
+  while b.step() {
+    let (document, _) = html_parser.parser.parse(src)
+    count = count.wrapping_add(document.children(document.root()).len)
+  }
+  count
+}

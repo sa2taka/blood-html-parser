@@ -70,7 +70,7 @@ fn place_node(
   node: html_parser.dom.NodeId,
 )
 {
-  let parts = selection_parts(parser, node)
+  let parts: Vec<html_parser.dom.NodeId> = if has_selection_parts(parser, node) { selection_parts(parser, node) } else { [] }
   if !parts.is_empty() { remove_node(mut parser, node) }
   match sibling {
     .Some(next) => parser.document.insert_before(next, node),
@@ -143,17 +143,14 @@ fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementNa
 // Joins it with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser) {
   let text = std.mem.take(mut parser.tokenizer.text)
-  if node_before_insertion(parser) is .Some(previous) && parser.document.data(previous) is .Text(_) {
+  let (parent, sibling) = insertion_place(parser, current_node(parser))
+  let before = if sibling is .Some(next) { parser.document.previous_sibling(next) } else { parser.document.last_child(parent) }
+  if before is .Some(previous) && parser.document.data(previous) is .Text(_) {
     parser.document.push_text(previous, text)
     return
   }
   let node = parser.document.create_text(move text)
-  insert_node(mut parser, node)
-}
-
-fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
-  let (parent, sibling) = insertion_place(parser, current_node(parser))
-  if sibling is .Some(next) { parser.document.previous_sibling(next) } else { parser.document.last_child(parent) }
+  place_node(mut parser, parent, sibling, node)
 }
 
 fn insert_comment(mut parser: Parser, token: html_parser.tokenizer.Token) {

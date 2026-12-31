@@ -21,7 +21,7 @@ priv struct Node {
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
-  priv nodes: std.arena.Arena<NodeId, Node>,
+  priv nodes: Vec<Node>,
   // How many times a node got a parent.
   priv placed: u32,
   // The <form> that was open when the parser added a control, and when that was.
@@ -32,7 +32,7 @@ pub struct Document {
 }
 
 pub fn Document.new() -> Document {
-  let document = Document { nodes: std.arena.Arena.new(), placed: 0, parsed_forms: std.Map.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
+  let document = Document { nodes: [], placed: 0, parsed_forms: std.Map.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
   document.create(.Document)
   document
 }
@@ -56,7 +56,7 @@ pub fn Document.create_element(
 {
   // Only the parser compares the other names, and it does not use this for them.
   let number = if ns == .Html {
-    html_parser.names.ElementName.find(name) ?? .Other { id: std.u64.MAX }
+    html_parser.names.ElementName.find(name) ?? .Other { id: std.u32.MAX }
   } else {
     html_parser.names.ElementName.find_foreign(name, ns)
   }
@@ -73,10 +73,10 @@ fn Document.create_named(
 ) -> NodeId
 {
   let element = document.create(.Element { name: move name, ns: ns, attrs: move attrs })
-  document.nodes.update_at(element) { mut node => node.name = number }
+  document.nodes[index(element)].name = number
   if number == .Template {
     let contents = document.create(.Fragment)
-    document.nodes.update_at(element) { mut node => node.inner = .Some(contents) }
+    document.nodes[index(element)].inner = .Some(contents)
   }
   element
 }
@@ -103,52 +103,52 @@ pub fn Document.copy_node(mut document: Document, id: NodeId) -> NodeId {
 }
 
 pub fn Document.data(document: Document, id: NodeId) -> view NodeData {
-  document.nodes.at_view(id).data
+  document.nodes[index(id)].data
 }
 
 // Foreign for a node that is not an element, because no rule is about that either.
 fn Document.element_name(document: Document, id: NodeId) -> html_parser.names.ElementName {
-  document.nodes.at_view(id).name
+  document.nodes[index(id)].name
 }
 
 pub fn Document.parent(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).parent
+  document.nodes[index(id)].parent
 }
 
 pub fn Document.first_child(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).first_child
+  document.nodes[index(id)].first_child
 }
 
 pub fn Document.last_child(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).last_child
+  document.nodes[index(id)].last_child
 }
 
 pub fn Document.previous_sibling(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).previous_sibling
+  document.nodes[index(id)].previous_sibling
 }
 
 pub fn Document.next_sibling(document: Document, id: NodeId) -> Option<NodeId> {
-  document.nodes.at_view(id).next_sibling
+  document.nodes[index(id)].next_sibling
 }
 
 // Where the content of a <template> goes instead of its children. Other nodes have none.
 pub fn Document.template_contents(document: Document, id: NodeId) -> Option<NodeId> {
-  let inner = document.nodes.at_view(id).inner?
+  let inner = document.nodes[index(id)].inner?
   if document.data(inner) is .Fragment { .Some(inner) } else { .None }
 }
 
 // The tree that is shown in place of the children. Only an element that got one with attach_shadow_root has it.
 pub fn Document.shadow_root(document: Document, id: NodeId) -> Option<NodeId> {
-  let inner = document.nodes.at_view(id).inner?
+  let inner = document.nodes[index(id)].inner?
   if document.data(inner) is .ShadowRoot { .. } { .Some(inner) } else { .None }
 }
 
 // Gives an element a shadow root, and returns it. Without one for elements that cannot have it, or already do.
 // https://dom.spec.whatwg.org/#concept-attach-a-shadow-root
 pub fn Document.attach_shadow_root(mut document: Document, host: NodeId, options: ShadowRootOptions) -> Option<NodeId> {
-  if document.nodes.at_view(host).inner is .Some(_) || !can_have_shadow_root(document.data(host)) { return .None }
+  if document.nodes[index(host)].inner is .Some(_) || !can_have_shadow_root(document.data(host)) { return .None }
   let shadow = document.create(.ShadowRoot { host: host, options: options })
-  document.nodes.update_at(host) { mut node => node.inner = .Some(shadow) }
+  document.nodes[index(host)].inner = .Some(shadow)
   .Some(shadow)
 }
 
@@ -191,35 +191,32 @@ pub fn Document.detach(mut document: Document, id: NodeId) {
   let next = document.next_sibling(id)
   document.set_next(parent, previous, next)
   document.set_previous(parent, next, previous)
-  document.nodes.update_at(id) { mut node =>
-    node.parent = .None
-    node.previous_sibling = .None
-    node.next_sibling = .None
-  }
+  document.nodes[index(id)].parent = .None
+  document.nodes[index(id)].previous_sibling = .None
+  document.nodes[index(id)].next_sibling = .None
 }
 
 // Adds to the end of a Text node. Does nothing to other nodes.
 pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
-  document.nodes.update_at(id) { mut node =>
-    if node.data is .Text(_) && std.mem.replace(mut node.data, .Fragment) is .Text(text) {
-      text.push(value)
-      node.data = .Text(move text)
-    }
+  let at = index(id)
+  if !(document.nodes[at].data is .Text(_)) { return }
+  // Takes the text out for a moment, so that it can grow without a copy.
+  if std.mem.replace(mut document.nodes[at].data, .Fragment) is .Text(text) {
+    text.push(value)
+    document.nodes[at].data = .Text(move text)
   }
 }
 
 // Adds the attributes that an element does not have yet. Does nothing to other nodes.
 pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec<html_parser.Attr>) {
-  document.nodes.update_at(id) { mut node =>
-    if node.data is .Element { name, ns, attrs: current } {
-      let merged = current.clone()
-      for attr in attrs {
-        if !merged.any({ x => x.name == attr.name }) {
-          merged.push(attr.clone())
-        }
+  if document.data(id) is .Element { name, ns, attrs: current } {
+    let merged = current.clone()
+    for attr in attrs {
+      if !merged.any({ x => x.name == attr.name }) {
+        merged.push(attr.clone())
       }
-      node.data = .Element { name: name.clone(), ns: ns, attrs: move merged }
     }
+    document.nodes[index(id)].data = .Element { name: name.clone(), ns: ns, attrs: move merged }
   }
 }
 
@@ -233,7 +230,7 @@ fn Document.parsed_form(document: Document, control: NodeId) -> Option<(NodeId, 
 }
 
 fn Document.placed_at(document: Document, id: NodeId) -> u32 {
-  document.nodes.at_view(id).placed_at
+  document.nodes[index(id)].placed_at
 }
 
 // Puts a node without a parent between two siblings, which are None at the ends.
@@ -248,31 +245,34 @@ priv fn Document.link(
   document.set_next(parent, previous, .Some(id))
   document.set_previous(parent, next, .Some(id))
   document.placed += 1
-  let placed_at = document.placed
-  document.nodes.update_at(id) { mut node =>
-    node.parent = .Some(parent)
-    node.previous_sibling = previous
-    node.next_sibling = next
-    node.placed_at = placed_at
-  }
+  document.nodes[index(id)].parent = .Some(parent)
+  document.nodes[index(id)].previous_sibling = previous
+  document.nodes[index(id)].next_sibling = next
+  document.nodes[index(id)].placed_at = document.placed
 }
 
 // Changes what comes after `id`. At the beginning, where `id` is None, that is the first child of `parent`.
 priv fn Document.set_next(mut document: Document, parent: NodeId, id: Option<NodeId>, next: Option<NodeId>) {
   match id {
-    .Some(id) => document.nodes.update_at(id) { mut node => node.next_sibling = next },
-    .None => document.nodes.update_at(parent) { mut node => node.first_child = next },
+    .Some(id) => document.nodes[index(id)].next_sibling = next,
+    .None => document.nodes[index(parent)].first_child = next,
   }
 }
 
 // Changes what comes before `id`. At the end, where `id` is None, that is the last child of `parent`.
 priv fn Document.set_previous(mut document: Document, parent: NodeId, id: Option<NodeId>, previous: Option<NodeId>) {
   match id {
-    .Some(id) => document.nodes.update_at(id) { mut node => node.previous_sibling = previous },
-    .None => document.nodes.update_at(parent) { mut node => node.last_child = previous },
+    .Some(id) => document.nodes[index(id)].previous_sibling = previous,
+    .None => document.nodes[index(parent)].last_child = previous,
   }
 }
 
 priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
-  document.nodes.alloc(Node { data: move data })
+  let id: NodeId = std.arena.Ordinal.of(document.nodes.len())
+  document.nodes.push(Node { data: move data })
+  id
+}
+
+priv fn index(id: NodeId) -> u64 {
+  std.arena.Ordinal.index(id)
 }

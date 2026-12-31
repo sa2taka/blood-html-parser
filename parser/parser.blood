@@ -52,7 +52,7 @@ struct Parser {
   // The <?marker name> and <?start name> of the page, for <template for>.
   markers: std.Map<str, Vec<html_parser.dom.NodeId>>,
   // The first one is <html>, even in a fragment, and the last one is the current node.
-  open_elements: Vec<html_parser.dom.NodeId>,
+  open_elements: OpenElements,
   active_formatting: Vec<FormattingEntry>,
   head: Option<html_parser.dom.NodeId>,
   form: Option<html_parser.dom.NodeId>,
@@ -89,7 +89,7 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     template_modes: [],
     redirects: [],
     markers: std.Map.new(),
-    open_elements: [],
+    open_elements: OpenElements.new(),
     active_formatting: [],
     head: .None,
     form: .None,

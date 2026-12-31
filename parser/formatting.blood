@@ -13,7 +13,7 @@ fn reopen_formatting(mut parser: Parser) {
     if parser.active_formatting[i] is .Element { node } {
       let element = parser.document.copy_node(node)
       insert_node(mut parser, element)
-      parser.open_elements.push(element)
+      parser.open_elements.push(element, element_name(parser, element))
       parser.active_formatting[i] = .Element { node: element }
     }
   }
@@ -22,7 +22,7 @@ fn reopen_formatting(mut parser: Parser) {
 fn is_closed_formatting(parser: Parser, entry: FormattingEntry) -> bool {
   match entry {
     .Marker => false,
-    .Element { node } => !parser.open_elements.contains(node),
+    .Element { node } => open_depth(parser, node) == 0,
   }
 }
 

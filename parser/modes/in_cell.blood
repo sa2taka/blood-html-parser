@@ -4,7 +4,7 @@ namespace html_parser.parser
 fn in_cell(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .EndTag { name } if name == .Td || name == .Th => {
-      if has_in_table_scope(parser, name) {
+      if has_in_scope(parser, name, .TableScopeLimit) {
         close_with_implied(mut parser, name)
         clear_to_marker(mut parser)
         parser.mode = .InRow
@@ -21,7 +21,7 @@ fn in_cell(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     },
     // Only the end tag of something that is really open closes this cell.
     .EndTag { name } if name == .Table || name.is_table_part() => {
-      if has_in_table_scope(parser, name) { return leave_cell(mut parser) }
+      if has_in_scope(parser, name, .TableScopeLimit) { return leave_cell(mut parser) }
       report_unexpected(mut parser, token)
       false
     },
@@ -30,7 +30,7 @@ fn in_cell(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
 }
 
 fn leave_cell(mut parser: Parser) -> bool {
-  close_with_implied(mut parser, if has_in_table_scope(parser, .Td) { .Td } else { .Th })
+  close_with_implied(mut parser, if has_in_scope(parser, .Td, .TableScopeLimit) { .Td } else { .Th })
   clear_to_marker(mut parser)
   parser.mode = .InRow
   true

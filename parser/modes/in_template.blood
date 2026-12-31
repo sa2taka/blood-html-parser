@@ -57,22 +57,18 @@ fn end_template(mut parser: Parser) {
     return
   }
   loop {
-    let open = element_name(parser, current_node(parser))
+    let open = current_name(parser)
     if !open.has_implied_end() && !open.is_table_part() { break }
     let _ = pop_element(mut parser)
   }
-  if element_name(parser, current_node(parser)) != .Template { report(mut parser, .UnclosedElement) }
+  if current_name(parser) != .Template { report(mut parser, .UnclosedElement) }
   remove_markers(mut parser)
   let _ = close_template(mut parser)
 }
 
 fn innermost_template(parser: Parser) -> Option<html_parser.dom.NodeId> {
-  let len = parser.open_elements.len()
-  for i in 0..len {
-    let open = parser.open_elements[len - 1 - i]
-    if element_name(parser, open) == .Template { return .Some(open) }
-  }
-  .None
+  let depth = parser.open_elements.find(.Template)
+  if depth > 0 { .Some(parser.open_elements.node_at(depth)) } else { .None }
 }
 
 fn has_open_template(parser: Parser) -> bool {

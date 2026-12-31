@@ -4,7 +4,7 @@ test "パーサーの初期状態" {
   let parser = Parser.new(false, true)
   assert parser.mode == .Initial
   assert parser.original_mode == .None
-  assert parser.open_elements.is_empty()
+  assert parser.open_elements.len() == 0
   assert parser.head == .None
   assert parser.form == .None
   assert parser.frameset_ok

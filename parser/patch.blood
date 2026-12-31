@@ -9,7 +9,7 @@ fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> b
   if name.is_empty() { return false }
   let (scope, _) = insertion_place(parser, current_node(parser))
   // From <body>, it can also reach <head>.
-  if is_open_body(parser, scope) { scope = parser.open_elements[0] }
+  if is_open_body(parser, scope) { scope = parser.open_elements.node_at(1) }
   let .Some(start) = find_marker(parser, scope, name) else { return false }
   let .Some(target) = parser.document.parent(start) else { return false }
   let .Some(ns) = content_namespace(parser, target) else { return false }
@@ -23,7 +23,7 @@ fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> b
 
   // The <template> itself is not in the tree.
   let template = create_element(mut parser, .Template, attrs)
-  parser.open_elements.push(template)
+  parser.open_elements.push(template, .Template)
   parser.redirects.push(Redirect { template: template, target: target, start: .Some(start), end: end, ns: ns })
   true
 }
@@ -110,8 +110,8 @@ priv fn is_instruction(parser: Parser, node: html_parser.dom.NodeId, name: str) 
 }
 
 priv fn is_open_body(parser: Parser, node: html_parser.dom.NodeId) -> bool {
-  parser.context is .None && element_name(parser, node) == .Body && parser.open_elements.contains(node)
-    && parser.document.parent(node) == .Some(parser.open_elements[0])
+  parser.context is .None && element_name(parser, node) == .Body && open_depth(parser, node) > 0
+    && parser.document.parent(node) == .Some(parser.open_elements.node_at(1))
 }
 
 // How to read the content for `target`. None for the elements of MathML that would mix it up with HTML.

@@ -73,9 +73,10 @@ fn is_math_text(parser: Parser, element: html_parser.dom.NodeId) -> bool {
 // Someone forgot </svg>. Closes everything up to the nearest place for HTML, and reads the token there.
 fn leave_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   let len = parser.open_elements.len()
-  while !can_contain_html(parser, parser.open_elements[len - 1]) { len -= 1 }
+  while !can_contain_html(parser, parser.open_elements.node_at(len)) { len -= 1 }
   // It cannot leave a <template for>, whose content is for the inside of an <svg> or <math>.
-  if parser_namespace(parser, parser.open_elements[len - 1]) != element_namespace(parser, parser.open_elements[len - 1]) { return false }
+  let place = parser.open_elements.node_at(len)
+  if parser_namespace(parser, place) != element_namespace(parser, place) { return false }
   while parser.open_elements.len() > len {
     let _ = pop_element(mut parser)
   }
@@ -88,27 +89,27 @@ priv fn can_contain_html(parser: Parser, node: html_parser.dom.NodeId) -> bool {
 
 // Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
 fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token, name: html_parser.names.ElementName) -> bool {
-  let i = parser.open_elements.len()
+  let depth = parser.open_elements.len()
   let text = parser.tokenizer.names.text(name)
   if !has_name(parser, current_node(parser), text) {
     report(mut parser, .UnclosedElement)
   }
   // At the top of a fragment, there is nothing to close.
-  if i == 1 { return false }
-  while i > 0 {
-    i -= 1
-    let open = parser.open_elements[i]
+  if depth == 1 { return false }
+  while depth > 0 {
+    let open = parser.open_elements.node_at(depth)
     if element_name(parser, open) == .Template {
       // Nothing outside of it can be closed from here.
       return if name == .Template { in_head(mut parser, token) } else { false }
     }
     if element_namespace(parser, open) == .Html { return step_in_mode(mut parser, token) }
     if has_name(parser, open, text) {
-      while parser.open_elements.len() > i {
+      while parser.open_elements.len() >= depth {
         let _ = pop_element(mut parser)
       }
       return false
     }
+    depth -= 1
   }
   false
 }
@@ -131,7 +132,7 @@ fn insert_foreign_element(
   if adjusted.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
   let element = parser.document.create_element(name, ns, move adjusted)
   insert_node(mut parser, element)
-  if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element) }
+  if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element, element_name(parser, element)) }
 }
 
 // These attributes can only repeat what the parser already knows.

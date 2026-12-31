@@ -9,14 +9,14 @@ fn in_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .StartTag { name, attrs, .. } if name == .Frame => insert_void_element(mut parser, name, attrs),
     .EndTag { name } if name == .Frameset => {
       // The outermost one of a fragment is not closed, because it is not in the fragment.
-      if element_name(parser, current_node(parser)) != .Frameset {
+      if current_name(parser) != .Frameset {
         report_unexpected(mut parser, token)
         return false
       }
       let _ = pop_element(mut parser)
-      if parser.context is .None && element_name(parser, current_node(parser)) != .Frameset { parser.mode = .AfterFrameset }
+      if parser.context is .None && current_name(parser) != .Frameset { parser.mode = .AfterFrameset }
     },
-    .EOF => if element_name(parser, current_node(parser)) == .Frameset { report(mut parser, .EofInElement) },
+    .EOF => if current_name(parser) == .Frameset { report(mut parser, .EofInElement) },
     _ => return around_frames(mut parser, token),
   }
   false

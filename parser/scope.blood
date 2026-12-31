@@ -1,0 +1,30 @@
+namespace html_parser.parser
+
+// Whether an element named `name` is open, without looking beyond the innermost element of `limit`, such as <table>.
+// https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-scope
+fn has_in_scope(parser: Parser, name: html_parser.names.ElementName, limit: ElementGroup = .ScopeLimit) -> bool {
+  is_deep_enough(parser, parser.open_elements.find(name), limit)
+}
+
+// The same for one element instead of a name.
+fn is_in_scope(parser: Parser, element: html_parser.dom.NodeId) -> bool {
+  is_deep_enough(parser, open_depth(parser, element), .ScopeLimit)
+}
+
+// The innermost open heading, with the usual limits.
+fn find_heading_in_scope(parser: Parser) -> Option<html_parser.names.ElementName> {
+  let headings: [html_parser.names.ElementName; 6] = [.H1, .H2, .H3, .H4, .H5, .H6]
+  let deepest: u64 = 0
+  for name in headings { deepest = std.num.max(deepest, parser.open_elements.find(name)) }
+  if is_deep_enough(parser, deepest, .ScopeLimit) { .Some(parser.open_elements.name_at(deepest)) } else { .None }
+}
+
+// An element can be a limit itself, such as <td> when looking for <td>.
+priv fn is_deep_enough(parser: Parser, depth: u64, limit: ElementGroup) -> bool {
+  depth > 0 && depth >= parser.open_elements.find_group(limit)
+}
+
+// 0 for an element that is not open.
+fn open_depth(parser: Parser, element: html_parser.dom.NodeId) -> u64 {
+  parser.open_elements.find_node(element, element_name(parser, element))
+}

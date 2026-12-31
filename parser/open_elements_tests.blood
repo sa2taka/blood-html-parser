@@ -1,0 +1,57 @@
+namespace html_parser.parser
+
+priv fn t_open(document: str) -> OpenElements {
+  let open = OpenElements.new()
+  for text in document.split(" ") {
+    open.push(std.arena.Ordinal.of(open.len() + 1), html_parser.names.ElementName.find(text) ?? .Foreign)
+  }
+  open
+}
+
+// Compares every answer with a search from the innermost element outward.
+priv fn assert_all_depths(open: OpenElements)
+  needs { std.test.Asserts }
+{
+  for name_text in ["html", "body", "div", "p", "table", "td", "b", "li", "ul", "button"] {
+    let name = html_parser.names.ElementName.find(name_text) ?? .Foreign
+    let expected = open.len()
+    while expected > 0 && open.name_at(expected) != name { expected -= 1 }
+    std.test.assert_eq(name_text, open.find(name), expected)
+  }
+  for group in GROUPS {
+    let expected = open.len()
+    while expected > 0 && !group.contains(open.name_at(expected)) { expected -= 1 }
+    std.test.assert_eq("${group.tag()}", open.find_group(group), expected)
+  }
+  for depth in 1..open.len() + 1 {
+    std.test.assert_eq("node at $depth", open.find_node(open.node_at(depth), open.name_at(depth)), depth)
+  }
+}
+
+test "開いている要素の深さを、探さずに答える" {
+  let open = t_open("html body ul li p table tbody tr td div b p b button")
+  assert_all_depths(open)
+  while open.pop() is .Some(_) { assert_all_depths(open) }
+}
+
+test "途中の要素を閉じても、内側の要素の深さが合う" {
+  for depth in 1..13 {
+    let open = t_open("html body ul li p table td div b p b button")
+    let node = open.node_at(depth)
+    let name = open.name_at(depth)
+    open.remove(depth)
+    assert open.len() == 11
+    assert open.find_node(node, name) == 0
+    assert_all_depths(open)
+  }
+}
+
+test "途中に要素を足しても、内側の要素の深さが合う" {
+  for depth in 1..13 {
+    let open = t_open("html body ul li p table td div b p b button")
+    open.insert_after(depth, std.arena.Ordinal.of(99), .Table)
+    assert open.len() == 13
+    assert open.name_at(depth + 1) == .Table
+    assert_all_depths(open)
+  }
+}

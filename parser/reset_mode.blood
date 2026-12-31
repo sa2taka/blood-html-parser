@@ -7,15 +7,16 @@ fn reset_mode(mut parser: Parser) {
 }
 
 fn mode_for_open_elements(parser: Parser) -> InsertionMode {
-  let len = parser.open_elements.len()
-  for i in 0..len - 1 {
-    let name = element_name(parser, parser.open_elements[len - 1 - i])
-    // The content of these two is like <body> when they are only the context of a fragment.
-    if name == .Td || name == .Th { return .InCell }
-    if name == .Head { return .InHead }
-    if mode_inside(parser, name) is .Some(mode) { return mode }
+  let depth = parser.open_elements.find_group(.HasMode)
+  if depth > 1 {
+    return match parser.open_elements.name_at(depth) {
+      // The content of these two is like <body> when they are only the context of a fragment.
+      .Td | .Th => .InCell,
+      .Head => .InHead,
+      name => mode_inside(parser, name) ?? .InBody,
+    }
   }
-  mode_inside(parser, element_name(parser, parser.context ?? parser.open_elements[0])) ?? .InBody
+  mode_inside(parser, element_name(parser, parser.context ?? parser.open_elements.node_at(1))) ?? .InBody
 }
 
 fn mode_inside(parser: Parser, name: html_parser.names.ElementName) -> Option<InsertionMode> {

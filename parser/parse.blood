@@ -1,51 +1,6 @@
 namespace html_parser.parser
 
-pub struct ParseOptions {
-  // Scripts are never run. With this, the page is only read like a browser that runs them does.
-  pub scripting: bool = false,
-  // Whether <template shadowrootmode> makes a shadow root. It does in a page that a browser opens, but not in DOMParser.
-  pub allows_shadow_roots: bool = true,
-  // Whether the page is the `srcdoc` of an <iframe>. It needs no DOCTYPE, and is never in quirks mode.
-  pub is_srcdoc: bool = false,
-  // Whether the DOCTYPE decides the quirks mode. It does not for the pages that a browser makes itself.
-  pub can_change_mode: bool = true,
-}
-
-// srcはUTF-8のバイト列であることを前提とする
-// For a page in another encoding, or in one that is not known, use parse_bytes.
-pub fn parse(src: [u8], options: ParseOptions = ParseOptions {}) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
-  let parser = parser_for(options)
-  // Only a file has one. In a fragment, it is a character like any other.
-  parser.tokenizer.skip_byte_order_mark(src)
-  read_tokens(mut parser, src)
-  finish(move parser)
-}
-
-// Finds out how the page is written, and turns it into UTF-8 first. The positions of errors are for that text.
-pub fn parse_bytes(
-  bytes: [u8],
-  hints: html_parser.encoding.EncodingHints = html_parser.encoding.EncodingHints {},
-  options: ParseOptions = ParseOptions {},
-) -> (html_parser.dom.Document, Vec<html_parser.ParseError>)
-{
-  let found = html_parser.encoding.detect(bytes, hints)
-  let encoding = found.encoding
-  let parser = parser_for(options)
-  if !found.is_certain { parser.tentative_encoding = .Some(encoding) }
-  let src = html_parser.encoding.decode(bytes, encoding)
-  if found.has_byte_order_mark { parser.tokenizer.skip_byte_order_mark(src) }
-  read_tokens(mut parser, src)
-
-  if parser.declared_encoding is .Some(declared) {
-    encoding = declared
-    parser = parser_for(options)
-    read_tokens(mut parser, html_parser.encoding.decode(bytes, encoding))
-  }
-  parser.document.encoding = encoding
-  finish(move parser)
-}
-
-priv fn parser_for(options: ParseOptions) -> Parser {
+fn start(options: html_parser.ParseOptions) -> Parser {
   let parser = Parser.new(options.scripting, options.allows_shadow_roots)
   parser.is_srcdoc = options.is_srcdoc
   parser.can_change_mode = options.can_change_mode && !options.is_srcdoc
@@ -53,7 +8,7 @@ priv fn parser_for(options: ParseOptions) -> Parser {
 }
 
 fn read_tokens(mut parser: Parser, src: [u8]) {
-  parser.errors = html_parser.util.input_stream_errors(src)
+  parser.errors = html_parser.tokenizer.input_stream_errors(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {

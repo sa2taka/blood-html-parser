@@ -4,18 +4,18 @@ namespace html_parser.parser
 priv fn assert_body(src: str, expected: str)
   needs { std.test.Asserts }
 {
-  let (document, _) = parse("<!DOCTYPE html><body>$src")
+  let (document, _) = html_parser.parse("<!DOCTYPE html><body>$src")
   let body = document.children(document.children(document.root())[1])[1]
   let html = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
   std.test.assert_msg(html == expected, "\nleft:\n$html\nright:\n$expected")
 }
 
 test "template forの中身は同じ名前の印の場所に入る" {
-  let (document, errors) = parse(
+  let (document, errors) = html_parser.parse(
     "<!DOCTYPE html><p>One<?marker name=\"a\">Three</p><template for=a><b>Two</b></template>Four",
   )
   assert errors.is_empty()
-  assert_tree(
+  html_parser.assert_tree(
     document,
     [
       "| <!DOCTYPE html>",
@@ -88,7 +88,7 @@ test "印は同じ親の中からだけ探す" {
 }
 
 test "bodyの直下からはheadの中も書き換えられる" {
-  let (document, _) = parse(
+  let (document, _) = html_parser.parse(
     "<!DOCTYPE html><head><title>One</title><?marker name='a'></head><body><template for=a><meta charset=utf-8></template>",
   )
   assert document.inner_html(document.root())
@@ -120,10 +120,10 @@ test "印の種類は大文字と小文字を区別する" {
 }
 
 test "svgの中へ入れる中身はsvgとして読む" {
-  let (document, _) = parse(
+  let (document, _) = html_parser.parse(
     "<!DOCTYPE html><svg><?marker name='a'></svg><template for=a><circle viewbox=1 /><![CDATA[<x>]]></template><p>One",
   )
-  assert_tree(
+  html_parser.assert_tree(
     document,
     [
       "| <!DOCTYPE html>",
@@ -148,7 +148,7 @@ test "svgへ入れる中身からHTMLには戻れない" {
 }
 
 test "svgの中でもHTMLを書ける場所へはHTMLとして入る" {
-  let (document, _) = parse("<!DOCTYPE html><svg><desc><?marker name='a'></desc></svg><template for=a><a>One</a></template>")
+  let (document, _) = html_parser.parse("<!DOCTYPE html><svg><desc><?marker name='a'></desc></svg><template for=a><a>One</a></template>")
   assert document.dump().contains("|       <svg desc>\n|         <a>\n|           \"One\"")
 }
 
@@ -157,8 +157,8 @@ test "HTMLとMathMLが混ざる場所には入れない" {
     "<math><mi><?marker name='a'></mi></math><template for=a>One</template>",
     "<math><mi><?marker name='a'?></mi></math><template for=\"a\">One</template>",
   )
-  let context = FragmentContext { name: "mi", ns: .MathMl }
-  let (document, _) = parse_fragment("<?marker name='a'><template for=a>One</template>", context)
+  let context = html_parser.FragmentContext { name: "mi", ns: .MathMl }
+  let (document, _) = html_parser.parse_fragment("<?marker name='a'><template for=a>One</template>", context)
   assert document.inner_html(document.root()) == "<?marker name='a'?><template for=\"a\">One</template>"
 }
 
@@ -189,7 +189,10 @@ test "閉じないtemplate forは印を残す" {
 }
 
 test "断片でも使える" {
-  let (document, _) = parse_fragment("<?marker name='a'><i>One</i><template for=a>Two</template>", FragmentContext { name: "div" })
+  let (document, _) = html_parser.parse_fragment(
+    "<?marker name='a'><i>One</i><template for=a>Two</template>",
+    html_parser.FragmentContext { name: "div" },
+  )
   assert document.inner_html(document.root()) == "Two<i>One</i>"
 }
 

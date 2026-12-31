@@ -1,0 +1,3018 @@
+namespace html_parser
+
+fn assert_tree(document: html_parser.dom.Document, lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "空の入力でも html と head と body を作る" {
+  let (document, _) = parse("")
+  assert_tree(
+    document,
+    [
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "DOCTYPEを木に入れる" {
+  let (document, errors) = parse("<!DOCTYPE html>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .NoQuirks
+  assert errors.is_empty()
+}
+
+test "壊れたDOCTYPEはquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE >",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "名前がhtmlでないDOCTYPEもquirks modeになる" {
+  let (document, _) = parse("<!DOCTYPE foo>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE foo>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+  assert document.quirks_mode == .Quirks
+}
+
+test "文字はbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "タグもbodyに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "書いてあるタグは二重に作らず属性も残す" {
+  let (document, errors) = parse(r#"<!DOCTYPE html><html lang="ja"><head><body class="a"><p>One"#)
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headの終了タグが書いてあってもbodyは1つ" {
+  let (document, errors) = parse("<!DOCTYPE html><html><head></head><body><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "続いた文字は1つにつながる" {
+  let (document, _) = parse("<!DOCTYPE html>One</x>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"OneTwo\"",
+    ],
+  )
+}
+
+test "headより前の空白は捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n<html>\n<p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字の前の空白だけを捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\n One Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "改行を挟んだHTML" {
+  let (document, errors) = parse("<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n<p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\n\"",
+      "|   \"\n\"",
+      "|   <body>",
+      "|     \"\n\"",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "コメントはそのとき開いている要素に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><!--a--><html><!--b--><body><!--c-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <!-- a -->",
+      "| <html>",
+      "|   <!-- b -->",
+      "|   <head>",
+      "|   <body>",
+      "|     <!-- c -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "DOCTYPEの前とheadの中と後のコメント" {
+  let (document, errors) = parse("<!--a--><!DOCTYPE html><html><head><!--b--></head><!--c--><body>")
+  assert_tree(
+    document,
+    [
+      "| <!-- a -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <!-- b -->",
+      "|   <!-- c -->",
+      "|   <body>",
+    ],
+  )
+  assert errors.is_empty()
+  assert document.quirks_mode == .NoQuirks
+}
+
+test "終了タグの後は親に戻る" {
+  let (document, errors) = parse("<!DOCTYPE html><div>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じ忘れた中の要素も一緒に閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><div><p>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <p>",
+      "|         \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "開いていない要素の終了タグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><p>One</div>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"OneTwo\"",
+    ],
+  )
+}
+
+test "内側のulから外側のliは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><ul><li>One<ul></li>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ul>",
+      "|       <li>",
+      "|         \"One\"",
+      "|         <ul>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "spanなどの終了タグも閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><p><span>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <span>",
+      "|         \"One\"",
+      "|       \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "divの外側のspanは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><span><div>One</span>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <span>",
+      "|       <div>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "終了タグまで書いてあるページ" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html>\n<html>\n<head>\n</head>\n<body>\n  <h1>Title</h1>\n  <p>One <b>Two</b></p>\n</body>\n</html>\n",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\n\"",
+      "|   \"\n\"",
+      "|   <body>",
+      "|     \"\n  \"",
+      "|     <h1>",
+      "|       \"Title\"",
+      "|     \"\n  \"",
+      "|     <p>",
+      "|       \"One \"",
+      "|       <b>",
+      "|         \"Two\"",
+      "|     \"\n\n\n\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "brの後の文字はbrに入らない" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<br>Two</p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <br>",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "brを挟んでもspanは閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><span>One<br>Two</span>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <span>",
+      "|       \"One\"",
+      "|       <br>",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "スラッシュではなく名前で決まる" {
+  let (document, _) = parse("<!DOCTYPE html><br/>One<div/>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <br>",
+      "|     \"One\"",
+      "|     <div>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "imageはimgになる" {
+  let (document, _) = parse("<!DOCTYPE html><image src=a.png>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <img>",
+      "|       src=\"a.png\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "brの終了タグはbrになる" {
+  let (document, _) = parse("<!DOCTYPE html>One</br>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "|     <br>",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "pの終了タグは省ける" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "divはpを閉じて残った終了タグは空のpになる" {
+  let (document, _) = parse("<!DOCTYPE html><p>One<div>Two</div></p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <div>",
+      "|       \"Two\"",
+      "|     <p>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "buttonの中から外側のpは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><p>One<button><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <button>",
+      "|         <p>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "liの終了タグは省けて入れ子のリストは残る" {
+  let (document, errors) = parse("<!DOCTYPE html><ul><li>One<li>Two<ul><li>Three</ul><li>Four</ul>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ul>",
+      "|       <li>",
+      "|         \"One\"",
+      "|       <li>",
+      "|         \"Two\"",
+      "|         <ul>",
+      "|           <li>",
+      "|             \"Three\"",
+      "|       <li>",
+      "|         \"Four\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "dtとddは互いに閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><dl><dt>One<dd>Two<dt>Three</dl>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <dl>",
+      "|       <dt>",
+      "|         \"One\"",
+      "|       <dd>",
+      "|         \"Two\"",
+      "|       <dt>",
+      "|         \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "見出しの直下に見出しは入らない" {
+  let (document, _) = parse("<!DOCTYPE html><h1>One<h2>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <h1>",
+      "|       \"One\"",
+      "|     <h2>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "bodyとhtmlの終了タグの後のコメント" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One</p></body><!--a--></html><!--b-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|   <!-- a -->",
+      "| <!-- b -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "htmlの終了タグだけでもbodyは終わる" {
+  let (document, errors) = parse("<!DOCTYPE html>One</html><!--a-->")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "| <!-- a -->",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "bodyとhtmlの終了タグの後の中身はbodyに戻る" {
+  let (document, _) = parse("<!DOCTYPE html><p>One</p></body>\n</html>\n<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     \"\n\n\"",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "metaとlinkはheadに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><html><head><meta charset=utf-8><link rel=icon></head><body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|     <link>",
+      "|       rel=\"icon\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headが書いていなくてもmetaはheadに入る" {
+  let (document, errors) = parse("<!DOCTYPE html><meta charset=utf-8><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headの終了タグの後のmetaもheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html><head></head>\n<meta charset=utf-8>\n<body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <meta>",
+      "|       charset=\"utf-8\"",
+      "|   \"\n\n\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "bodyより前の余計な終了タグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html></p><html lang=ja></p><head></p><meta></head></p><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|     <meta>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "2つ目のDOCTYPEやheadは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><!DOCTYPE foo><html><!DOCTYPE foo><head><head id=a></head><head></head><body class=a>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "2つ目のhtmlとbodyは足りない属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html lang=ja><body class=a>One<html lang=en id=x><body class=b title=y>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   id=\"x\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     class=\"a\"",
+      "|     title=\"y\"",
+      "|     \"OneTwo\"",
+    ],
+  )
+}
+
+test "headの前と中と後のhtmlも属性だけを足す" {
+  let (document, _) = parse("<!DOCTYPE html><html><html lang=ja><head><html id=a></head><html class=b><body>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   class=\"b\"",
+      "|   id=\"a\"",
+      "|   lang=\"ja\"",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "titleとstyleとscriptの中身は文字になる" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><html><head><title>A<b>B</title><style>p > a {}</style><script>if (a<b) x()</script></head><body>One",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"A<b>B\"",
+      "|     <style>",
+      "|       \"p > a {}\"",
+      "|     <script>",
+      "|       \"if (a<b) x()\"",
+      "|   <body>",
+      "|     \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headの終了タグの後のtitleもheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html></head><title>One</title><body>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "bodyの中のtextareaとiframeの中身も文字になる" {
+  let (document, errors) = parse("<!DOCTYPE html><p><textarea><b>One</textarea>Two<iframe><p></iframe>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <textarea>",
+      "|         \"<b>One\"",
+      "|       \"Two\"",
+      "|       <iframe>",
+      "|         \"<p>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じていないtitleでもbodyができる" {
+  let (document, _) = parse("<!DOCTYPE html><title>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+    ],
+  )
+}
+
+test "preとtextareaの直後の改行は1つだけ捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html><pre>\nOne</pre><pre>\n\nTwo</pre><textarea>\nThree</textarea>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       \"One\"",
+      "|     <pre>",
+      "|       \"\nTwo\"",
+      "|     <textarea>",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "preのタグの後の改行は捨てない" {
+  let (document, _) = parse("<!DOCTYPE html><pre><b>\nOne")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <pre>",
+      "|       <b>",
+      "|         \"\nOne\"",
+    ],
+  )
+}
+
+test "titleとtextareaの中の文字参照だけを読む" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><title>A &amp; B</title><style>&lt;</style><script>a &amp;&amp; b</script><textarea>&lt;b></textarea>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"A & B\"",
+      "|     <style>",
+      "|       \"&lt;\"",
+      "|     <script>",
+      "|       \"a &amp;&amp; b\"",
+      "|   <body>",
+      "|     <textarea>",
+      "|       \"<b>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字参照で書いた空白も空白" {
+  let (document, errors) = parse("<!DOCTYPE html>&#32;<p title=\"&quot;\">&lt;p&gt;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       title=\"\"\"",
+      "|       \"<p>\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じていないtitleの文字参照も読む" {
+  let (document, _) = parse("<!DOCTYPE html><title>&amp;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"&\"",
+      "|   <body>",
+    ],
+  )
+}
+
+test "省略したtbodyとtrを補う" {
+  let (document, _) = parse("<!DOCTYPE html><table><td>One</table>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "行とセルの終了タグは省略できる" {
+  let (document, errors) = parse("<!DOCTYPE html><table><tr><th>A<td>B<tr><td>C</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <th>",
+      "|             \"A\"",
+      "|           <td>",
+      "|             \"B\"",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"C\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "theadとtbodyとtfootは兄弟になる" {
+  let (document, errors) = parse("<!DOCTYPE html><table class=a><thead><tr><th>A<tbody><tr><td>B</tbody><tfoot><tr><td>C</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       class=\"a\"",
+      "|       <thead>",
+      "|         <tr>",
+      "|           <th>",
+      "|             \"A\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"B\"",
+      "|       <tfoot>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"C\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "セルの中の表を閉じるとセルに戻る" {
+  let (document, errors) = parse("<!DOCTYPE html><table><tr><td><table><tr><td>A</table>B<td>C</table>D")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <table>",
+      "|               <tbody>",
+      "|                 <tr>",
+      "|                   <td>",
+      "|                     \"A\"",
+      "|             \"B\"",
+      "|           <td>",
+      "|             \"C\"",
+      "|     \"D\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "表は開いているpを閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<table></table>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <table>",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "セルの外の要素はセルの終了タグで閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><div><table><tr><td></div>One</table>Two</div>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <table>",
+      "|         <tbody>",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"One\"",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "表の外のセルや行のタグは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><div><tr><td>One</td></tr></div>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"One\"",
+    ],
+  )
+}
+
+test "閉じていない表の中の表は前の表を閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><table><table><tr><td>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "captionの中には本文と同じものが入る" {
+  let (document, errors) = parse("<!DOCTYPE html><table><caption>A<p>B</caption><tr><td>C</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <caption>",
+      "|         \"A\"",
+      "|         <p>",
+      "|           \"B\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"C\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "captionの終了タグは省略できる" {
+  let (document, _) = parse("<!DOCTYPE html><table><caption>A<tr><td>B<table><caption>C</table>D")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <caption>",
+      "|         \"A\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"B\"",
+      "|             <table>",
+      "|               <caption>",
+      "|                 \"C\"",
+      "|             \"D\"",
+    ],
+  )
+}
+
+test "省略したcolgroupを補う" {
+  let (document, errors) = parse("<!DOCTYPE html><table><col span=2><col><tr><td>A</table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <colgroup>",
+      "|         <col>",
+      "|           span=\"2\"",
+      "|         <col>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"A\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "colgroupは次の部品で閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><table><colgroup class=a> <col><!--b--><colgroup><tbody></table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <colgroup>",
+      "|         class=\"a\"",
+      "|         \" \"",
+      "|         <col>",
+      "|         <!-- b -->",
+      "|       <colgroup>",
+      "|       <tbody>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "セルの外の文字と要素は表の前に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table>One<tr><b>Two</b><td>Three</table>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"One\"",
+      "|     <b>",
+      "|       \"Two\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Three\"",
+      "|     \"Four\"",
+    ],
+  )
+}
+
+test "表の前に移した文字は前の文字とつながる" {
+  let (document, _) = parse("<!DOCTYPE html>One<table>Two<tr>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"OneTwoThree\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "セルの外の空白は移さない" {
+  let (document, errors) = parse("<!DOCTYPE html><table> <tr> <td>One</td> </tr></table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       \" \"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           \" \"",
+      "|           <td>",
+      "|             \"One\"",
+      "|           \" \"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "文字が混じった空白は一緒に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table> One <tr><td>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \" One \"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+    ],
+  )
+}
+
+test "移した要素の中の文字はその中に入る" {
+  let (document, _) = parse("<!DOCTYPE html><table><tr><div>One<p>Two</div>Three<td>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"One\"",
+      "|       <p>",
+      "|         \"Two\"",
+      "|     \"Three\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Four\"",
+    ],
+  )
+}
+
+test "セルの中の表からは同じセルの中へ移す" {
+  let (document, _) = parse("<!DOCTYPE html><table><td>One<table>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"OneTwo\"",
+      "|             <table>",
+    ],
+  )
+}
+
+test "隠したinputとscriptは表の中に残す" {
+  let (document, _) = parse("<!DOCTYPE html><table><input type=HIDDEN><input><script>a</script><tr><td>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <input>",
+      "|     <table>",
+      "|       <input>",
+      "|         type=\"HIDDEN\"",
+      "|       <script>",
+      "|         \"a\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "formの中のformは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><form><div><form class=a>One</form>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <div>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "formの終了タグは中の要素を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><form><p>One</form>Two<form><div>Three</form>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <p>",
+      "|         \"One\"",
+      "|     \"Two\"",
+      "|     <form>",
+      "|       <div>",
+      "|         \"ThreeFour\"",
+    ],
+  )
+}
+
+test "表の中のformは空のまま表に残る" {
+  let (document, _) = parse("<!DOCTYPE html><table><form class=a><tr><td>One<form></table></form><form>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <form>",
+      "|         class=\"a\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+      "|     <form>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "閉じられた書式を次の段落で開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b class=a>One<p>Two</b>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         class=\"a\"",
+      "|         \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         class=\"a\"",
+      "|         \"Two\"",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "書式は外側から順に開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><i>One</p>Two<p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <i>",
+      "|           \"One\"",
+      "|     <b>",
+      "|       <i>",
+      "|         \"Two\"",
+      "|         <p>",
+      "|           \"Three\"",
+    ],
+  )
+}
+
+test "終了タグの来た書式は開き直さない" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><i>One</i><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <i>",
+      "|           \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"Two\"",
+    ],
+  )
+}
+
+test "書式はセルの中に入らず外にも出ない" {
+  let (document, _) = parse("<!DOCTYPE html><b><table><td>One<i>Two<td>Three</table>Four")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <table>",
+      "|         <tbody>",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"One\"",
+      "|               <i>",
+      "|                 \"Two\"",
+      "|             <td>",
+      "|               \"Three\"",
+      "|       \"Four\"",
+    ],
+  )
+}
+
+test "同じ書式は3つまで開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><b><b><b>One<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             <b>",
+      "|               \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "属性の違う書式は別に数える" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><b><b id=a><b>One<p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             id=\"a\"",
+      "|             <b>",
+      "|               \"One\"",
+      "|     <p>",
+      "|       <b>",
+      "|         <b>",
+      "|           <b>",
+      "|             id=\"a\"",
+      "|             <b>",
+      "|               \"Two\"",
+    ],
+  )
+}
+
+test "表の前に移す文字も書式を開き直す" {
+  let (document, _) = parse("<!DOCTYPE html><p><b></p><table>One<tr><td>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|     <b>",
+      "|       \"One\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "順番の入れ違った終了タグ" {
+  let (document, _) = parse("<!DOCTYPE html><p>1<b>2<i>3</b>4</i>5</p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"1\"",
+      "|       <b>",
+      "|         \"2\"",
+      "|         <i>",
+      "|           \"3\"",
+      "|       <i>",
+      "|         \"4\"",
+      "|       \"5\"",
+    ],
+  )
+}
+
+test "書式の終了タグは中のpを閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><b>1<p>2</b>3</p>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       \"1\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"2\"",
+      "|       \"3\"",
+      "|     \"4\"",
+    ],
+  )
+}
+
+test "間に開いている書式は写しを作って残す" {
+  let (document, _) = parse("<!DOCTYPE html><b><i><p>1</b>2</i>3")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <i>",
+      "|     <i>",
+      "|     <p>",
+      "|       <i>",
+      "|         <b>",
+      "|           \"1\"",
+      "|         \"2\"",
+      "|       \"3\"",
+    ],
+  )
+}
+
+test "ブロックが重なっていれば順に移す" {
+  let (document, _) = parse("<!DOCTYPE html><b><div>1<div>2</b>3")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|     <div>",
+      "|       <b>",
+      "|         \"1\"",
+      "|       <div>",
+      "|         <b>",
+      "|           \"2\"",
+      "|         \"3\"",
+    ],
+  )
+}
+
+test "表の前でも書式の終了タグが働く" {
+  let (document, _) = parse("<!DOCTYPE html><table><b>1<p>2</b>3<tr><td>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       \"1\"",
+      "|     <p>",
+      "|       <b>",
+      "|         \"2\"",
+      "|       \"3\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"4\"",
+    ],
+  )
+}
+
+test "セルの中の終了タグは外の書式を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><b><table><td>1</b>2</table>3</b>4")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <b>",
+      "|       <table>",
+      "|         <tbody>",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"12\"",
+      "|       \"3\"",
+      "|     \"4\"",
+    ],
+  )
+}
+
+test "aは次のaで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><a href=1>One<a href=2>Two</a>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <a>",
+      "|       href=\"1\"",
+      "|       \"One\"",
+      "|     <a>",
+      "|       href=\"2\"",
+      "|       \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "表の中のaも外のaを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><a href=1>One<table><a href=2>Two</table>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <a>",
+      "|       href=\"1\"",
+      "|       \"One\"",
+      "|       <a>",
+      "|         href=\"2\"",
+      "|         \"Two\"",
+      "|       <table>",
+      "|     <a>",
+      "|       href=\"2\"",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "nobrは次のnobrで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><p><nobr>One<nobr>Two</p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <nobr>",
+      "|         \"One\"",
+      "|       <nobr>",
+      "|         \"Two\"",
+    ],
+  )
+}
+
+test "buttonは次のbuttonで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><button>One<p>Two<button>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <button>",
+      "|       \"One\"",
+      "|       <p>",
+      "|         \"Two\"",
+      "|     <button>",
+      "|       \"Three\"",
+    ],
+  )
+}
+
+test "見出しは違う大きさの終了タグでも閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><h1>One</h2>Two<h3><div>Three</h1>Four</h2>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <h1>",
+      "|       \"One\"",
+      "|     \"Two\"",
+      "|     <h3>",
+      "|       <div>",
+      "|         \"Three\"",
+      "|     \"Four\"",
+    ],
+  )
+}
+
+test "optionとoptgroupは次のもので閉じる" {
+  let (document, errors) = parse("<!DOCTYPE html><select><option>A<option>B<optgroup><option>C<optgroup><option>D</select>E")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|       <option>",
+      "|         \"B\"",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"C\"",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"D\"",
+      "|     \"E\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "hrはoptionとoptgroupを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><select><optgroup><option>A<hr><option>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <optgroup>",
+      "|         <option>",
+      "|           \"A\"",
+      "|       <hr>",
+      "|       <option>",
+      "|         \"B\"",
+    ],
+  )
+}
+
+test "selectの中のselectは終了タグとして働く" {
+  let (document, _) = parse("<!DOCTYPE html><select><option>A<select>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|     \"B\"",
+    ],
+  )
+}
+
+test "inputはselectを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><select><option>A<input>B")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <option>",
+      "|         \"A\"",
+      "|     <input>",
+      "|     \"B\"",
+    ],
+  )
+}
+
+test "selectの中には普通の要素も入る" {
+  let (document, _) = parse("<!DOCTYPE html><select><button><div>A</button><option><b>B</b>C</select>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <select>",
+      "|       <button>",
+      "|         <div>",
+      "|           \"A\"",
+      "|       <option>",
+      "|         <b>",
+      "|           \"B\"",
+      "|         \"C\"",
+    ],
+  )
+}
+
+test "selectの外のoptionも次のoptionで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><option>A<option>B<p><option>C")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <option>",
+      "|       \"A\"",
+      "|     <option>",
+      "|       \"B\"",
+      "|       <p>",
+      "|         <option>",
+      "|           \"C\"",
+    ],
+  )
+}
+
+test "rtとrpは次のもので閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><ruby>漢<rp>(<rt>かん<rp>)</ruby>字")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ruby>",
+      "|       \"漢\"",
+      "|       <rp>",
+      "|         \"(\"",
+      "|       <rt>",
+      "|         \"かん\"",
+      "|       <rp>",
+      "|         \")\"",
+      "|     \"字\"",
+    ],
+  )
+}
+
+test "rtcの中にはrtが並ぶ" {
+  let (document, _) = parse("<!DOCTYPE html><ruby><rb>a<rtc><rt>b<rt>c<rtc>d<rb>e</ruby>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <ruby>",
+      "|       <rb>",
+      "|         \"a\"",
+      "|       <rtc>",
+      "|         <rt>",
+      "|           \"b\"",
+      "|         <rt>",
+      "|           \"c\"",
+      "|       <rtc>",
+      "|         \"d\"",
+      "|       <rb>",
+      "|         \"e\"",
+    ],
+  )
+}
+
+test "plaintextの後はすべて文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><p>One<plaintext></plaintext>&amp;<b>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <plaintext>",
+      "|       \"</plaintext>&amp;<b>\"",
+    ],
+  )
+}
+
+test "表の中のplaintextは表の前に移す" {
+  let (document, _) = parse("<!DOCTYPE html><table><tr><plaintext><td>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <plaintext>",
+      "|       \"<td>\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "titleの後のplaintextでも文字参照を読まない" {
+  let (document, _) = parse("<!DOCTYPE html><title>&amp;</title><plaintext>&amp;")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <title>",
+      "|       \"&\"",
+      "|   <body>",
+      "|     <plaintext>",
+      "|       \"&amp;\"",
+    ],
+  )
+}
+
+test "headの中のnoscriptはheadに入る" {
+  let (document, errors) = parse(
+    "<!DOCTYPE html><head><noscript> <link><style>a</style><!--b--></noscript><title>One</title></head><body>Two",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|       \" \"",
+      "|       <link>",
+      "|       <style>",
+      "|         \"a\"",
+      "|       <!-- b -->",
+      "|     <title>",
+      "|       \"One\"",
+      "|   <body>",
+      "|     \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "headに入らないものはnoscriptとheadを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><head><noscript><p>One</noscript>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"OneTwo\"",
+    ],
+  )
+}
+
+test "bodyの中のnoscriptの中身も読む" {
+  let (document, _) = parse("<!DOCTYPE html><body><noscript><p>One</noscript>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <noscript>",
+      "|       <p>",
+      "|         \"OneTwo\"",
+    ],
+  )
+}
+
+test "templateの中身は専用の入れ物に入る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template>One<p>Two</template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|         <p>",
+      "|           \"Two\"",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "headの中と直後のtemplateはheadに入る" {
+  let (document, _) = parse("<!DOCTYPE html><head><template><p>One</template><title>Two</title></head><template></template><body>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <template>",
+      "|       content",
+      "|         <p>",
+      "|           \"One\"",
+      "|     <title>",
+      "|       \"Two\"",
+      "|     <template>",
+      "|       content",
+      "|   <body>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "templateは入れ子にできる" {
+  let (document, _) = parse("<!DOCTYPE html><body><template>One<template><div>Two</template><!--a--></template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|         <template>",
+      "|           content",
+      "|             <div>",
+      "|               \"Two\"",
+      "|         <!-- a -->",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "閉じていないtemplateは最後に閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><template><template><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <template>",
+      "|       content",
+      "|         <template>",
+      "|           content",
+      "|             <p>",
+      "|               \"One\"",
+      "|   <body>",
+    ],
+  )
+}
+
+test "書式はtemplateの外へも中へも続かない" {
+  let (document, _) = parse("<!DOCTYPE html><body><p><b>One<template><i>Two</template>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         \"One\"",
+      "|         <template>",
+      "|           content",
+      "|             <i>",
+      "|               \"Two\"",
+      "|         \"Three\"",
+    ],
+  )
+}
+
+test "templateの中のhtmlとbodyは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><html a=1><body b=2>One</body></html></template>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         \"One\"",
+      "|     \"Two\"",
+    ],
+  )
+}
+
+test "templateの中では表の部品だけでも書ける" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><tr><td>One</template><template><td>Two</template><template><col></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <tr>",
+      "|           <td>",
+      "|             \"One\"",
+      "|     <template>",
+      "|       content",
+      "|         <td>",
+      "|           \"Two\"",
+      "|     <template>",
+      "|       content",
+      "|         <col>",
+    ],
+  )
+}
+
+test "表の中のtemplateは表に残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><table><template><tr><td>One</template><tr><template>Two</template><td>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <template>",
+      "|         content",
+      "|           <tr>",
+      "|             <td>",
+      "|               \"One\"",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <template>",
+      "|             content",
+      "|               \"Two\"",
+      "|           <td>",
+      "|             \"Three\"",
+    ],
+  )
+}
+
+test "tableのないtemplateでは表に入らないものを最後に置く" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><tr>One<b>Two</b></tr><tr></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <tr>",
+      "|         \"One\"",
+      "|         <b>",
+      "|           \"Two\"",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "templateの中のtableでは表に入らないものを表の前に置く" {
+  let (document, _) = parse("<!DOCTYPE html><body><table><td><template><table>One<tr></template>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <template>",
+      "|               content",
+      "|                 \"One\"",
+      "|                 <table>",
+      "|                   <tbody>",
+      "|                     <tr>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "colだけのtemplateでは空白だけが残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><col> あ い<b></b><col></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <col>",
+      "|         \"  \"",
+      "|         <col>",
+    ],
+  )
+}
+
+test "templateの中のformは外のformと関係しない" {
+  let (document, _) = parse("<!DOCTYPE html><body><form><template><form>One<form>Two</form>Three</form>Four</template>Five</form>Six")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <form>",
+      "|       <template>",
+      "|         content",
+      "|           <form>",
+      "|             \"One\"",
+      "|             <form>",
+      "|               \"Two\"",
+      "|             \"Three\"",
+      "|           \"Four\"",
+      "|       \"Five\"",
+      "|     \"Six\"",
+    ],
+  )
+}
+
+test "templateの中の表のformは空で残る" {
+  let (document, _) = parse("<!DOCTYPE html><body><template><table><form><form><tr></table></template>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <template>",
+      "|       content",
+      "|         <table>",
+      "|           <form>",
+      "|           <form>",
+      "|           <tbody>",
+      "|             <tr>",
+    ],
+  )
+}
+
+test "svgの中の要素はsvgの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><p>One<svg width=1><g><circle/><path>Two</path></g></svg>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <svg svg>",
+      "|         width=\"1\"",
+      "|         <svg g>",
+      "|           <svg circle>",
+      "|           <svg path>",
+      "|             \"Two\"",
+      "|       \"Three\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "mathの中の要素はmathの要素になる" {
+  let (document, errors) = parse("<!DOCTYPE html><math><mrow><!--a--><x/>1</mrow></math>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mrow>",
+      "|         <!-- a -->",
+      "|         <math x>",
+      "|         \"1\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "閉じ忘れたsvgはhtmlのタグで閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><g>One<p>Two<svg><g></p>Three")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg g>",
+      "|         \"One\"",
+      "|     <p>",
+      "|       \"Two\"",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"Three\"",
+    ],
+  )
+}
+
+test "fontは属性によってsvgを閉じる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><font><font color=red>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg font>",
+      "|     <font>",
+      "|       color=\"red\"",
+      "|       \"One\"",
+    ],
+  )
+}
+
+test "svgの中でも外側のhtmlの終了タグは働く" {
+  let (document, _) = parse("<!DOCTYPE html><div><svg><g></x></div>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       <svg svg>",
+      "|         <svg g>",
+      "|     \"One\"",
+    ],
+  )
+}
+
+test "svgの中のscriptとstyleの中身はタグとして読む" {
+  let (document, errors) = parse("<!DOCTYPE html><svg><style><a>One</a></style><script>Two</script></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg style>",
+      "|         <svg a>",
+      "|           \"One\"",
+      "|       <svg script>",
+      "|         \"Two\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "表の中のsvgは表の前に移しセルの中のsvgは残す" {
+  let (document, _) = parse("<!DOCTYPE html><table><svg><tr></tr></svg><tr><td><svg><td></td></svg>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg tr>",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+      "|           <td>",
+      "|             <svg svg>",
+      "|               <svg td>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "svgの中のhtmlの終了タグは外の要素を閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><p><b><svg><desc></b></p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <b>",
+      "|         <svg svg>",
+      "|           <svg desc>",
+      "|             <p>",
+      "|             \"One\"",
+    ],
+  )
+}
+
+test "mathのmiの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><math><mi>a<b>One</b><mglyph></mglyph><svg></svg></mi><mo><mglyph><p>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math mi>",
+      "|         \"a\"",
+      "|         <b>",
+      "|           \"One\"",
+      "|         <math mglyph>",
+      "|         <svg svg>",
+      "|       <math mo>",
+      "|         <math mglyph>",
+      "|         <p>",
+      "|           \"Two\"",
+    ],
+  )
+}
+
+test "svgのdescとtitleの中はhtmlとして読む" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</p>Two</desc><title><i>Three</i></title><g>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|         \"Two\"",
+      "|       <svg title>",
+      "|         <i>",
+      "|           \"Three\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "descの中でpが開いていればdescは閉じない" {
+  let (document, _) = parse("<!DOCTYPE html><svg><desc><p>One</desc><g>Two")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <svg desc>",
+      "|         <p>",
+      "|           \"One\"",
+      "|           <g>",
+      "|             \"Two\"",
+    ],
+  )
+}
+
+test "annotation-xmlはencodingによってhtmlとして読む" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><math><annotation-xml encoding=TEXT/html><p>One</p></annotation-xml><annotation-xml><svg></svg><p>Two",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       <math annotation-xml>",
+      "|         encoding=\"TEXT/html\"",
+      "|         <p>",
+      "|           \"One\"",
+      "|       <math annotation-xml>",
+      "|         <svg svg>",
+      "|     <p>",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "svgの要素と属性の大文字を戻す" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><svg VIEWBOX=1 viewsize=2><linearGradient gradientunits=a></linearGradient><FOREIGNOBJECT><p viewbox=3>One</p></foreignobject><g>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       viewBox=\"1\"",
+      "|       viewsize=\"2\"",
+      "|       <svg linearGradient>",
+      "|         gradientUnits=\"a\"",
+      "|       <svg foreignObject>",
+      "|         <p>",
+      "|           viewbox=\"3\"",
+      "|           \"One\"",
+      "|       <svg g>",
+    ],
+  )
+}
+
+test "mathで大文字に戻すのはdefinitionURLだけ" {
+  let (document, _) = parse("<!DOCTYPE html><math definitionurl=a viewbox=b><clippath>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <math math>",
+      "|       definitionURL=\"a\"",
+      "|       viewbox=\"b\"",
+      "|       <math clippath>",
+    ],
+  )
+}
+
+test "svgとmathの属性には名前空間がある" {
+  let (document, _) = parse("<!DOCTYPE html><p xlink:href=a><svg xmlns=b xmlns:xlink=c><a xlink:href=d xml:lang=e xlink:x=f>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       xlink:href=\"a\"",
+      "|       <svg svg>",
+      "|         xmlns xlink=\"c\"",
+      "|         xmlns xmlns=\"b\"",
+      "|         <svg a>",
+      "|           xlink href=\"d\"",
+      "|           xlink:x=\"f\"",
+      "|           xml lang=\"e\"",
+    ],
+  )
+}
+
+test "svgの中のCDATAは文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a<![CDATA[<b>&amp;]]>c<![CDATA[]]><desc><![CDATA[d]]><p><![CDATA[e]]></p></desc></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a<b>&amp;c\"",
+      "|       <svg desc>",
+      "|         \"d\"",
+      "|         <p>",
+      "|           <!-- [CDATA[e]] -->",
+    ],
+  )
+}
+
+test "閉じていないCDATAは最後まで文字になる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><![CDATA[a]]b</svg>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a]]b</svg>\"",
+    ],
+  )
+}
+
+test "framesetはbodyの代わりになる" {
+  let (document, _) = parse("<!DOCTYPE html><frameset cols=1><frame src=a></frame><frameset><frame></frameset></frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     cols=\"1\"",
+      "|     <frame>",
+      "|       src=\"a\"",
+      "|     <frameset>",
+      "|       <frame>",
+    ],
+  )
+}
+
+test "framesetの中と後では空白とコメントとnoframesだけを残す" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><frameset> a<!--b--><p>c d</p><noframes><p></noframes></frameset>e f<!--g--><div><noframes>h</noframes>",
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     \" \"",
+      "|     <!-- b -->",
+      "|     \" \"",
+      "|     <noframes>",
+      "|       \"<p>\"",
+      "|   \" \"",
+      "|   <!-- g -->",
+      "|   <noframes>",
+      "|     \"h\"",
+    ],
+  )
+}
+
+test "framesetのページのhtmlの後" {
+  let (document, _) = parse("<!DOCTYPE html><frameset></frameset></html><!--a--><p>b c<noframes>d</noframes>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|   \" \"",
+      "|   <noframes>",
+      "|     \"d\"",
+      "| <!-- a -->",
+    ],
+  )
+}
+
+test "bodyの中のframeとtemplateの中のframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><body>a<frame><template><frameset><frame>b</template>c")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     \"a\"",
+      "|     <template>",
+      "|       content",
+      "|         \"b\"",
+      "|     \"c\"",
+    ],
+  )
+}
+
+test "まだ何も見えていないbodyはframesetに置き換わる" {
+  let (document, _) = parse("<!DOCTYPE html> <p><b><input type=hidden> <!--a--></b><frameset><frame>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+      "|     <frame>",
+    ],
+  )
+}
+
+test "文字があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><div>a</div><frameset><frame>b")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <div>",
+      "|       \"a\"",
+      "|     \"b\"",
+    ],
+  )
+}
+
+test "見える要素があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><p><br><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <br>",
+    ],
+  )
+}
+
+test "書いてあるbodyはframesetに置き換わらない" {
+  let (document, _) = parse("<!DOCTYPE html><body><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+    ],
+  )
+}
+
+test "svgは文字がなければframesetに置き換わる" {
+  let (document, _) = parse("<!DOCTYPE html><svg><g></g> </svg><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <frameset>",
+    ],
+  )
+}
+
+test "svgの中に文字があればframesetは無視する" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a</svg><frameset>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a\"",
+    ],
+  )
+}
+
+test "古いDOCTYPEは互換モードになり表がpの中に入る" {
+  let (document, errors) = parse("<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 3.2//EN\"><p>One<table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html \"-//W3C//DTD HTML 3.2//EN\" \"\">",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|       <table>",
+    ],
+  )
+  // The other one is about <table>, which is never closed.
+  assert errors.len() == 2
+  assert errors[0].kind == .ObsoleteDoctype
+}
+
+test "準標準モードでは表がpの外に出る" {
+  let (document, errors) = parse("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"a\"><p>One<table>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"a\">",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+      "|     <table>",
+    ],
+  )
+  // The other one is about <table>, which is never closed.
+  assert errors.len() == 2
+  assert errors[0].kind == .ObsoleteDoctype
+}
+
+test "headより前の改ページ文字も捨てる" {
+  let (document, errors) = parse("<!DOCTYPE html>\u{c}<head>\u{c}</head>\u{c}<p>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     \"\u{c}\"",
+      "|   \"\u{c}\"",
+      "|   <body>",
+      "|     <p>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "処理命令はコメントと同じ場所に入る" {
+  let (document, errors) = parse("<!DOCTYPE html><?a 1?><html><?b 2?><p><?c 3?><table><?d 4?></table></body><?e 5?></html><?f 6?>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <?a 1?>",
+      "| <html>",
+      "|   <?b 2?>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       <?c 3?>",
+      "|     <table>",
+      "|       <?d 4?>",
+      "|   <?e 5?>",
+      "| <?f 6?>",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "XML宣言はコメントになり互換モードを変えない" {
+  let (document, _) = parse("<?xml version=\"1.0\"?><!DOCTYPE html><svg><?a?></svg>")
+  assert_tree(
+    document,
+    [
+      "| <!-- ?xml version=\"1.0\"? -->",
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       <?a ?>",
+    ],
+  )
+}
+
+test "本文のNULは消える" {
+  let (document, _) = parse("<!DOCTYPE html><p>a\u{0}b<table>\u{0}<tr>")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <p>",
+      "|       \"ab\"",
+      "|     <table>",
+      "|       <tbody>",
+      "|         <tr>",
+    ],
+  )
+}
+
+test "svgの中のNULは置き換える" {
+  let (document, _) = parse("<!DOCTYPE html><svg>a\u{0}")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|   <body>",
+      "|     <svg svg>",
+      "|       \"a\u{fffd}\"",
+    ],
+  )
+}
+
+test "scriptの中に書いたscriptは文字のまま" {
+  let (document, errors) = parse("<!DOCTYPE html><script><!--\nf('<script>a</script>')\n--></script><p>One")
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <script>",
+      "|       \"<!--\nf('<script>a</script>')\n-->\"",
+      "|   <body>",
+      "|     <p>",
+      "|       \"One\"",
+    ],
+  )
+  assert errors.is_empty()
+}
+
+test "ファイルの先頭のBOMを読み飛ばす" {
+  let (document, errors) = parse("\u{feff}<!DOCTYPE html><p>One")
+  assert_tree(document, ["| <!DOCTYPE html>", "| <html>", "|   <head>", "|   <body>", "|     <p>", "|       \"One\""])
+  assert document.quirks_mode == .NoQuirks
+  assert errors.is_empty()
+}
+
+test "先頭の1つだけがBOM" {
+  let (document, _) = parse("\u{feff}\u{feff}One\u{feff}")
+  assert_tree(document, ["| <html>", "|   <head>", "|   <body>", "|     \"\u{feff}One\u{feff}\""])
+}
+
+test "BOMがあってもエラーの位置はファイルの先頭から数える" {
+  let (_, errors) = parse("<!DOCTYPE html><p a a>")
+  let (_, errors_after_bom) = parse("\u{feff}<!DOCTYPE html><p a a>")
+  assert errors.len() == 1
+  assert errors_after_bom.len() == 1
+  assert errors_after_bom[0].at == errors[0].at + 3
+}
+
+test "scriptが動くならnoscriptの中身は文字" {
+  let (document, _) = parse(
+    "<!DOCTYPE html><noscript><link></noscript><p><noscript><b>One</b></noscript>Two",
+    ParseOptions { scripting: true },
+  )
+  assert_tree(
+    document,
+    [
+      "| <!DOCTYPE html>",
+      "| <html>",
+      "|   <head>",
+      "|     <noscript>",
+      "|       \"<link>\"",
+      "|   <body>",
+      "|     <p>",
+      "|       <noscript>",
+      "|         \"<b>One</b>\"",
+      "|       \"Two\"",
+    ],
+  )
+}
+
+test "閉じない要素の / はエラーになる" {
+  let (document, errors) = parse("<!DOCTYPE html><div/><p>One</div>")
+  assert document.inner_html(document.root()) == "<!DOCTYPE html><html><head></head><body><div><p>One</p></div></body></html>"
+  assert errors.len() == 1
+  assert errors[0].kind == .NonVoidElementWithTrailingSolidus
+  assert errors[0].at == 20
+
+  let (_, errors) = parse("<!DOCTYPE html><meta/><p>a<br/><img/><svg/><math><mi/></math><table><col/></table>")
+  assert errors.is_empty()
+}

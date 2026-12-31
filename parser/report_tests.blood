@@ -2,12 +2,12 @@ namespace html_parser.parser
 
 // Each error as "name@position".
 priv fn t_errors(src: [u8]) -> Vec<str> {
-  let (_, errors) = parse(src)
+  let (_, errors) = html_parser.parse(src)
   t_list(errors)
 }
 
 priv fn t_fragment_errors(src: [u8], context: str) -> Vec<str> {
-  let (_, errors) = parse_fragment(src, FragmentContext { name: context.clone() })
+  let (_, errors) = html_parser.parse_fragment(src, html_parser.FragmentContext { name: context.clone() })
   t_list(errors)
 }
 

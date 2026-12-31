@@ -1,0 +1,146 @@
+namespace html_parser
+
+priv fn assert_fragment(context: FragmentContext, src: [u8], lines: Vec<str>)
+  needs { std.test.Asserts }
+{
+  let (document, _) = parse_fragment(src, context)
+  let left = document.dump()
+  let right = std.text.join(lines, "\n")
+  std.test.assert_msg(left == right, "\nleft:\n$left\nright:\n$right")
+}
+
+test "断片には html も head も body も作らない" {
+  assert_fragment(
+    FragmentContext { name: "div" },
+    "One<p>Two<p>Three<!--a-->",
+    [
+      "| \"One\"",
+      "| <p>",
+      "|   \"Two\"",
+      "| <p>",
+      "|   \"Three\"",
+      "|   <!-- a -->",
+    ],
+  )
+  assert_fragment(FragmentContext { name: "div" }, "", [])
+}
+
+test "同じ断片でも入れる要素によって読み方が変わる" {
+  assert_fragment(FragmentContext { name: "div" }, "<td>One</td>", ["| \"One\""])
+  assert_fragment(FragmentContext { name: "tr" }, "<td>One</td>", ["| <td>", "|   \"One\""])
+  assert_fragment(
+    FragmentContext { name: "tbody" },
+    "<td>One</td>",
+    ["| <tr>", "|   <td>", "|     \"One\""],
+  )
+}
+
+test "断片の外にある要素は閉じない" {
+  assert_fragment(FragmentContext { name: "td" }, "One</td></table><td>Two", ["| \"OneTwo\""])
+  assert_fragment(FragmentContext { name: "p" }, "One</div>Two", ["| \"OneTwo\""])
+}
+
+test "htmlの断片は head と body を補う" {
+  assert_fragment(
+    FragmentContext { name: "html" },
+    "<title>a</title>One</body><!--b-->",
+    [
+      "| <head>",
+      "|   <title>",
+      "|     \"a\"",
+      "| <body>",
+      "|   \"One\"",
+      "| <!-- b -->",
+    ],
+  )
+}
+
+test "tableがない断片では表に入らないものを最後に入れる" {
+  assert_fragment(
+    FragmentContext { name: "tbody" },
+    "<tr>One<td>Two",
+    ["| <tr>", "|   <td>", "|     \"Two\"", "| \"One\""],
+  )
+}
+
+test "templateの断片は最初のタグで読み方が決まる" {
+  assert_fragment(FragmentContext { name: "template" }, "<td>One", ["| <td>", "|   \"One\""])
+  assert_fragment(FragmentContext { name: "template" }, "One</template>Two", ["| \"OneTwo\""])
+}
+
+test "互換モードの文書に入れる断片" {
+  assert_fragment(FragmentContext { name: "div" }, "<p><table>", ["| <p>", "| <table>"])
+  assert_fragment(
+    FragmentContext { name: "div", quirks_mode: .Quirks },
+    "<p><table>",
+    ["| <p>", "|   <table>"],
+  )
+}
+
+test "文字だけの要素の断片は最後まで文字" {
+  assert_fragment(FragmentContext { name: "title" }, "a&amp;<b></title>c", ["| \"a&<b></title>c\""])
+  assert_fragment(FragmentContext { name: "script" }, "a&amp;<b></script>c", ["| \"a&amp;<b></script>c\""])
+  assert_fragment(FragmentContext { name: "title", ns: .Svg }, "a<b>c", ["| \"a\"", "| <b>", "|   \"c\""])
+}
+
+test "svgの断片の要素はsvgになる" {
+  assert_fragment(
+    FragmentContext { name: "svg", ns: .Svg },
+    "<circle/></svg><![CDATA[<a>]]><g></g><p>One</p><g>",
+    [
+      "| <svg circle>",
+      "| \"<a>\"",
+      "| <svg g>",
+      "| <p>",
+      "|   \"One\"",
+      "| <svg g>",
+    ],
+  )
+}
+
+test "svgの中でもHTMLに戻る場所の断片はHTML" {
+  assert_fragment(FragmentContext { name: "desc", ns: .Svg }, "<circle/>One", ["| <circle>", "|   \"One\""])
+  assert_fragment(
+    FragmentContext { name: "annotation-xml", ns: .MathMl, attrs: [Attr { name: "encoding", value: "text/html" }] },
+    "<a>",
+    ["| <a>"],
+  )
+  assert_fragment(FragmentContext { name: "annotation-xml", ns: .MathMl }, "<a>", ["| <math a>"])
+}
+
+test "selectの断片では select と input を捨てる" {
+  assert_fragment(
+    FragmentContext { name: "select" },
+    "<option>One<select><input><option>Two",
+    ["| <option>", "|   \"One\"", "| <option>", "|   \"Two\""],
+  )
+}
+
+test "formの中の断片では form を捨てる" {
+  assert_fragment(FragmentContext { name: "form" }, "<form><p>", ["| <p>"])
+  assert_fragment(FragmentContext { name: "div", is_in_form: true }, "<form><p>", ["| <p>"])
+  assert_fragment(FragmentContext { name: "div" }, "<form><p>", ["| <form>", "|   <p>"])
+}
+
+test "framesetの断片は終わらない" {
+  assert_fragment(
+    FragmentContext { name: "frameset" },
+    "</frameset><frame><frameset></frameset><frame>",
+    ["| <frame>", "| <frameset>", "| <frame>"],
+  )
+}
+
+test "htmlの断片はhtmlの終了タグの後もhtmlの中" {
+  assert_fragment(FragmentContext { name: "html" }, "</body></html><!--a-->", ["| <head>", "| <body>", "| <!-- a -->"])
+}
+
+test "断片の先頭のBOMは文字として残す" {
+  assert_fragment(FragmentContext { name: "div" }, "\u{feff}One", ["| \"\u{feff}One\""])
+}
+
+test "scriptが動くならnoscriptに入れる断片は文字" {
+  let context = FragmentContext { name: "noscript" }
+  let (document, _) = parse_fragment("<b>One</noscript>", FragmentContext { name: "noscript", scripting: true })
+  assert document.dump() == "| \"<b>One</noscript>\""
+  assert_fragment(context, "<b>One</noscript>", ["| <b>", "|   \"One\""])
+}

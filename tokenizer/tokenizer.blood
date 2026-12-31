@@ -1,0 +1,139 @@
+namespace html_parser.tokenizer
+
+// Reads the source one token at a time.
+// `src` is passed to each call instead of being kept here, and must be the same every time.
+struct Tokenizer {
+  priv state: State,
+  priv pos: u64,
+  priv tag_draft: Option<TagDraft>,
+  priv raw_text: RawTextElement,
+  // Whether <![CDATA[ starts a CDATA section. This is only so inside <svg> and <math>, so the parser keeps it up to date.
+  allows_cdata: bool,
+  priv is_finished: bool,
+}
+
+fn Tokenizer.new() -> Tokenizer {
+  Tokenizer {
+    state: .Data { at: 0 },
+    pos: 0,
+    tag_draft: .None,
+    raw_text: RawTextElement { kind: .RawText, name: "" },
+    allows_cdata: false,
+    is_finished: false,
+  }
+}
+
+// Just after the last token that was read.
+fn Tokenizer.position(tokenizer: Tokenizer) -> u64 {
+  tokenizer.pos
+}
+
+// Some editors put a byte order mark at the beginning of a file. It is not part of the page.
+// Call this before the first token. The positions of errors still count from the beginning of the file.
+fn Tokenizer.skip_byte_order_mark(mut tokenizer: Tokenizer, src: [u8]) {
+  if src.len() < 3 || src[0] != 0xEF || src[1] != 0xBB || src[2] != 0xBF { return }
+  tokenizer.state = .Data { at: 3 }
+  tokenizer.pos = 3
+}
+
+// Reads what follows as text, until the end tag of `name`. Call this just after its start tag.
+// Without a name, as in a fragment inside <title>, nothing ends the text.
+fn Tokenizer.read_raw_text(mut tokenizer: Tokenizer, kind: RawTextKind, name: str = "") {
+  tokenizer.state = .RawText { at: tokenizer.pos }
+  tokenizer.raw_text = RawTextElement { kind: kind, name: name.clone() }
+}
+
+// Reads everything that follows as text. Call this just after <plaintext>.
+fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer) {
+  tokenizer.read_raw_text(.RawText)
+}
+
+// Returns EOF at the end, and again after that. Text may come in several pieces.
+fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> html_parser.Token {
+  while tokenizer.pos < src.len() {
+    let StepResult {
+      next,
+      tag_draft,
+      is_reconsume,
+      token,
+      error,
+      tag_error,
+      inner_errors,
+    } = next_state(
+      tokenizer.state,
+      src,
+      tokenizer.pos,
+      tokenizer.tag_draft.take(),
+      tokenizer.raw_text,
+      tokenizer.allows_cdata,
+    )
+    tokenizer.state = next
+    tokenizer.tag_draft = move tag_draft
+    if !is_reconsume {
+      tokenizer.pos += 1
+    }
+    for inner_error in move inner_errors {
+      errors.push(inner_error)
+    }
+    if error is .Some(error) {
+      errors.push(error)
+    }
+    if tag_error is .Some(tag_error) {
+      errors.push(tag_error)
+    }
+    if token is .Some(token) {
+      return move token
+    }
+  }
+
+  if tokenizer.is_finished {
+    return .EOF
+  }
+  tokenizer.is_finished = true
+
+  let StepResult { token, error, tag_error, inner_errors } = eof(
+    tokenizer.state,
+    src,
+    tokenizer.tag_draft,
+    tokenizer.raw_text,
+  )
+  for inner_error in move inner_errors {
+    errors.push(inner_error)
+  }
+  if tag_error is .Some(tag_error) {
+    errors.push(tag_error)
+  }
+  if error is .Some(error) {
+    errors.push(error)
+  }
+  move token ?? .EOF
+}
+
+fn read_all(move initial: Tokenizer, src: [u8]) -> (Vec<html_parser.Token>, Vec<html_parser.ParseError>) {
+  let tokenizer = move initial
+  let tokens: Vec<html_parser.Token> = []
+  let errors = input_stream_errors(src)
+
+  loop {
+    let token = tokenizer.next(src, mut errors)
+    let is_eof = token is .EOF
+    push_token(mut tokens, move token)
+    if is_eof { break }
+  }
+
+  html_parser.sort_errors(mut errors)
+  return (tokens, errors)
+}
+
+// Consecutive Text tokens are joined into one.
+priv fn push_token(mut tokens: Vec<html_parser.Token>, move token: html_parser.Token) {
+  if token is .Text(text) && tokens.len() > 0 {
+    let last = tokens.len() - 1
+    if tokens[last] is .Text(previous) {
+      let joined = "$previous$text"
+      tokens[last] = html_parser.Token.Text { value: move joined }
+      return
+    }
+  }
+  tokens.push(move token)
+}

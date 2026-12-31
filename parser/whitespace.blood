@@ -10,14 +10,14 @@ fn split_leading_whitespace(text: str) -> (str, str) {
 }
 
 fn leading_whitespace_len(text: str) -> u64 {
-  std.text.find_byte_from(text, 0, { c => !html_parser.util.is_whitespace(c) }) ?? text.len
+  std.text.find_byte_from(text, 0, { c => !html_parser.text.is_whitespace(c) }) ?? text.len
 }
 
 fn keep_whitespace(text: str) -> str {
   let kept = ""
   for i in 0..text.len {
     // Whitespace is always one byte, so this never cuts a character.
-    if html_parser.util.is_whitespace(text.byte(i)) { kept.push(text[i..i + 1]) }
+    if html_parser.text.is_whitespace(text.byte(i)) { kept.push(text[i..i + 1]) }
   }
   kept
 }

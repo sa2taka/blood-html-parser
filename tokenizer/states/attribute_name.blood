@@ -1,0 +1,50 @@
+namespace html_parser.tokenizer
+
+pub fn attribute_name(
+  str: [u8],
+  pos: u64,
+  at: u64,
+  move tag_draft: Option<TagDraft>,
+) -> StepResult
+{
+  let c = str[pos]
+  if html_parser.text.is_whitespace(c) || c == '/' || c == '>' || c == '=' {
+    let errors: Vec<html_parser.ParseError> = []
+    let attr_name = html_parser.text.read_name(str[at..pos], at, mut errors)
+    let duplicate_error = duplicate_attr_error(tag_draft, attr_name, pos)
+    return StepResult {
+      next: if c == '=' {
+        State.BeforeAttributeValue { at: pos + 1 }
+      } else {
+        State.AfterAttributeName { at: at }
+      },
+      tag_draft: match move tag_draft {
+        .Some(TagDraft { name, is_end_tag, attrs }) => {
+          let next_attrs = move attrs
+          next_attrs.push(html_parser.Attr { name: move attr_name, value: "" })
+          .Some(TagDraft { name: move name, is_end_tag: move is_end_tag, attrs: move next_attrs })
+        },
+        .None => .None,
+      },
+      is_reconsume: c != '=',
+      token: .None,
+      error: move duplicate_error,
+      inner_errors: move errors,
+    }
+  }
+
+  // The character stays part of the name.
+  let is_unexpected = c == '"' || c == '\'' || c == '<'
+
+  return StepResult {
+    next: State.AttributeName { at: at },
+    tag_draft: move tag_draft,
+    is_reconsume: false,
+    token: .None,
+    error: if is_unexpected {
+      .Some(html_parser.ParseError { kind: .UnexpectedCharacterInAttributeName, at: pos })
+    } else {
+      .None
+    },
+  }
+}

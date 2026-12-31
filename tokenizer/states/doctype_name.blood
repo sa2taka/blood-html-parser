@@ -1,0 +1,36 @@
+namespace html_parser.tokenizer
+
+pub fn doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  if html_parser.text.is_whitespace(c) {
+    return StepResult {
+      next: State.AfterDoctypeName { at: at, name_end: pos },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
+    let token = doctype_token(str, at, pos, pos, mut errors)
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .Some(move token),
+      error: .None,
+      inner_errors: move errors,
+    }
+  }
+
+  return StepResult {
+    next: State.DoctypeName { at: at },
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

@@ -13,12 +13,12 @@ priv fn t_names(document: Document, id: NodeId) -> str {
 }
 
 test "中のノードを上から順にたどる" {
-  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><title>One</title><p>Two<b>Three</b></p><!--a--><p>Four")
+  let (document, _) = html_parser.parse("<!DOCTYPE html><title>One</title><p>Two<b>Three</b></p><!--a--><p>Four")
   assert t_names(document, document.root()) == "? html head title \"One\" body p \"Two\" b \"Three\" ? p \"Four\""
 }
 
 test "指定したノードの外には出ない" {
-  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><div><p>One</p></div><p>Two")
+  let (document, _) = html_parser.parse("<!DOCTYPE html><div><p>One</p></div><p>Two")
   let nodes: Vec<NodeId> = []
   for node in document.descendants(document.root()) { nodes.push(node) }
   let div = nodes[4]
@@ -27,15 +27,15 @@ test "指定したノードの外には出ない" {
 }
 
 test "templateの中身はたどらない" {
-  let context = html_parser.parser.FragmentContext { name: "div" }
-  let (document, _) = html_parser.parser.parse_fragment("<template><p>One</p></template><p>Two", context)
+  let context = html_parser.FragmentContext { name: "div" }
+  let (document, _) = html_parser.parse_fragment("<template><p>One</p></template><p>Two", context)
   assert t_names(document, document.root()) == "template p \"Two\""
   let template = document.children(document.root())[0]
   assert t_names(document, document.template_contents(template) ?? template) == "p \"One\""
 }
 
 test "途中でやめられる" {
-  let (document, _) = html_parser.parser.parse("<!DOCTYPE html><p>One<p>Two")
+  let (document, _) = html_parser.parse("<!DOCTYPE html><p>One<p>Two")
   let count: u64 = 0
   for node in document.descendants(document.root()) {
     count += 1

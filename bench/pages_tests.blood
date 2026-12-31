@@ -2,7 +2,7 @@ namespace html_parser.bench
 
 test "測るためのページにエラーがない" {
   for src in [prose_page(), markup_page(), table_page(), reference_page(), script_page(), deep_page()] {
-    let (_, errors) = html_parser.parser.parse(src)
+    let (_, errors) = html_parser.parse(src)
     std.test.assert_eq("${src.len()} bytes", errors.len(), 0)
   }
 }

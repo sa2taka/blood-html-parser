@@ -1,0 +1,10 @@
+namespace html_parser.encoding
+
+fn find_from(text: str, part: str, from: u64) -> Option<u64> {
+  let i = from
+  while i + part.len() <= text.len() {
+    if text[i..i + part.len()] == part { return .Some(i) }
+    i += 1
+  }
+  .None
+}

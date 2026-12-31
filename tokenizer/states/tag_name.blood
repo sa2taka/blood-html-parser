@@ -1,0 +1,51 @@
+namespace html_parser.tokenizer
+
+pub fn tag_name(str: [u8], pos: u64, at: u64, is_end_tag: bool) -> StepResult {
+  let c = str[pos]
+  if html_parser.text.is_whitespace(c) {
+    let errors: Vec<html_parser.ParseError> = []
+    return StepResult {
+      next: State.BeforeAttributeName { at: at },
+      tag_draft: new_tag(str[at..pos], at, is_end_tag, mut errors),
+      is_reconsume: true,
+      token: .None,
+      error: .None,
+      inner_errors: move errors,
+    }
+  }
+
+  if c == '/' {
+    let errors: Vec<html_parser.ParseError> = []
+    return StepResult {
+      next: State.SelfClosingStartTag { at: at },
+      tag_draft: new_tag(str[at..pos], at, is_end_tag, mut errors),
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+      inner_errors: move errors,
+    }
+  }
+
+  if c == '>' {
+    let errors: Vec<html_parser.ParseError> = []
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: emit_current_tag(
+        new_tag(str[at..pos], at, is_end_tag, mut errors),
+        false,
+      ),
+      error: .None,
+      inner_errors: move errors,
+    }
+  }
+
+  return StepResult {
+    next: State.TagName { at: at, is_end_tag: is_end_tag },
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .None,
+    error: .None,
+  }
+}

@@ -1,0 +1,18 @@
+namespace html_parser.tokenizer
+
+// How to read the content of an element that has no elements in it.
+@derive(Copy, Eq, Show)
+pub enum RawTextKind {
+  // <title> and <textarea>, where character references still work. The spec calls it RCDATA.
+  Rcdata,
+  // Everything is text, such as in <style>.
+  RawText,
+  // <script>, which also has the rules of ScriptEscape.
+  Script,
+}
+
+pub struct RawTextElement {
+  kind: RawTextKind,
+  // Only the end tag of this name ends the text. When it is empty, nothing does.
+  name: str,
+}

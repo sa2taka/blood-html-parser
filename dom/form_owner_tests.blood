@@ -2,7 +2,7 @@ namespace html_parser.dom
 
 // The id of the form that each control belongs to, by the id of the control.
 priv fn t_owners(src: str) -> str {
-  let (document, _) = html_parser.parser.parse("<!DOCTYPE html>$src")
+  let (document, _) = html_parser.parse("<!DOCTYPE html>$src")
   t_owners_in(document)
 }
 
@@ -37,13 +37,13 @@ test "form属性でほかのformを選ぶ" {
 }
 
 test "部品でないものはformに属さない" {
-  let (document, _) = html_parser.parser.parse("<form><p></form>")
+  let (document, _) = html_parser.parse("<form><p></form>")
   let p = document.find_all(document.root(), "p")[0]
   assert document.form_owner(p) == .None
 }
 
 test "formと別れた部品は 囲んでいるformに属し直す" {
-  let (document, _) = html_parser.parser.parse("<div id=x><form id=a></div><p><input id=1></p><form id=b></form>")
+  let (document, _) = html_parser.parse("<div id=x><form id=a></div><p><input id=1></p><form id=b></form>")
   assert t_owners_in(document) == "1=a "
   let root = document.root()
   let .Some(b) = document.find_by_id(root, "b") else { return }

@@ -78,3 +78,8 @@ pub struct ParseError {
   // Where the problem became clear, in bytes from the beginning of the source. The length of the source for the end of the file.
   at: u64,
 }
+
+// The errors inside a text or a DOCTYPE are only found at its end, after those of what follows them.
+fn sort_errors(mut errors: Vec<ParseError>) {
+  errors.sort_by({ a, b => a.at.cmp(b.at) })
+}

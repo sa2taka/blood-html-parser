@@ -1,0 +1,33 @@
+namespace html_parser.conformance.html5lib
+
+// See README.md for where the files come from.
+const DATA_DIR: str = "conformance/html5lib/data"
+
+fn data_files() -> Vec<str>
+  needs { std.sys.Fs }
+  fails { std.sys.IoError }
+{
+  let files: Vec<str> = []
+  for entry in std.sys.Fs.list(DATA_DIR)? {
+    if entry.name.ends_with(".test") { files.push(entry.name.clone()) }
+  }
+  files
+}
+
+fn encoding_files() -> Vec<str>
+  needs { std.sys.Fs }
+  fails { std.sys.IoError }
+{
+  let files: Vec<str> = []
+  for entry in std.sys.Fs.list("$DATA_DIR/encoding")? {
+    if entry.name.ends_with(".dat") { files.push("encoding/${entry.name}") }
+  }
+  files
+}
+
+fn read_test_file(file: str) -> TestFile
+  needs { std.sys.Fs }
+  fails { std.sys.IoError, std.Malformed, std.json.Bad }
+{
+  std.json.decode<TestFile>(std.sys.Fs.read_text("$DATA_DIR/$file")?)?
+}

@@ -1,0 +1,22 @@
+namespace html_parser.tokenizer
+
+// Empty text gives no token.
+fn raw_text_token(
+  raw: [u8],
+  at: u64,
+  kind: RawTextKind,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<html_parser.Token>
+{
+  if raw.len() == 0 { return .None }
+
+  .Some(
+    html_parser.Token.Text {
+      value: if kind == .Rcdata {
+        html_parser.text.replace_nul(html_parser.character_reference.decode(raw, at, false, mut errors))
+      } else {
+        html_parser.text.source_text_without_nul(raw, at, mut errors)
+      },
+    },
+  )
+}

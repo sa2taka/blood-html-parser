@@ -1,0 +1,39 @@
+namespace html_parser.conformance.wpt
+
+test ".datファイルを読む" {
+  let cases = read_cases(
+    "a.dat",
+    "#data\n<p>One\n\nTwo\n#errors\n(1,3): a\n#document\n| <p>\n|   \"One\n\nTwo\"\n\n#data\n#errors\n#document-fragment\nsvg g\n#script-on\n#document\n",
+  )
+  assert cases.len() == 2
+  assert cases[0].line == 1
+  assert cases[0].src == "<p>One\n\nTwo"
+  assert cases[0].context == ""
+  assert cases[0].scripting == .None
+  assert cases[0].expected == "| <p>\n|   \"One\n\nTwo\""
+  assert cases[0].has_errors
+  assert cases[1].line == 13
+  assert cases[1].src == ""
+  assert cases[1].context == "svg g"
+  assert cases[1].scripting == .Some(true)
+  assert !cases[1].has_errors
+  assert cases[1].expected == ""
+}
+
+// When this fails, `blood run html_parser.conformance.wpt.main` shows the trees.
+test "共通テストの木が一致し、エラーの有無も合う" {
+  let failed: Vec<str> = []
+  let total: u64 = 0
+  provide { std.sys.SystemFs } {
+    for file in data_files()? {
+      for test_case in read_cases(file, std.sys.Fs.read_text("$DATA_DIR/$file")?) {
+        for scripting in scripting_modes(test_case) {
+          total += 1
+          if run_case(test_case, scripting) is .Some(_) { failed.push("$file:${test_case.line}") }
+        }
+      }
+    }
+  }
+  assert total == 3898
+  std.test.assert_msg(failed.is_empty(), "failed: $failed")
+}

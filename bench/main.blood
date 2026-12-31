@@ -17,14 +17,14 @@ pub fn main()
   )
   let parse_ns = fastest(
     { =>
-      let (document, _) = html_parser.parser.parse(src)
+      let (document, _) = html_parser.parse(src)
       document.children(document.root()).len
     },
   )
 
   let allocs_before = std.perf.heap_allocs()
   let bytes_before = std.perf.heap_bytes()
-  let (document, errors) = html_parser.parser.parse(src)
+  let (document, errors) = html_parser.parse(src)
   let allocs = std.perf.heap_allocs() - allocs_before
   let bytes = std.perf.heap_bytes() - bytes_before
 

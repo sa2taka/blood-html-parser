@@ -93,7 +93,7 @@ pub fn Encoding.name(encoding: Encoding) -> str {
 
 // Pages also use other names, such as "sjis" for Shift_JIS.
 pub fn Encoding.from_label(label: str) -> Option<Encoding> {
-  let name = std.text.ascii_lower_str(html_parser.util.trim_whitespace(label))
+  let name = std.text.ascii_lower_str(trim_whitespace(label))
   for (known, encoding) in LABELS {
     if known == name { return .Some(encoding) }
   }

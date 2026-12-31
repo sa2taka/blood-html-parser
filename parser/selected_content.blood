@@ -315,7 +315,7 @@ priv fn is_disabled_option(parser: Parser, option: html_parser.dom.NodeId) -> bo
 priv fn shows_one_option(parser: Parser, select: html_parser.dom.NodeId) -> bool {
   let .Some(size) = parser.document.attr(select, "size") else { return true }
   let at: u64 = 0
-  while at < size.len && html_parser.util.is_whitespace(size.byte(at)) { at += 1 }
+  while at < size.len && html_parser.text.is_whitespace(size.byte(at)) { at += 1 }
   let is_negative = at < size.len && size.byte(at) == '-'
   if at < size.len && (size.byte(at) == '-' || size.byte(at) == '+') { at += 1 }
   let start = at

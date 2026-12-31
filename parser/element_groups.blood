@@ -126,7 +126,7 @@ fn is_raw_text_in_head(name: str) -> bool {
 }
 
 // How to read the content of an element that has only text. None for the others.
-fn raw_text_kind(name: str) -> Option<html_parser.state_machine.RawTextKind> {
+fn raw_text_kind(name: str) -> Option<html_parser.tokenizer.RawTextKind> {
   match name {
     "title" | "textarea" => .Some(.Rcdata),
     "script" => .Some(.Script),

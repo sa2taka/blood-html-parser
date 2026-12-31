@@ -1,0 +1,33 @@
+namespace html_parser.tokenizer
+
+pub fn before_doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  if html_parser.text.is_whitespace(c) {
+    return StepResult {
+      next: State.BeforeDoctypeName { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .Some(html_parser.Token.Doctype { name: .None, force_quirks: true }),
+      error: .Some(html_parser.ParseError { kind: .MissingDoctypeName, at: pos }),
+    }
+  }
+
+  return StepResult {
+    next: State.DoctypeName { at: pos },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

@@ -1,0 +1,57 @@
+namespace html_parser.bench
+
+// Measures how fast the page that comes in through standard input is read and written.
+//   blood run --release html_parser.bench.main < page.html
+pub fn main()
+  needs { std.sys.Stdio }
+  fails { std.sys.IoError }
+{
+  let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+  let src = input.view_of()
+
+  let tokenize_ns = fastest(
+    { =>
+      let (tokens, _) = html_parser.tokenize(src)
+      tokens.len()
+    },
+  )
+  let parse_ns = fastest(
+    { =>
+      let (document, _) = html_parser.parser.parse(src)
+      document.children(document.root()).len
+    },
+  )
+
+  let allocs_before = std.perf.heap_allocs()
+  let bytes_before = std.perf.heap_bytes()
+  let (document, errors) = html_parser.parser.parse(src)
+  let allocs = std.perf.heap_allocs() - allocs_before
+  let bytes = std.perf.heap_bytes() - bytes_before
+
+  let written = document.inner_html(document.root()).len()
+  let write_ns = fastest({ => document.inner_html(document.root()).len() })
+
+  std.sys.Stdio.write_out(
+    "page        ${src.len} bytes, ${errors.len()} errors\ntokenize    ${speed(src.len, tokenize_ns)}\nparse       ${speed(src.len, parse_ns)}\ninner_html  ${speed(written, write_ns)}\nmemory      $allocs allocations, ${bytes / 1000} KB for one parse\n",
+  )?
+}
+
+// The time of the fastest run. Slower ones were disturbed by something else on the machine.
+priv fn fastest(run: || -> u64) -> u64 {
+  let best = std.u64.MAX
+  let start = std.perf.now_ns()
+  let rounds: u64 = 0
+  while rounds < MIN_ROUNDS || std.perf.now_ns() - start < MIN_NS {
+    let round_start = std.perf.now_ns()
+    run().black_box()
+    best = std.num.min(best, std.perf.now_ns() - round_start)
+    rounds += 1
+  }
+  std.num.max(best, 1)
+}
+
+priv const MIN_ROUNDS: u64 = 5
+
+priv const MIN_NS: u64 = 1_000_000_000
+
+priv fn speed(len: u64, ns: u64) -> str { "${len * 1000 / ns} MB/s (${ns / 1000} us)" }

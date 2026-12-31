@@ -7,7 +7,9 @@ fn decode(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parser.Pa
   // Everything before `copied` is already in `decoded`.
   let copied: u64 = 0
   let i: u64 = 0
-  while i < raw.len() {
+  loop {
+    i = std.bytes.find_byte2(raw, i, raw.len, '&', 0)
+    if i == raw.len() { break }
     if raw[i] == '&' && read_reference(raw[i + 1..], at + i + 1, is_attribute, mut errors) is .Some((value, len)) {
       decoded.push(html_parser.text.source_text(raw[copied..i]))
       decoded.push(value)

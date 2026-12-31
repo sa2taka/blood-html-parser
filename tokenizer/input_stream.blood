@@ -5,17 +5,24 @@ namespace html_parser.tokenizer
 // https://html.spec.whatwg.org/multipage/parsing.html#preprocessing-the-input-stream
 fn input_stream_errors(src: [u8]) -> Vec<html_parser.ParseError> {
   let errors: Vec<html_parser.ParseError> = []
-  for i in 0..src.len() {
-    // Letters, digits and most of the rest.
-    if src[i] >= 0x20 && src[i] < 0x7F { continue }
+  let from: u64 = 0
+  while SUSPICIOUS.find_first(src, from) is .Some(i) {
     if is_control(src, i) {
       errors.push(html_parser.ParseError { kind: .ControlCharacterInInputStream, at: i })
     } else if is_noncharacter(src, i) {
       errors.push(html_parser.ParseError { kind: .NoncharacterInInputStream, at: i })
     }
+    from = i + 1
   }
   errors
 }
+
+// Every such character begins with one of these bytes. Letters do not, in most languages, so nearly the whole page is skipped.
+priv const SUSPICIOUS: std.bytes.ByteSet = std.bytes.ByteSet
+  .range(0x01, 0x08)
+  .union(std.bytes.ByteSet.of(b"\x0b\x7f\xc2\xef"))
+  .union(std.bytes.ByteSet.range(0x0E, 0x1F))
+  .union(std.bytes.ByteSet.range(0xF0, 0xF7))
 
 // U+0001 to U+001F except whitespace, and U+007F to U+009F.
 priv fn is_control(src: [u8], i: u64) -> bool {

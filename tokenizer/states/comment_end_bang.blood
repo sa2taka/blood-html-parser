@@ -7,7 +7,7 @@ pub fn comment_end_bang(str: [u8], pos: u64, at: u64) -> StepResult {
   // `--!>` closes the comment like `-->`, but is an error.
   if c == '>' {
     let errors: Vec<html_parser.ParseError> = []
-    let text = html_parser.util.source_text_without_nul(str[at..pos - 3], at, mut errors)
+    let text = html_parser.text.source_text_without_nul(str[at..pos - 3], at, mut errors)
     errors.push(html_parser.ParseError { kind: .IncorrectlyClosedComment, at: pos })
     return StepResult {
       next: State.Data { at: pos + 1 },

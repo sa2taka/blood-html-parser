@@ -22,13 +22,13 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<TagDraft>, element: RawTex
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: if at < src.len() { .Some(html_parser.Token.Text { value: html_parser.util.source_text(src[at..]) }) } else { .None },
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: html_parser.text.source_text(src[at..]) }) } else { .None },
         error: .Some(html_parser.ParseError { kind: .EofInCdata, at: src.len() }),
       }
     },
     // Leaving the attribute name state checks for a duplicate, even at EOF.
     State.AttributeName { at } => {
-      let attr_name = html_parser.util.ascii_lower_name(src[at..])
+      let attr_name = html_parser.text.ascii_lower_name(src[at..])
       return StepResult {
         next: state,
         tag_draft: .None,
@@ -73,7 +73,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<TagDraft>, element: RawTex
     // The error was already reported when the bogus comment was opened.
     State.BogusComment { at } => {
       let errors: Vec<html_parser.ParseError> = []
-      let text = html_parser.util.source_text_without_nul(src[at..], at, mut errors)
+      let text = html_parser.text.source_text_without_nul(src[at..], at, mut errors)
       return StepResult {
         next: state,
         tag_draft: .None,
@@ -101,7 +101,7 @@ pub fn eof(state: State, src: [u8], tag_draft: Option<TagDraft>, element: RawTex
         next: state,
         tag_draft: .None,
         is_reconsume: false,
-        token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..]) }),
+        token: .Some(html_parser.Token.Comment { value: html_parser.text.source_text(src[at..]) }),
         error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.IncorrectlyOpenedComment, at: at }),
       }
     },
@@ -153,7 +153,7 @@ fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
 // `closing_len` is the length of what was read as the beginning of the closing `-->` or `--!>`.
 fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
   let errors: Vec<html_parser.ParseError> = []
-  let text = html_parser.util.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)
+  let text = html_parser.text.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)
   errors.push(html_parser.ParseError { kind: .EofInComment, at: src.len() })
   StepResult {
     next: state,

@@ -15,7 +15,7 @@ pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
   // Only the last two hyphens belong to the closing `-->`.
   if c == '>' {
     let errors: Vec<html_parser.ParseError> = []
-    let text = html_parser.util.source_text_without_nul(str[at..pos - 2], at, mut errors)
+    let text = html_parser.text.source_text_without_nul(str[at..pos - 2], at, mut errors)
     return StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,

@@ -42,7 +42,7 @@ fn token_position(token: html_parser.Token, src: [u8], start: u64, end: u64) -> 
   match token {
     .Text(text) => {
       let at = start
-      while !is_all_whitespace(text) && at + 1 < src.len() && html_parser.util.is_whitespace(src[at]) { at += 1 }
+      while !is_all_whitespace(text) && at + 1 < src.len() && html_parser.text.is_whitespace(src[at]) { at += 1 }
       at
     },
     .EOF => src.len(),

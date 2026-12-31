@@ -51,7 +51,7 @@ fn encoding_in_content(content: str) -> Option<Encoding> {
   let text = std.text.ascii_lower_str(content)
   let i: u64 = 0
   loop {
-    i = html_parser.util.find_from(text, "charset", i)? + 7
+    i = find_from(text, "charset", i)? + 7
     i = skip_whitespace(text, i)
     if i < text.len() && text.byte(i) == '=' { break }
   }
@@ -60,16 +60,16 @@ fn encoding_in_content(content: str) -> Option<Encoding> {
 
   let quote = text.byte(i)
   if quote == '"' || quote == '\'' {
-    let end = html_parser.util.find_from(text, text[i..i + 1], i + 1)?
+    let end = find_from(text, text[i..i + 1], i + 1)?
     return Encoding.from_label(text[i + 1..end])
   }
   let end = i
-  while end < text.len() && text.byte(end) != ';' && !html_parser.util.is_whitespace(text.byte(end)) { end += 1 }
+  while end < text.len() && text.byte(end) != ';' && !html_parser.text.is_whitespace(text.byte(end)) { end += 1 }
   Encoding.from_label(text[i..end])
 }
 
 priv fn skip_whitespace(text: str, from: u64) -> u64 {
   let i = from
-  while i < text.len() && html_parser.util.is_whitespace(text.byte(i)) { i += 1 }
+  while i < text.len() && html_parser.text.is_whitespace(text.byte(i)) { i += 1 }
   i
 }

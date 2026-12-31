@@ -137,7 +137,7 @@ priv fn is_tag(bytes: [u8], i: u64) -> bool {
 }
 
 priv fn is_space(byte: u8) -> bool {
-  html_parser.util.is_whitespace(byte)
+  html_parser.text.is_whitespace(byte)
 }
 
 priv fn read_byte(bytes: [u8], i: u64) -> u8

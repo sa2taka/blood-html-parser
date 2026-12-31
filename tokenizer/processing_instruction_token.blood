@@ -20,7 +20,7 @@ fn processing_instruction_token(
 
   let problem: Option<html_parser.ParseErrorKind> = if len == 0 {
     .Some(.InvalidFirstCharacterOfProcessingInstructionTarget)
-  } else if len < raw.len() && raw[len] != '?' && !html_parser.util.is_whitespace(raw[len]) {
+  } else if len < raw.len() && raw[len] != '?' && !html_parser.text.is_whitespace(raw[len]) {
     .Some(.InvalidProcessingInstructionTarget)
   } else if is_for_xml(target) {
     .Some(.DisallowedProcessingInstructionTarget)
@@ -29,7 +29,7 @@ fn processing_instruction_token(
   }
   if problem is .Some(kind) {
     errors.push(html_parser.ParseError { kind: kind, at: at + len })
-    return .Some(.Comment("?${html_parser.util.source_text_without_nul(raw, at, mut errors)}"))
+    return .Some(.Comment("?${html_parser.text.source_text_without_nul(raw, at, mut errors)}"))
   }
 
   if is_eof {
@@ -38,11 +38,11 @@ fn processing_instruction_token(
   }
 
   let start = len
-  while start < raw.len() && html_parser.util.is_whitespace(raw[start]) { start += 1 }
+  while start < raw.len() && html_parser.text.is_whitespace(raw[start]) { start += 1 }
   // The '?' of `?>` is left out, but it is not needed.
   let end = if start < raw.len() && raw[raw.len() - 1] == '?' { raw.len() - 1 } else { raw.len() }
   .Some(
-    .ProcessingInstruction { target: move target, data: html_parser.util.source_text_without_nul(raw[start..end], at + start, mut errors) },
+    .ProcessingInstruction { target: move target, data: html_parser.text.source_text_without_nul(raw[start..end], at + start, mut errors) },
   )
 }
 

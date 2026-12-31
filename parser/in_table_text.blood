@@ -4,7 +4,7 @@ namespace html_parser.parser
 fn in_table_text(mut parser: Parser, token: html_parser.Token) -> bool {
   if token is .Text(text) {
     if is_all_whitespace(parser.table_text) { parser.table_text_at = parser.token_at }
-    parser.table_text.push(html_parser.util.remove_nul(text))
+    parser.table_text.push(html_parser.text.remove_nul(text))
     return false
   }
 

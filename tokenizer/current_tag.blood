@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 fn new_tag(raw_name: [u8], at: u64, is_end_tag: bool, mut errors: Vec<html_parser.ParseError>) -> Option<TagDraft> {
-  .Some(TagDraft { name: html_parser.util.read_name(raw_name, at, mut errors), is_end_tag: is_end_tag, attrs: [] })
+  .Some(TagDraft { name: html_parser.text.read_name(raw_name, at, mut errors), is_end_tag: is_end_tag, attrs: [] })
 }
 
 // The current attribute is always the last one of the current tag.
@@ -15,7 +15,7 @@ fn set_current_attr_value(
   match move tag_draft {
     .Some(draft) => {
       let next_draft = move draft
-      next_draft.attrs[next_draft.attrs.len() - 1].value = html_parser.util.replace_nul(
+      next_draft.attrs[next_draft.attrs.len() - 1].value = html_parser.text.replace_nul(
         html_parser.character_reference.decode(raw_value, at, true, mut errors),
       )
       .Some(move next_draft)

@@ -8,7 +8,7 @@ pub fn after_attribute_name(
 ) -> StepResult
 {
   let c = str[pos]
-  if html_parser.util.is_whitespace(c) {
+  if html_parser.text.is_whitespace(c) {
     return StepResult {
       next: State.AfterAttributeName { at: at },
       tag_draft: move tag_draft,

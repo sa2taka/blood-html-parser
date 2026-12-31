@@ -9,7 +9,7 @@ pub fn attribute_value_unquoted(
 {
   let c = str[pos]
 
-  if html_parser.util.is_whitespace(c) {
+  if html_parser.text.is_whitespace(c) {
     let errors: Vec<html_parser.ParseError> = []
     return StepResult {
       next: State.BeforeAttributeName { at: at },

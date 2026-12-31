@@ -9,7 +9,7 @@ pub fn cdata_section(str: [u8], pos: u64, at: u64) -> StepResult {
       next: State.Data { at: pos + 1 },
       tag_draft: .None,
       is_reconsume: false,
-      token: if at < text_end { .Some(html_parser.Token.Text { value: html_parser.util.source_text(str[at..text_end]) }) } else { .None },
+      token: if at < text_end { .Some(html_parser.Token.Text { value: html_parser.text.source_text(str[at..text_end]) }) } else { .None },
       error: .None,
     }
   }

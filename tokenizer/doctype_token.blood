@@ -20,7 +20,7 @@ fn doctype_token(
   mut errors: Vec<html_parser.ParseError>,
 ) -> html_parser.Token
 {
-  let name = html_parser.util.read_name(str[at..name_end], at, mut errors)
+  let name = html_parser.text.read_name(str[at..name_end], at, mut errors)
   let public_id: Option<str> = .None
   let system_id: Option<str> = .None
   let problem = read_identifiers(str, name_end, end, mut public_id, mut system_id, mut errors)
@@ -35,7 +35,7 @@ fn doctype_token(
   match problem {
     .Unexpected { kind, at: problem_at } => {
       errors.push(html_parser.ParseError { kind: kind, at: problem_at })
-      html_parser.util.report_nul(str[problem_at..end], problem_at, mut errors)
+      html_parser.text.report_nul(str[problem_at..end], problem_at, mut errors)
     },
     _ if is_eof => errors.push(html_parser.ParseError { kind: .EofInDoctype, at: end }),
     .TooShort { kind } => errors.push(html_parser.ParseError { kind: kind, at: end }),
@@ -65,7 +65,7 @@ priv fn read_identifiers(
 
   // "PUBLIC" and "SYSTEM" have the same length.
   let pos = std.num.min(start + 6, end)
-  let keyword = html_parser.util.ascii_lower_name(str[start..pos])
+  let keyword = html_parser.text.ascii_lower_name(str[start..pos])
   if keyword != "public" && keyword != "system" {
     return .Unexpected { kind: .InvalidCharacterSequenceAfterDoctypeName, at: start }
   }
@@ -139,7 +139,7 @@ priv fn read_identifier(
 
   let close = start + 1
   while close < end && str[close] != quote { close += 1 }
-  identifier = .Some(html_parser.util.source_text_without_nul(str[start + 1..close], start + 1, mut errors))
+  identifier = .Some(html_parser.text.source_text_without_nul(str[start + 1..close], start + 1, mut errors))
   if close == end { return .TooShort { kind: kinds.abrupt } }
 
   pos = close + 1
@@ -148,6 +148,6 @@ priv fn read_identifier(
 
 priv fn skip_whitespace(str: [u8], from: u64, end: u64) -> u64 {
   let pos = from
-  while pos < end && html_parser.util.is_whitespace(str[pos]) { pos += 1 }
+  while pos < end && html_parser.text.is_whitespace(str[pos]) { pos += 1 }
   pos
 }

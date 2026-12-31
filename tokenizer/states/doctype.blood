@@ -4,7 +4,7 @@ namespace html_parser.tokenizer
 pub fn doctype(str: [u8], pos: u64, at: u64) -> StepResult {
   let c = str[pos]
 
-  if html_parser.util.is_whitespace(c) {
+  if html_parser.text.is_whitespace(c) {
     return StepResult {
       next: State.BeforeDoctypeName { at: at },
       tag_draft: .None,

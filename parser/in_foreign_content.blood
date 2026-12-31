@@ -5,8 +5,8 @@ namespace html_parser.parser
 fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
   match token {
     .Text(text) => {
-      if !is_all_whitespace(html_parser.util.remove_nul(text)) { parser.frameset_ok = false }
-      insert_text(mut parser, html_parser.util.replace_nul(text))
+      if !is_all_whitespace(html_parser.text.remove_nul(text)) { parser.frameset_ok = false }
+      insert_text(mut parser, html_parser.text.replace_nul(text))
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, attrs, .. } if is_only_html(name, attrs) => {

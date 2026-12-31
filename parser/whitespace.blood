@@ -1,16 +1,7 @@
 namespace html_parser.parser
 
 fn is_all_whitespace(text: str) -> bool {
-  leading_whitespace_len(text) == text.len
-}
-
-fn split_leading_whitespace(text: str) -> (str, str) {
-  let len = leading_whitespace_len(text)
-  (text[0..len].clone(), text[len..text.len].clone())
-}
-
-fn leading_whitespace_len(text: str) -> u64 {
-  std.text.find_byte_from(text, 0, { c => !html_parser.text.is_whitespace(c) }) ?? text.len
+  html_parser.text.leading_whitespace_len(text) == text.len()
 }
 
 fn keep_whitespace(text: str) -> str {
@@ -20,4 +11,11 @@ fn keep_whitespace(text: str) -> str {
     if html_parser.text.is_whitespace(text.byte(i)) { kept.push(text[i..i + 1]) }
   }
   kept
+}
+
+// Drops U+0000 from the current text. Returns whether there was any.
+fn remove_nul(mut parser: Parser) -> bool {
+  if !parser.has_nul || !html_parser.text.has_nul(parser.tokenizer.text) { return false }
+  parser.tokenizer.text = html_parser.text.remove_nul(parser.tokenizer.text)
+  true
 }

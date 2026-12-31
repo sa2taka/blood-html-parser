@@ -9,28 +9,45 @@ fn start(options: html_parser.ParseOptions) -> Parser {
 
 fn read_tokens(mut parser: Parser, src: [u8]) {
   parser.errors = html_parser.tokenizer.input_stream_errors(src)
+  parser.has_nul = html_parser.text.has_nul(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
-    parser.tokenizer.allows_cdata = parser_namespace(parser, adjusted_current_node(parser)) != .Html
+    parser.tokenizer.allows_cdata = is_in_foreign_element(parser)
     let start = parser.tokenizer.position()
     parser.token_errors_from = parser.errors.len()
     let token = parser.tokenizer.next(src, mut parser.errors)
     parser.token_at = token_position(token, src, start, parser.tokenizer.position())
     let skip_newline = std.mem.take(mut parser.skip_newline)
-    if token is .Text(raw) {
-      report_nul(mut parser, raw, src, start)
-      let text = if skip_newline && raw.starts_with("\n") { raw[1..raw.len].clone() } else { raw.clone() }
-      // The spec reads text one character at a time, because before <body> it treats whitespace differently.
-      // Two parts are enough here: the first other character already moves the parser into <body>.
-      let (whitespace, rest) = split_leading_whitespace(text)
-      if !whitespace.is_empty() { process(mut parser, .Text(whitespace)) }
-      if !rest.is_empty() { process(mut parser, .Text(rest)) }
+    if token is .Text { is_whitespace } {
+      report_nul(mut parser, src, start)
+      if skip_newline && parser.tokenizer.text.starts_with("\n") { parser.tokenizer.text = parser.tokenizer.text[1..].clone() }
+      if !parser.tokenizer.text.is_empty() { process_text(mut parser, is_whitespace) }
     } else {
       process(mut parser, token)
     }
     if token is .EOF || parser.declared_encoding is .Some(_) { return }
   }
+}
+
+// The spec reads text one character at a time, because in some places, such as before <body>, whitespace is different.
+// Two parts are enough for that: the first other character already moves the parser to where all text is the same.
+priv fn process_text(mut parser: Parser, is_whitespace: bool) {
+  let len = if is_whitespace || parser.mode.treats_text_alike() {
+    0
+  } else {
+    html_parser.text.leading_whitespace_len(parser.tokenizer.text)
+  }
+  if len == 0 {
+    process(mut parser, .Text { is_whitespace: is_whitespace })
+    return
+  }
+
+  let text = std.mem.take(mut parser.tokenizer.text)
+  parser.tokenizer.text = text[0..len].clone()
+  process(mut parser, .Text { is_whitespace: true })
+  parser.tokenizer.text = text[len..].clone()
+  process(mut parser, .Text { is_whitespace: false })
 }
 
 fn finish(move initial: Parser) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {

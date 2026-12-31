@@ -37,7 +37,11 @@ pub fn Document.to_html(document: Document, id: NodeId, options: HtmlOptions) ->
           push_content(mut rest, mut html, document, node, options)
         }
       },
-      .EndTag(node) => if document.data(node) is .Element { name, .. } { std.text.push(mut html, "</$name>") },
+      .EndTag(node) => if document.data(node) is .Element { name, .. } {
+        html.push("</")
+        html.push(name)
+        html.push(">")
+      },
       .ShadowRootEnd => std.text.push(mut html, "</template>"),
     }
   }
@@ -69,9 +73,10 @@ priv fn shadow_root_start_tag(options: ShadowRootOptions) -> str {
 
 // In reverse, so that the first child is popped first.
 priv fn push_children_of(mut rest: Vec<Part>, document: Document, id: NodeId) {
-  let children = document.children(id)
-  for i in 0..children.len() {
-    rest.push(.Node(children[children.len() - 1 - i]))
+  let next = document.last_child(id)
+  while next is .Some(child) {
+    rest.push(.Node(child))
+    next = document.previous_sibling(child)
   }
 }
 
@@ -79,16 +84,22 @@ priv fn push_children_of(mut rest: Vec<Part>, document: Document, id: NodeId) {
 priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool) {
   match document.data(id) {
     .Element { name, attrs, .. } => {
-      std.text.push(mut html, "<$name")
+      html.push("<")
+      html.push(name)
       for attr in attrs {
-        std.text.push(mut html, " ${attr_name(attr)}=\"${escape_attr(attr.value)}\"")
+        html.push(" ")
+        html.push(attr_prefix(attr))
+        html.push(attr.name)
+        html.push("=\"")
+        push_escaped(mut html, attr.value, ATTR_SPECIALS)
+        html.push("\"")
       }
-      std.text.push(mut html, ">")
+      html.push(">")
     },
     .Text { value } => if document.parent(id) is .Some(parent) && is_written_as_is(document, parent, scripting) {
       std.text.push(mut html, value)
     } else {
-      push_text(mut html, value)
+      push_escaped(mut html, value, TEXT_SPECIALS)
     },
     .Comment { value } => std.text.push(mut html, "<!--$value-->"),
     .ProcessingInstruction { target, data } => std.text.push(mut html, "<?$target $data?>"),
@@ -98,28 +109,49 @@ priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool
   }
 }
 
+// Whether `name` is the name of the attribute, as it is written.
+fn is_attr_name(attr: html_parser.Attr, name: str) -> bool {
+  let prefix = attr_prefix(attr)
+  name.len() == prefix.len() + attr.name.len() && name.starts_with(prefix) && name.ends_with(attr.name)
+}
+
 // Puts back the prefix that was taken off when the attribute got a namespace.
-fn attr_name(attr: html_parser.Attr) -> str {
+priv fn attr_prefix(attr: html_parser.Attr) -> str {
   match attr.ns {
-    .None => attr.name.clone(),
-    .XLink => "xlink:${attr.name}",
-    .Xml => "xml:${attr.name}",
-    .Xmlns => if attr.name == "xmlns" { "xmlns" } else { "xmlns:${attr.name}" },
+    .None => "",
+    .XLink => "xlink:",
+    .Xml => "xml:",
+    .Xmlns => if attr.name == "xmlns" { "" } else { "xmlns:" },
   }
 }
 
-priv fn push_text(mut html: str, text: str) {
-  std.text.push(mut html, escape(text))
+// Writes a text so that it is read as the same text again. `specials` are the characters that may need another form.
+priv fn push_escaped(mut html: str, text: str, specials: std.bytes.ByteSet) {
+  let bytes: [u8] = text
+  // Everything before `copied` is already in `html`.
+  let copied: u64 = 0
+  let i: u64 = 0
+  while specials.find_first(bytes, i) is .Some(found) {
+    i = found + 1
+    let escaped = match bytes[found] {
+      '&' => "&amp;",
+      '<' => "&lt;",
+      '>' => "&gt;",
+      '"' => "&quot;",
+      // The first half of U+00A0, but also of other characters.
+      _ => if bytes[i] == 0xa0 { "&nbsp;" } else { continue },
+    }
+    html.push(text[copied..found])
+    html.push(escaped)
+    if bytes[found] == 0xc2 { i += 1 }
+    copied = i
+  }
+  html.push(text[copied..])
 }
 
-// `&` goes first. Otherwise, the ones of the other replacements would be escaped too.
-priv fn escape(text: str) -> str {
-  text.replace("&", "&amp;").replace("\u{a0}", "&nbsp;").replace("<", "&lt;").replace(">", "&gt;")
-}
+priv const TEXT_SPECIALS: std.bytes.ByteSet = std.bytes.ByteSet.of(b"&<>\xc2")
 
-priv fn escape_attr(value: str) -> str {
-  escape(value).replace("\"", "&quot;")
-}
+priv const ATTR_SPECIALS: std.bytes.ByteSet = std.bytes.ByteSet.of(b"&<>\"\xc2")
 
 // <br> never has content, so it has no </br> either.
 // https://html.spec.whatwg.org/multipage/parsing.html#serializes-as-void

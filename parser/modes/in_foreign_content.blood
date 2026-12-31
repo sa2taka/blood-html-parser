@@ -4,12 +4,13 @@ namespace html_parser.parser
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
 fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(text) => {
-      if !is_all_whitespace(html_parser.text.remove_nul(text)) { parser.frameset_ok = false }
-      insert_text(mut parser, html_parser.text.replace_nul(text))
+    .Text { is_whitespace } => {
+      if !is_whitespace && !is_all_whitespace(html_parser.text.remove_nul(parser.tokenizer.text)) { parser.frameset_ok = false }
+      parser.tokenizer.text = html_parser.text.replace_nul(std.mem.take(mut parser.tokenizer.text))
+      insert_text(mut parser)
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .StartTag { name, attrs, .. } if is_only_html(name, attrs) => {
+    .StartTag { name, .. } if is_only_html(name, parser.tokenizer.attrs) => {
       report_unexpected(mut parser, token)
       return leave_foreign_content(mut parser, token)
     },
@@ -17,11 +18,11 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
       report_unexpected(mut parser, token)
       return leave_foreign_content(mut parser, token)
     },
-    .StartTag { name, attrs, is_self_closing } => {
+    .StartTag { name, is_self_closing } => {
       let ns = parser_namespace(parser, adjusted_current_node(parser))
       let text = parser.tokenizer.names.text(name)
       let name = if ns == .Svg { svg_element_name(text) } else { text }
-      insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
+      insert_foreign_element(mut parser, name, ns, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
     .Doctype { .. } => report_unexpected(mut parser, token),
@@ -32,10 +33,10 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
 
 // Whether the rules above apply to the token, instead of the ones of the mode.
 fn is_foreign(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  if !is_in_foreign_element(parser) { return false }
   let node = adjusted_current_node(parser)
-  if parser_namespace(parser, node) == .Html { return false }
   match token {
-    .Text(_) => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
+    .Text { .. } => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
     .StartTag { name, .. } => {
       let is_html = is_html_integration_point(parser, node) || (is_math_text(parser, node) && name != .Mglyph && name != .Malignmark)
         || (element_name(parser, node) == .MathAnnotationXml && name == .Svg)
@@ -44,6 +45,13 @@ fn is_foreign(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .EOF => false,
     _ => true,
   }
+}
+
+// Whether the current node, or what a fragment is for, is an element of SVG or MathML.
+fn is_in_foreign_element(parser: Parser) -> bool {
+  // Nearly always, the name is enough to tell.
+  if parser.open_elements.len() > 1 && parser.redirects.is_empty() { return !current_name(parser).is_html() }
+  parser_namespace(parser, adjusted_current_node(parser)) != .Html
 }
 
 // The elements of SVG and MathML that have HTML inside.
@@ -124,13 +132,12 @@ fn insert_foreign_element(
   mut parser: Parser,
   name: str,
   ns: html_parser.dom.Namespace,
-  attrs: Vec<html_parser.Attr>,
   is_self_closing: bool,
 )
 {
-  let adjusted = foreign_attrs(ns, attrs)
-  if adjusted.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
-  let element = parser.document.create_element(name, ns, move adjusted)
+  let attrs = foreign_attrs(ns, parser.tokenizer.attrs)
+  if attrs.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
+  let element = parser.document.create_element(name, ns, move attrs)
   insert_node(mut parser, element)
   if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element, element_name(parser, element)) }
 }

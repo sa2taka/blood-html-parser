@@ -5,7 +5,7 @@ priv fn assert_body(src: str, expected: str)
   needs { std.test.Asserts }
 {
   let (document, _) = html_parser.parse("<!DOCTYPE html><body>$src")
-  let body = document.children(document.children(document.root())[1])[1]
+  let body = document.find_all(document.root(), "body")[0]
   let html = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
   std.test.assert_msg(html == expected, "\nleft:\n$html\nright:\n$expected")
 }

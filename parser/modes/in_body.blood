@@ -2,32 +2,33 @@ namespace html_parser.parser
 
 fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(text) => {
-      let text = html_parser.text.remove_nul(text)
-      if text.is_empty() { return false }
-      if !is_all_whitespace(text) { parser.frameset_ok = false }
+    .Text { is_whitespace } => {
+      // Without NUL, there may be only whitespace left, or nothing.
+      let had_nul = remove_nul(mut parser)
+      if parser.tokenizer.text.is_empty() { return false }
+      if !is_whitespace && !(had_nul && is_all_whitespace(parser.tokenizer.text)) { parser.frameset_ok = false }
       reopen_formatting(mut parser)
-      insert_text(mut parser, text)
+      insert_text(mut parser)
     },
     .Doctype { .. } => report_unexpected(mut parser, token),
     // A second <html> or <body> only adds the attributes that are not there yet.
     .StartTag { name, .. } if (name == .Html || name == .Body) && is_in_template(parser) => report_unexpected(mut parser, token),
-    .StartTag { name, attrs, .. } if name == .Html => {
+    .StartTag { name, .. } if name == .Html => {
       report_unexpected(mut parser, token)
       let html = parser.open_elements.node_at(1)
-      parser.document.add_missing_attrs(html, attrs)
+      parser.document.add_missing_attrs(html, parser.tokenizer.attrs)
     },
-    .StartTag { name, attrs, .. } if name == .Body => {
+    .StartTag { name, .. } if name == .Body => {
       report_unexpected(mut parser, token)
       if parser.open_elements.len() > 1 && parser.open_elements.name_at(2) == .Body {
         let body = parser.open_elements.node_at(2)
-        parser.document.add_missing_attrs(body, attrs)
+        parser.document.add_missing_attrs(body, parser.tokenizer.attrs)
         parser.frameset_ok = false
       }
     },
-    .StartTag { name, attrs, .. } if name == .Frameset => {
+    .StartTag { name, .. } if name == .Frameset => {
       report_unexpected(mut parser, token)
-      replace_body(mut parser, attrs)
+      replace_body(mut parser)
     },
     .StartTag { name, .. } if name == .Head || name == .Frame || name.is_table_part() => report_unexpected(mut parser, token),
     .StartTag { name, .. } | .EndTag { name } if name == .Template => return in_head(mut parser, token),
@@ -44,12 +45,12 @@ fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
       report_unexpected(mut parser, token)
       close_element(mut parser, name)
     },
-    .StartTag { name, attrs, is_self_closing } if name == .Math || name == .Svg => {
+    .StartTag { name, is_self_closing } if name == .Math || name == .Svg => {
       reopen_formatting(mut parser)
       let ns: html_parser.dom.Namespace = if name == .Svg { .Svg } else { .MathMl }
-      insert_foreign_element(mut parser, if name == .Svg { "svg" } else { "math" }, ns, attrs, is_self_closing)
+      insert_foreign_element(mut parser, if name == .Svg { "svg" } else { "math" }, ns, is_self_closing)
     },
-    .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
+    .StartTag { name, .. } => start_tag_in_body(mut parser, name),
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     // </html> may come without </body>, and AfterBody takes it from there.
     .EndTag { name } if (name == .Body || name == .Html) && has_in_scope(parser, .Body) => {
@@ -68,7 +69,7 @@ fn has_unclosed_element(parser: Parser) -> bool {
 }
 
 // <frameset> takes the place of a <body> that was left out and has nothing to show yet.
-fn replace_body(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
+fn replace_body(mut parser: Parser) {
   if !parser.frameset_ok || parser.open_elements.len() < 2 { return }
   let body = parser.open_elements.node_at(2)
   if parser.open_elements.name_at(2) != .Body { return }
@@ -77,7 +78,7 @@ fn replace_body(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
   while parser.open_elements.len() > 1 {
     let _ = parser.open_elements.pop()
   }
-  insert_element(mut parser, .Frameset, attrs)
+  insert_element(mut parser, .Frameset)
   parser.mode = .InFrameset
 }
 
@@ -94,8 +95,8 @@ fn close_previous_option(mut parser: Parser, name: html_parser.names.ElementName
   }
 }
 
-fn start_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
-  if name.rules_out_frameset() && !(name == .Input && is_hidden(attrs)) {
+fn start_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName) {
+  if name.rules_out_frameset() && !(name == .Input && is_hidden(parser)) {
     parser.frameset_ok = false
   }
 
@@ -150,31 +151,31 @@ fn start_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName, at
 
   match name {
     .Table => {
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.mode = .InTable
     },
     _ if name.is_formatting() => {
-      let element = insert_element(mut parser, name, attrs)
+      let element = insert_element(mut parser, name)
       push_formatting(mut parser, element)
     },
     .Applet | .Marquee | .Object => {
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       push_marker(mut parser)
     },
     .Form => {
-      let form = insert_element(mut parser, name, attrs)
+      let form = insert_element(mut parser, name)
       remember_form(mut parser, form)
     },
     .Plaintext => {
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.tokenizer.read_plaintext()
     },
-    .Image => insert_void_element(mut parser, .Img, attrs),
-    _ if name.is_void() => insert_void_element(mut parser, name, attrs),
-    .Noscript if parser.scripting => insert_raw_text_element(mut parser, name, attrs),
-    _ if name.raw_text_kind() is .Some(_) => insert_raw_text_element(mut parser, name, attrs),
+    .Image => insert_void_element(mut parser, .Img),
+    _ if name.is_void() => insert_void_element(mut parser, name),
+    .Noscript if parser.scripting => insert_raw_text_element(mut parser, name),
+    _ if name.raw_text_kind() is .Some(_) => insert_raw_text_element(mut parser, name),
     _ => {
-      let _ = insert_element(mut parser, name, attrs)
+      let _ = insert_element(mut parser, name)
     },
   }
 }
@@ -195,7 +196,7 @@ fn end_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName) {
     .P => {
       if !has_in_scope(parser, .P, .ButtonScopeLimit) {
         report(mut parser, .UnexpectedEndTag)
-        insert_element(mut parser, .P, [])
+        insert_implied_element(mut parser, .P)
       }
       close_with_implied(mut parser, .P)
     },
@@ -224,7 +225,7 @@ fn end_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName) {
       report(mut parser, .UnexpectedEndTag)
       parser.frameset_ok = false
       reopen_formatting(mut parser)
-      insert_void_element(mut parser, .Br, [])
+      insert_void_element(mut parser, .Br)
     },
     // <body> is not in scope
     .Body | .Html => report(mut parser, .UnexpectedEndTag),

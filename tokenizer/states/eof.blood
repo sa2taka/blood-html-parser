@@ -5,26 +5,26 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseErr
   match tokenizer.state {
     .Data { at } => {
       if at == src.len { return .None }
-      .Some(.Text(html_parser.character_reference.decode(src[at..src.len], at, false, mut errors)))
+      tokenizer.give_text(html_parser.character_reference.decode(src[at..src.len], at, false, mut errors))
     },
     .RawText { at, escape } | .RawTextLessThan { at, escape } | .RawTextEndTag { at, escape, .. } => {
-      let token = raw_text_token(src[at..src.len], at, tokenizer.raw_text.kind, mut errors)
+      let token = raw_text_token(mut tokenizer, src[at..src.len], at, mut errors)
       if escape != .None { errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: src.len }) }
       move token
     },
     .CdataSection { at } => {
       errors.push(html_parser.ParseError { kind: .EofInCdata, at: src.len })
       if at == src.len { return .None }
-      .Some(.Text(html_parser.text.source_text(src[at..src.len])))
+      tokenizer.give_text(html_parser.text.source_text(src[at..src.len]))
     },
     // No tag comes after all, so `<` and `</` are just text.
     .TagOpen => {
       errors.push(html_parser.ParseError { kind: .EofBeforeTagName, at: src.len })
-      .Some(.Text("<"))
+      tokenizer.give_text("<")
     },
     .EndTagOpen => {
       errors.push(html_parser.ParseError { kind: .EofBeforeTagName, at: src.len })
-      .Some(.Text("</"))
+      tokenizer.give_text("</")
     },
     // Leaving the attribute name state checks for a duplicate, even here.
     .AttributeName { at } => {

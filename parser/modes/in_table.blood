@@ -3,14 +3,14 @@ namespace html_parser.parser
 // Just inside <table>, where only parts of the table can come. The modes for its parts also use this for what they do not handle.
 fn in_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(_) if current_name(parser).is_table_structure_or_template() => {
+    .Text { .. } if current_name(parser).is_table_structure_or_template() => {
       parser.original_mode = .Some(parser.mode)
       parser.mode = .InTableText
       return true
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .Doctype { .. } => report_unexpected(mut parser, token),
-    .StartTag { name, attrs, .. } => return start_tag_in_table(mut parser, token, name, attrs),
+    .StartTag { name, .. } => return start_tag_in_table(mut parser, token, name),
     .EndTag { name } if name == .Table => {
       if has_in_scope(parser, name, .TableScopeLimit) {
         close_element(mut parser, name)
@@ -34,40 +34,39 @@ fn start_tag_in_table(
   mut parser: Parser,
   token: html_parser.tokenizer.Token,
   name: html_parser.names.ElementName,
-  attrs: Vec<html_parser.Attr>,
 ) -> bool
 {
   match name {
     .Caption => {
       close_until(mut parser, [.Table])
       push_marker(mut parser)
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.mode = .InCaption
       false
     },
     .Colgroup => {
       close_until(mut parser, [.Table])
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.mode = .InColumnGroup
       false
     },
     // <colgroup> can be left out.
     .Col => {
       close_until(mut parser, [.Table])
-      insert_element(mut parser, .Colgroup, [])
+      insert_implied_element(mut parser, .Colgroup)
       parser.mode = .InColumnGroup
       true
     },
     .Tbody | .Tfoot | .Thead => {
       close_until(mut parser, [.Table])
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.mode = .InTableBody
       false
     },
     // <tbody> can be left out.
     .Td | .Th | .Tr => {
       close_until(mut parser, [.Table])
-      insert_element(mut parser, .Tbody, [])
+      insert_implied_element(mut parser, .Tbody)
       parser.mode = .InTableBody
       true
     },
@@ -84,16 +83,16 @@ fn start_tag_in_table(
     .Form => {
       report_unexpected(mut parser, token)
       if can_open_form(parser) {
-        let form = insert_element(mut parser, name, attrs)
+        let form = insert_element(mut parser, name)
         remember_form(mut parser, form)
         let _ = pop_element(mut parser)
       }
       false
     },
     // Draws nothing, so it can stay.
-    .Input if is_hidden(attrs) => {
+    .Input if is_hidden(parser) => {
       report_unexpected(mut parser, token)
-      insert_void_element(mut parser, name, attrs)
+      insert_void_element(mut parser, name)
       false
     },
     _ => {
@@ -111,6 +110,7 @@ fn in_body_before_table(mut parser: Parser, token: html_parser.tokenizer.Token) 
   again
 }
 
-fn is_hidden(attrs: Vec<html_parser.Attr>) -> bool {
-  attrs.any({ attr => attr.name == "type" && std.text.ascii_lower_str(attr.value) == "hidden" })
+// Whether the current tag has type="hidden".
+fn is_hidden(parser: Parser) -> bool {
+  parser.tokenizer.attrs.any({ attr => attr.name == "type" && std.text.ascii_lower_str(attr.value) == "hidden" })
 }

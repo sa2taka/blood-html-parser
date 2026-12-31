@@ -22,13 +22,14 @@ fn shadow_root_options(attrs: Vec<html_parser.Attr>) -> Option<html_parser.dom.S
 }
 
 // Gives one to the current node. Returns whether that was possible. Otherwise, it is an ordinary <template>.
-fn start_shadow_root(mut parser: Parser, options: html_parser.dom.ShadowRootOptions, attrs: Vec<html_parser.Attr>) -> bool {
+fn start_shadow_root(mut parser: Parser, options: html_parser.dom.ShadowRootOptions) -> bool {
   // At the top of a fragment, the current node is not the element that the fragment is for.
   if !parser.allows_shadow_roots || parser.open_elements.len() < 2 { return false }
   let .Some(shadow) = parser.document.attach_shadow_root(current_node(parser), options) else { return false }
 
   // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
-  let template = create_element(mut parser, .Template, attrs)
+  let attrs = std.mem.take(mut parser.tokenizer.attrs)
+  let template = create_element(mut parser, .Template, move attrs)
   parser.open_elements.push(template, .Template)
   parser.redirects.push(Redirect { template: template, target: shadow })
   true

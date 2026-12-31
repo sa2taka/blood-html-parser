@@ -1,10 +1,14 @@
 namespace html_parser.tokenizer
 
 // What the parser gets. It is like html_parser.Token, but the names are numbers.
+// The text and the attributes are not in here. They stay in the tokenizer until the next token,
+// so that the parser can move them into the tree without a copy.
 @derive(Eq, Show)
 enum Token {
-  Text { value: str },
-  StartTag { name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>, is_self_closing: bool },
+  // See Tokenizer.text.
+  Text { is_whitespace: bool },
+  // See Tokenizer.attrs.
+  StartTag { name: html_parser.names.ElementName, is_self_closing: bool },
   EndTag { name: html_parser.names.ElementName },
   Comment { value: str },
   ProcessingInstruction { target: str, data: str },
@@ -12,11 +16,16 @@ enum Token {
   EOF,
 }
 
-fn Token.with_text(move token: Token, names: html_parser.names.NameTable) -> html_parser.Token {
+// The same as a token that has everything in it. Takes the text and the attributes out of the tokenizer.
+fn Tokenizer.complete(mut tokenizer: Tokenizer, move token: Token) -> html_parser.Token {
   match move token {
-    .Text(value) => .Text(value),
-    .StartTag { name, attrs, is_self_closing } => .StartTag { name: names.text(name), attrs: attrs, is_self_closing: is_self_closing },
-    .EndTag { name } => .EndTag { name: names.text(name) },
+    .Text { .. } => .Text(std.mem.take(mut tokenizer.text)),
+    .StartTag { name, is_self_closing } => .StartTag {
+      name: tokenizer.names.text(name),
+      attrs: std.mem.take(mut tokenizer.attrs),
+      is_self_closing: is_self_closing,
+    },
+    .EndTag { name } => .EndTag { name: tokenizer.names.text(name) },
     .Comment(value) => .Comment(value),
     .ProcessingInstruction { target, data } => .ProcessingInstruction { target: target, data: data },
     .Doctype { name, public_id, system_id, force_quirks } => .Doctype {

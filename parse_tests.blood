@@ -3016,3 +3016,13 @@ test "閉じない要素の / はエラーになる" {
   let (_, errors) = parse("<!DOCTYPE html><meta/><p>a<br/><img/><svg/><math><mi/></math><table><col/></table>")
   assert errors.is_empty()
 }
+
+// The parser moves the attributes and the text of a token into the tree, so they can only go to one place.
+test "補った要素には、書かれたタグの属性が付かない" {
+  let (document, _) = parse("<!DOCTYPE html><p id=a>1<table><td id=b>2&amp;<!---->3</table><b id=c>4<p id=d>5")
+  assert document.inner_html(document.root())
+    == "<!DOCTYPE html><html><head></head><body><p id=\"a\">1</p><table><tbody><tr><td id=\"b\">2&amp;<!---->3</td></tr></tbody></table><b id=\"c\">4<p id=\"d\">5</p></b></body></html>"
+  let (document, _) = parse("<!DOCTYPE html><b id=a><i id=b>1<p id=c>2</b>3")
+  assert document.inner_html(document.root())
+    == "<!DOCTYPE html><html><head></head><body><b id=\"a\"><i id=\"b\">1</i></b><i id=\"b\"><p id=\"c\"><b id=\"a\">2</b>3</p></i></body></html>"
+}

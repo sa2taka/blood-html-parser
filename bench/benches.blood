@@ -41,7 +41,7 @@ priv fn bench_parse(mut b: std.perf.Bencher, src: str) -> u64 {
   let count: u64 = 0
   while b.step() {
     let (document, _) = html_parser.parse(src)
-    count = count.wrapping_add(document.children(document.root()).len)
+    if document.first_child(document.root()).is_some() { count += 1 }
   }
   count
 }

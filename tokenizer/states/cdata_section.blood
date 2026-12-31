@@ -11,5 +11,5 @@ fn cdata_section(mut tokenizer: Tokenizer, src: [u8], at: u64) -> Option<Token> 
   }
   tokenizer.switch_to(.Data { at: pos + 1 })
   let end = pos - 2
-  if at < end { .Some(.Text(html_parser.text.source_text(src[at..end]))) } else { .None }
+  if at < end { tokenizer.give_text(html_parser.text.source_text(src[at..end])) } else { .None }
 }

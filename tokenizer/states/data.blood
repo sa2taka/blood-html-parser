@@ -5,5 +5,5 @@ fn data(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parse
   let end = tokenizer.pos
   tokenizer.switch_to(.TagOpen)
   if at == end { return .None }
-  .Some(.Text(html_parser.character_reference.decode(src[at..end], at, false, mut errors)))
+  tokenizer.give_text(html_parser.character_reference.decode(src[at..end], at, false, mut errors))
 }

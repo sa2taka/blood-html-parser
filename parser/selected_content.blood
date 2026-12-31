@@ -23,13 +23,22 @@ fn Selection.new() -> Selection {
   Selection { is_used: false, selects: std.Map.new(), selected: std.Set.new(), chosen: std.Map.new(), targets: std.Map.new(), outdated: [] }
 }
 
+// Whether there can be any of the parts below. Without a <select> in the page, only the node itself can be one.
+fn has_selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> bool {
+  is_selection_part(element_name(parser, node)) || (parser.selection.is_used && parser.document.first_child(node).is_some())
+}
+
+priv fn is_selection_part(name: html_parser.names.ElementName) -> bool {
+  name == .Option || name == .Selectedcontent
+}
+
 // The <option>s and <selectedcontent>s that move along with a node, in tree order. Almost always none.
 fn selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> Vec<html_parser.dom.NodeId> {
   let parts: Vec<html_parser.dom.NodeId> = []
   let rest: Vec<html_parser.dom.NodeId> = [node]
   while rest.try_pop() is .Some(next) {
     let name = element_name(parser, next)
-    if name == .Option || name == .Selectedcontent { parts.push(next) }
+    if is_selection_part(name) { parts.push(next) }
     if parser.selection.is_used { push_children(mut rest, parser, next) }
   }
   parts
@@ -37,9 +46,10 @@ fn selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> Vec<html_par
 
 // In reverse, so that the first child is popped first.
 priv fn push_children(mut rest: Vec<html_parser.dom.NodeId>, parser: Parser, node: html_parser.dom.NodeId) {
-  let children = parser.document.children(node)
-  for i in 0..children.len {
-    rest.push(children[children.len - 1 - i])
+  let next = parser.document.last_child(node)
+  while next is .Some(child) {
+    rest.push(child)
+    next = parser.document.previous_sibling(child)
   }
 }
 
@@ -132,7 +142,9 @@ priv fn update_copies(mut parser: Parser, select: html_parser.dom.NodeId) {
 priv fn copy_content(mut parser: Parser, from: html_parser.dom.NodeId, to: html_parser.dom.NodeId) {
   let rest: Vec<(html_parser.dom.NodeId, html_parser.dom.NodeId, bool)> = [(from, to, false)]
   while rest.try_pop() is .Some((source, target, is_in_template)) {
-    for child in parser.document.children(source).to_vec() {
+    let next = parser.document.first_child(source)
+    while next is .Some(child) {
+      next = parser.document.next_sibling(child)
       if !is_in_template && is_never_copied(element_name(parser, child)) { continue }
       let copy = parser.document.copy_node(child)
       parser.document.append(target, copy)

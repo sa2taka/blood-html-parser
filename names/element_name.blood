@@ -4,7 +4,7 @@ namespace html_parser.names
 @derive(Copy, Eq, Show, std.EnumTag)
 enum ElementName {
   // A name that no rule mentions. NameTable knows which one it is.
-  Other { id: u64 },
+  Other { id: u32 },
   A,
   Address,
   Applet,
@@ -403,11 +403,16 @@ fn ElementName.text(name: ElementName) -> Option<str> {
   .Some(text)
 }
 
+// Whether it is an element of HTML, and not of SVG or MathML.
+fn ElementName.is_html(name: ElementName) -> bool {
+  name.tag() < ElementName.Foreign.tag()
+}
+
 // A small number that is different for each name, to look something up in a list.
 fn ElementName.index(name: ElementName) -> u64 {
   match name {
     // After all the names above.
-    .Other { id } => ElementName.SvgTitle.tag() + 1 + id,
+    .Other { id } => ElementName.SvgTitle.tag() + 1 + id.to_u64(),
     _ => name.tag(),
   }
 }

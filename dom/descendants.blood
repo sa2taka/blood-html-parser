@@ -3,30 +3,32 @@ namespace html_parser.dom
 // Walks through everything inside a node, one node at a time.
 pub struct Descendants {
   priv document: view Document,
-  // What is still to come. The last one is next.
-  priv rest: Vec<NodeId>,
+  // The walk stays inside this node.
+  priv root: NodeId,
+  priv next: Option<NodeId>,
 }
 
 // Everything inside a node, in the order of the source. The node itself is not included.
 // The content of a <template> is not either, because it is not a part of the page. Use template_contents for it.
 pub fn Document.descendants(document: Document, id: NodeId) -> Descendants {
-  let rest: Vec<NodeId> = []
-  push_children_reversed(mut rest, document, id)
-  Descendants { document: document, rest: rest }
+  Descendants { document: document, root: id, next: document.first_child(id) }
 }
 
 impl std.Iter<NodeId> for Descendants {
   fn next(mut walk: Self) -> Option<NodeId> {
-    let next = walk.rest.try_pop()
-    if next is .Some(id) { push_children_reversed(mut walk.rest, walk.document, id) }
-    next
+    let node = walk.next?
+    let child = walk.document.first_child(node)
+    walk.next = if child.is_some() { child } else { node_after(walk.document, node, walk.root) }
+    .Some(node)
   }
 }
 
-// Reversed, so that the first child is popped first.
-priv fn push_children_reversed(mut rest: Vec<NodeId>, document: Document, id: NodeId) {
-  let children = document.children(id)
-  for i in 0..children.len {
-    rest.push(children[children.len - 1 - i])
+// The first node after `id` and everything inside it.
+priv fn node_after(document: Document, id: NodeId, root: NodeId) -> Option<NodeId> {
+  let node = id
+  while node != root {
+    if document.next_sibling(node) is .Some(next) { return .Some(next) }
+    node = document.parent(node)?
   }
+  .None
 }

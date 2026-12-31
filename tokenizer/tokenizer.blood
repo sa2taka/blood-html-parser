@@ -7,6 +7,9 @@ struct Tokenizer {
   priv pos: u64,
   // The numbers of the names that were read.
   names: html_parser.names.NameTable,
+  // The content of the last token, for the parser to take.
+  text: str,
+  attrs: Vec<html_parser.Attr>,
   priv tag: Tag,
   priv raw_text: RawTextElement,
   // Whether <![CDATA[ starts a CDATA section. This is only so inside <svg> and <math>, so the parser keeps it up to date.
@@ -19,6 +22,8 @@ fn Tokenizer.new() -> Tokenizer {
     state: .Data { at: 0 },
     pos: 0,
     names: html_parser.names.NameTable.new(),
+    text: "",
+    attrs: [],
     tag: Tag {},
     raw_text: RawTextElement { kind: .RawText, name: "" },
     allows_cdata: false,
@@ -62,15 +67,21 @@ fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_pars
   eof(mut tokenizer, src, mut errors) ?? .EOF
 }
 
+fn Tokenizer.give_text(mut tokenizer: Tokenizer, move text: str) -> Option<Token> {
+  let is_whitespace = html_parser.text.leading_whitespace_len(text) == text.len()
+  tokenizer.text = move text
+  .Some(.Text { is_whitespace: is_whitespace })
+}
+
 fn read_all(move initial: Tokenizer, src: [u8]) -> (Vec<html_parser.Token>, Vec<html_parser.ParseError>) {
   let tokenizer = move initial
   let tokens: Vec<html_parser.Token> = []
   let errors = input_stream_errors(src)
 
   loop {
-    let token = tokenizer.next(src, mut errors).with_text(tokenizer.names)
+    let token = tokenizer.next(src, mut errors)
     let is_eof = token is .EOF
-    push_token(mut tokens, move token)
+    push_token(mut tokens, tokenizer.complete(move token))
     if is_eof { break }
   }
 

@@ -2,9 +2,9 @@ namespace html_parser.parser
 
 // At a <meta>, which may say how the page is written.
 // https://html.spec.whatwg.org/multipage/parsing.html#changing-the-encoding-while-parsing
-fn check_encoding(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
+fn check_encoding(mut parser: Parser) {
   let .Some(current) = parser.tentative_encoding else { return }
-  let .Some(declared) = encoding_of_meta(attrs) else { return }
+  let .Some(declared) = encoding_of_meta(parser.tokenizer.attrs) else { return }
   parser.tentative_encoding = .None
   // Otherwise, nobody could have read the <meta>.
   if current == .Utf16Be || current == .Utf16Le { return }

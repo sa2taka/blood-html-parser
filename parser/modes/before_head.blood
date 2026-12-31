@@ -15,18 +15,18 @@ fn before_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     return false
   }
 
-  if token is .Text(text) && is_all_whitespace(text) {
+  if token is .Text { is_whitespace: true } {
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name == .Head {
-    let head = insert_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && name == .Head {
+    let head = insert_element(mut parser, name)
     parser.head = .Some(head)
     parser.mode = .InHead
     return false
   }
 
-  let head = insert_element(mut parser, .Head, [])
+  let head = insert_implied_element(mut parser, .Head)
   parser.head = .Some(head)
   parser.mode = .InHead
   true

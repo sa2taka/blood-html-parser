@@ -1,0 +1,65 @@
+namespace html_parser.dom
+
+// The children of `parent`, both ways.
+priv fn assert_children(document: Document, parent: NodeId, expected: Vec<NodeId>)
+  needs { std.test.Asserts }
+{
+  assert [child for child in document.children(parent)] == expected
+
+  let backward: Vec<NodeId> = []
+  let next = document.last_child(parent)
+  while next is .Some(child) {
+    assert document.parent(child) == .Some(parent)
+    backward.push(child)
+    next = document.previous_sibling(child)
+  }
+  assert [backward[backward.len() - 1 - i] for i in 0..backward.len()] == expected
+}
+
+test "隣のノードをたどる" {
+  let document = Document.new()
+  let root = document.root()
+  let a = document.create_text("a")
+  let b = document.create_text("b")
+  let c = document.create_text("c")
+  document.append(root, a)
+  document.append(root, c)
+  document.insert_before(c, b)
+  assert_children(document, root, [a, b, c])
+  assert document.next_sibling(a) == .Some(b)
+  assert document.previous_sibling(a).is_none()
+  assert document.next_sibling(c).is_none()
+
+  document.detach(b)
+  assert_children(document, root, [a, c])
+  assert document.next_sibling(b).is_none() && document.previous_sibling(b).is_none()
+}
+
+// Does the same with a list of children for each parent, which is easy to get right, and compares.
+test "どう動かしても、隣どうしのつながりが合う" {
+  let document = Document.new()
+  let parents = [document.create_element("p", .Html, []) for _ in 0..3]
+  let children = [document.create_text("$i") for i in 0..8]
+  let expected: Vec<Vec<NodeId>> = [[], [], []]
+  let random: u64 = 1
+  for _ in 0..500 {
+    random = random * 1103515245 % 2147483647
+    let child = children[random % 8]
+    let parent = random / 8 % 3
+    let at = random / 24 % (expected[parent].len() + 2)
+    if at < expected[parent].len() && expected[parent][at] == child { continue }
+
+    if at < expected[parent].len() {
+      let sibling = expected[parent][at]
+      document.insert_before(sibling, child)
+      for i in 0..3 { expected[i].retain { x => x != child } }
+      expected[parent].insert(expected[parent].index_of(sibling) ?? 0, child) ?? ()
+    } else {
+      let is_added = at == expected[parent].len()
+      if is_added { document.append(parents[parent], child) } else { document.detach(child) }
+      for i in 0..3 { expected[i].retain { x => x != child } }
+      if is_added { expected[parent].push(child) }
+    }
+    for i in 0..3 { assert_children(document, parents[i], expected[i]) }
+  }
+}

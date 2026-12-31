@@ -22,7 +22,7 @@ pub fn Document.form_owner(document: Document, id: NodeId) -> Option<NodeId> {
 }
 
 // Whether two nodes have been in the same tree all the time since then. `one` and `other` are the paths to its root.
-priv fn Document.were_together(document: Document, one: Vec<NodeId>, other: Vec<NodeId>, since: u64) -> bool {
+priv fn Document.were_together(document: Document, one: Vec<NodeId>, other: Vec<NodeId>, since: u32) -> bool {
   let one_len = one.len()
   let other_len = other.len()
   let common: u64 = 0

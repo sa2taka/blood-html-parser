@@ -15,8 +15,8 @@ fn after_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     return false
   }
 
-  if token is .Text(text) && is_all_whitespace(text) {
-    insert_text(mut parser, text)
+  if token is .Text { is_whitespace: true } {
+    insert_text(mut parser)
     return false
   }
 
@@ -29,20 +29,20 @@ fn after_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     return again
   }
 
-  if token is .StartTag { name, attrs, .. } && name == .Body {
-    insert_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && name == .Body {
+    insert_element(mut parser, name)
     parser.frameset_ok = false
     parser.mode = .InBody
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name == .Frameset {
-    insert_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && name == .Frameset {
+    insert_element(mut parser, name)
     parser.mode = .InFrameset
     return false
   }
 
-  insert_element(mut parser, .Body, [])
+  insert_implied_element(mut parser, .Body)
   parser.frameset_ok = true
   parser.mode = .InBody
   true

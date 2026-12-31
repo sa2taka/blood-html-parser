@@ -52,8 +52,9 @@ priv fn ShadowRootOptions.names(options: ShadowRootOptions) -> str {
 
 // In reverse, so that the first child is popped first.
 priv fn push_children(mut rest: Vec<(NodeId, u64)>, document: Document, id: NodeId, depth: u64) {
-  let children = document.children(id)
-  for i in 0..children.len() {
-    rest.push((children[children.len() - 1 - i], depth))
+  let next = document.last_child(id)
+  while next is .Some(child) {
+    rest.push((child, depth))
+    next = document.previous_sibling(child)
   }
 }

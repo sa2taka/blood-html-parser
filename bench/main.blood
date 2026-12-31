@@ -18,7 +18,7 @@ pub fn main()
   let parse_ns = fastest(
     { =>
       let (document, _) = html_parser.parse(src)
-      document.children(document.root()).len
+      if document.first_child(document.root()).is_some() { 1 } else { 0 }
     },
   )
 

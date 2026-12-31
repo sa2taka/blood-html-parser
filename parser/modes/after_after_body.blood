@@ -8,7 +8,7 @@ fn after_after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> b
       insert_comment_into(mut parser, root, token)
       false
     },
-    .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
+    .Text { is_whitespace: true } => in_body(mut parser, token),
     .StartTag { name, .. } if name == .Html => in_body(mut parser, token),
     .Doctype { .. } => in_body(mut parser, token),
     .EOF => false,

@@ -1,8 +1,8 @@
 namespace html_parser.parser
 
 fn in_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  if token is .StartTag { name, attrs, .. } && name == .Template {
-    open_template(mut parser, attrs)
+  if token is .StartTag { name, .. } && name == .Template {
+    open_template(mut parser)
     return false
   }
 
@@ -25,23 +25,23 @@ fn in_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     return false
   }
 
-  if token is .Text(text) && is_all_whitespace(text) {
-    insert_text(mut parser, text)
+  if token is .Text { is_whitespace: true } {
+    insert_text(mut parser)
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name.is_void_in_head() {
-    insert_void_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && name.is_void_in_head() {
+    insert_void_element(mut parser, name)
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && (name.is_raw_text_in_head() || (name == .Noscript && parser.scripting)) {
-    insert_raw_text_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && (name.is_raw_text_in_head() || (name == .Noscript && parser.scripting)) {
+    insert_raw_text_element(mut parser, name)
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name == .Noscript {
-    insert_element(mut parser, name, attrs)
+  if token is .StartTag { name, .. } && name == .Noscript {
+    insert_element(mut parser, name)
     parser.mode = .InHeadNoscript
     return false
   }

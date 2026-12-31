@@ -1,4 +1,4 @@
-namespace html_parser.html5lib
+namespace html_parser.conformance.html5lib
 
 // `encoding` is in lowercase.
 struct EncodingCase { page: Vec<u8>, encoding: str }

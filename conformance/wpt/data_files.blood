@@ -1,7 +1,7 @@
-namespace html_parser.wpt
+namespace html_parser.conformance.wpt
 
 // See README.md for where the files come from.
-const DATA_DIR: str = "wpt/data"
+const DATA_DIR: str = "conformance/wpt/data"
 
 fn data_files() -> Vec<str>
   needs { std.sys.Fs }

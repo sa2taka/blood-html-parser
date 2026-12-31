@@ -1,7 +1,7 @@
-namespace html_parser.html5lib
+namespace html_parser.conformance.html5lib
 
 // Runs the shared tests of HTML tokenizers and of encodings, and prints how many pass in each file. Start it from the root of the repository.
-//   blood run html_parser.html5lib.main
+//   blood run html_parser.conformance.html5lib.main
 pub fn main()
   needs { std.sys.Fs, std.sys.Stdio }
   fails { std.sys.IoError, std.Malformed, std.json.Bad }

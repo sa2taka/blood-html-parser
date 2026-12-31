@@ -7,7 +7,7 @@
 リポジトリの一番上のフォルダで実行します。
 
 ```bash
-blood run html_parser.wpt.main
+blood run html_parser.conformance.wpt.main
 ```
 
 ファイルごとの結果と、一致しなかったテストの「期待する木」と「実際の木」が出ます。

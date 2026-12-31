@@ -7,7 +7,7 @@
 リポジトリの一番上のフォルダで実行します。
 
 ```bash
-blood run html_parser.html5lib.main
+blood run html_parser.conformance.html5lib.main
 ```
 
 ファイルごとの結果と、一致しなかったテストの「期待するトークン」と「実際のトークン」が出ます。`blood test` でも同じテストを流します。

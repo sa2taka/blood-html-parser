@@ -1,4 +1,4 @@
-namespace html_parser.wpt
+namespace html_parser.conformance.wpt
 
 // One test of a .dat file.
 struct TestCase {

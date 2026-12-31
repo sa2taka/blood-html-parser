@@ -1,4 +1,4 @@
-namespace html_parser.html5lib
+namespace html_parser.conformance.html5lib
 
 // Reads a token such as ["StartTag", "p", {"class": "a"}].
 fn expected_token(value: std.json.Value, is_escaped: bool) -> html_parser.Token {

@@ -1,4 +1,4 @@
-namespace html_parser.wpt
+namespace html_parser.conformance.wpt
 
 test ".datファイルを読む" {
   let cases = read_cases(
@@ -20,7 +20,7 @@ test ".datファイルを読む" {
   assert cases[1].expected == ""
 }
 
-// When this fails, `blood run html_parser.wpt.main` shows the trees.
+// When this fails, `blood run html_parser.conformance.wpt.main` shows the trees.
 test "共通テストの木が一致し、エラーの有無も合う" {
   let failed: Vec<str> = []
   let total: u64 = 0

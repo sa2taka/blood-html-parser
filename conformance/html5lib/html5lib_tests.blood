@@ -1,4 +1,4 @@
-namespace html_parser.html5lib
+namespace html_parser.conformance.html5lib
 
 test "行と桁を数える" {
   assert line_and_column("ab", 1) == (1, 2)
@@ -12,7 +12,7 @@ test "\\uXXXXを文字に戻す" {
   assert unescape("\\uD800") == .None
 }
 
-// When this fails, `blood run html_parser.html5lib.main` shows the tokens.
+// When this fails, `blood run html_parser.conformance.html5lib.main` shows the tokens.
 test "トークナイザの共通テストが一致する" {
   let failed: Vec<str> = []
   let total: u64 = 0

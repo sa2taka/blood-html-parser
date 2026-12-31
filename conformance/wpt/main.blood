@@ -1,7 +1,7 @@
-namespace html_parser.wpt
+namespace html_parser.conformance.wpt
 
 // Runs the shared tests of HTML parsers, and prints how many pass in each file. Start it from the root of the repository.
-//   blood run html_parser.wpt.main
+//   blood run html_parser.conformance.wpt.main
 pub fn main()
   needs { std.sys.Fs, std.sys.Stdio }
   fails { std.sys.IoError, std.Malformed }

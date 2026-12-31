@@ -1,4 +1,4 @@
-namespace html_parser.wpt
+namespace html_parser.conformance.wpt
 
 // The settings of `scripting` to run the test with. The ones for either are run with both.
 fn scripting_modes(test_case: TestCase) -> Vec<bool> {

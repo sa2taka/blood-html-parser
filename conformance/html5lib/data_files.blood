@@ -1,7 +1,7 @@
-namespace html_parser.html5lib
+namespace html_parser.conformance.html5lib
 
 // See README.md for where the files come from.
-const DATA_DIR: str = "html5lib/data"
+const DATA_DIR: str = "conformance/html5lib/data"
 
 fn data_files() -> Vec<str>
   needs { std.sys.Fs }

@@ -1,56 +1,21 @@
 namespace html_parser.tokenizer
 
 // After two or more hyphens in a comment.
-pub fn comment_end(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
+fn comment_end(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
+  if c == '>' {
+    tokenizer.switch_to(.Data { at: pos + 1 })
+    // Only the last two hyphens belong to the closing `-->`.
+    return .Some(.Comment(html_parser.text.source_text_without_nul(src[at..pos - 2], at, mut errors)))
+  }
 
   // `<!--` inside a comment does not nest, and only `<!-->` closes the comment without an error.
-  let is_nested = c != '>' && follows(str, pos, at, "<!--")
-  let nested_error: Option<html_parser.ParseError> = if is_nested {
-    .Some(html_parser.ParseError { kind: .NestedComment, at: pos })
-  } else {
-    .None
+  if follows(src, pos, at, "<!--") { errors.push(html_parser.ParseError { kind: .NestedComment, at: pos }) }
+  match c {
+    '-' => tokenizer.switch_to(.CommentEnd { at: at }),
+    '!' => tokenizer.switch_to(.CommentEndBang { at: at }),
+    _ => tokenizer.reconsume_in(.Comment { at: at }),
   }
-
-  // Only the last two hyphens belong to the closing `-->`.
-  if c == '>' {
-    let errors: Vec<html_parser.ParseError> = []
-    let text = html_parser.text.source_text_without_nul(str[at..pos - 2], at, mut errors)
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .Some(html_parser.Token.Comment { value: move text }),
-      error: .None,
-      inner_errors: move errors,
-    }
-  }
-
-  if c == '-' {
-    return StepResult {
-      next: State.CommentEnd { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: nested_error,
-    }
-  }
-
-  if c == '!' {
-    return StepResult {
-      next: State.CommentEndBang { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: nested_error,
-    }
-  }
-
-  return StepResult {
-    next: State.Comment { at: at },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: nested_error,
-  }
+  .None
 }

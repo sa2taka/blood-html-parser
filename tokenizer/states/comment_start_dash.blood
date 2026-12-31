@@ -1,35 +1,11 @@
 namespace html_parser.tokenizer
 
 // After `<!---`.
-pub fn comment_start_dash(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
-  if c == '-' {
-    return StepResult {
-      next: State.CommentEnd { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+fn comment_start_dash(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  match src[tokenizer.pos] {
+    '-' => tokenizer.switch_to(.CommentEnd { at: at }),
+    '>' => return tokenizer.close_empty_comment(mut errors),
+    _ => tokenizer.reconsume_in(.Comment { at: at }),
   }
-
-  // <!--->
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .Some(html_parser.Token.Comment { value: "" }),
-      error: .Some(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: pos }),
-    }
-  }
-
-  return StepResult {
-    next: State.Comment { at: at },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  .None
 }

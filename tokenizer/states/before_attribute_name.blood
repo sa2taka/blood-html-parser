@@ -1,49 +1,18 @@
 namespace html_parser.tokenizer
 
-pub fn before_attribute_name(
-  str: [u8],
-  pos: u64,
-  at: u64,
-  move tag_draft: Option<TagDraft>,
-) -> StepResult
-{
-  let c = str[pos]
+fn before_attribute_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
   if html_parser.text.is_whitespace(c) {
-    return StepResult {
-      next: State.BeforeAttributeName { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+    tokenizer.switch_to(.BeforeAttributeName)
+  } else if c == '/' || c == '>' {
+    tokenizer.reconsume_in(.AfterAttributeName)
+  } else if c == '=' {
+    // With no name before it, '=' is the first character of the name.
+    errors.push(html_parser.ParseError { kind: .UnexpectedEqualsSignBeforeAttributeName, at: pos })
+    tokenizer.switch_to(.AttributeName { at: pos })
+  } else {
+    tokenizer.reconsume_in(.AttributeName { at: pos })
   }
-
-  if c == '/' || c == '>' {
-    return StepResult {
-      next: State.AfterAttributeName { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: true,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  // With no name before it, '=' is the first character of the name.
-  if c == '=' {
-    return StepResult {
-      next: State.AttributeName { at: pos },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .Some(html_parser.ParseError { kind: .UnexpectedEqualsSignBeforeAttributeName, at: pos }),
-    }
-  }
-
-  return StepResult {
-    next: State.AttributeName { at: pos },
-    tag_draft: move tag_draft,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  .None
 }

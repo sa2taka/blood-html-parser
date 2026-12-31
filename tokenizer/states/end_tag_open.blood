@@ -1,34 +1,17 @@
 namespace html_parser.tokenizer
 
-pub fn end_tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
+fn end_tag_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
   if is_ascii_alpha(c) {
-    return StepResult {
-      next: State.TagName { at: pos, is_end_tag: true },
-      tag_draft: .None,
-      is_reconsume: true,
-      token: .None,
-      error: .None,
-    }
+    tokenizer.reconsume_in(.TagName { at: pos, is_end_tag: true })
+  } else if c == '>' {
+    // `</>` is nothing at all.
+    errors.push(html_parser.ParseError { kind: .MissingEndTagName, at: pos })
+    tokenizer.switch_to(.Data { at: pos + 1 })
+  } else {
+    errors.push(html_parser.ParseError { kind: .InvalidFirstCharacterOfTagName, at: pos })
+    tokenizer.reconsume_in(.BogusComment { at: pos })
   }
-
-  // `</>` is nothing at all.
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .Some(html_parser.ParseError { kind: .MissingEndTagName, at: pos }),
-    }
-  }
-
-  return StepResult {
-    next: State.BogusComment { at: pos },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .Some(html_parser.ParseError { kind: .InvalidFirstCharacterOfTagName, at: pos }),
-  }
+  .None
 }

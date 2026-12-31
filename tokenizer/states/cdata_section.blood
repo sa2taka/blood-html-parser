@@ -1,24 +1,15 @@
 namespace html_parser.tokenizer
 
 // Inside <![CDATA[ ]]>, where everything is text and nothing is a tag or a character reference.
-pub fn cdata_section(str: [u8], pos: u64, at: u64) -> StepResult {
+fn cdata_section(mut tokenizer: Tokenizer, src: [u8], at: u64) -> Option<html_parser.Token> {
+  if !tokenizer.skip_to(src, '>') { return .None }
+  let pos = tokenizer.pos
   // Looks back from the '>', so that one state is enough. In `]]]>`, the first ']' is text.
-  if str[pos] == '>' && pos >= at + 2 && str[pos - 1] == ']' && str[pos - 2] == ']' {
-    let text_end = pos - 2
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: if at < text_end { .Some(html_parser.Token.Text { value: html_parser.text.source_text(str[at..text_end]) }) } else { .None },
-      error: .None,
-    }
+  if pos < at + 2 || src[pos - 1] != ']' || src[pos - 2] != ']' {
+    tokenizer.switch_to(.CdataSection { at: at })
+    return .None
   }
-
-  return StepResult {
-    next: State.CdataSection { at: at },
-    tag_draft: .None,
-    is_reconsume: false,
-    token: .None,
-    error: .None,
-  }
+  tokenizer.switch_to(.Data { at: pos + 1 })
+  let end = pos - 2
+  if at < end { .Some(.Text(html_parser.text.source_text(src[at..end]))) } else { .None }
 }

@@ -1,81 +1,49 @@
 namespace html_parser.tokenizer
 
-fn new_tag(raw_name: [u8], at: u64, is_end_tag: bool, mut errors: Vec<html_parser.ParseError>) -> Option<TagDraft> {
-  .Some(TagDraft { name: html_parser.text.read_name(raw_name, at, mut errors), is_end_tag: is_end_tag, attrs: [] })
+// The tag that is being read.
+struct Tag {
+  name: str = "",
+  is_end_tag: bool = false,
+  attrs: Vec<html_parser.Attr> = [],
+  // Whether the attribute that is being read is there already. The first one wins.
+  is_duplicate: bool = false,
 }
 
-// The current attribute is always the last one of the current tag.
-fn set_current_attr_value(
-  move tag_draft: Option<TagDraft>,
-  raw_value: [u8],
-  at: u64,
-  mut errors: Vec<html_parser.ParseError>,
-) -> Option<TagDraft>
+fn Tokenizer.start_tag(mut tokenizer: Tokenizer, move name: str, is_end_tag: bool) {
+  tokenizer.tag = Tag { name: move name, is_end_tag: is_end_tag }
+}
+
+// The name of an attribute has just ended at `tokenizer.pos`.
+fn Tokenizer.add_attr(mut tokenizer: Tokenizer, move name: str, mut errors: Vec<html_parser.ParseError>) {
+  tokenizer.tag.is_duplicate = tokenizer.tag.attrs.any({ attr => attr.name == name })
+  if tokenizer.tag.is_duplicate {
+    errors.push(html_parser.ParseError { kind: .DuplicateAttribute, at: tokenizer.pos })
+  } else {
+    tokenizer.tag.attrs.push(html_parser.Attr { name: move name, value: "" })
+  }
+}
+
+// The current attribute is the last one, unless it is a duplicate.
+fn Tokenizer.set_attr_value(mut tokenizer: Tokenizer, raw_value: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) {
+  let value = html_parser.text.replace_nul(html_parser.character_reference.decode(raw_value, at, true, mut errors))
+  if tokenizer.tag.is_duplicate { return }
+  let last = tokenizer.tag.attrs.len() - 1
+  tokenizer.tag.attrs[last].value = move value
+}
+
+// The current character is the '>' of the tag.
+fn Tokenizer.finish_tag(mut tokenizer: Tokenizer, is_self_closing: bool, mut errors: Vec<html_parser.ParseError>) -> Option<
+  html_parser.Token,
+>
 {
-  match move tag_draft {
-    .Some(draft) => {
-      let next_draft = move draft
-      next_draft.attrs[next_draft.attrs.len() - 1].value = html_parser.text.replace_nul(
-        html_parser.character_reference.decode(raw_value, at, true, mut errors),
-      )
-      .Some(move next_draft)
-    },
-    .None => .None,
+  let at = tokenizer.pos
+  tokenizer.switch_to(.Data { at: at + 1 })
+  let name = std.mem.take(mut tokenizer.tag.name)
+  let attrs = std.mem.take(mut tokenizer.tag.attrs)
+  if !tokenizer.tag.is_end_tag {
+    return .Some(.StartTag { name: move name, attrs: move attrs, is_self_closing: is_self_closing })
   }
-}
-
-fn duplicate_attr_error(
-  tag_draft: Option<TagDraft>,
-  attr_name: str,
-  at: u64,
-) -> Option<html_parser.ParseError>
-{
-  match tag_draft {
-    .Some(draft) => if draft.attrs.any({ x => x.name == attr_name }) {
-      .Some(html_parser.ParseError { kind: .DuplicateAttribute, at: at })
-    } else {
-      .None
-    },
-    .None => .None,
-  }
-}
-
-// Attributes of an end tag are dropped when it is emitted.
-fn end_tag_attrs_error(
-  tag_draft: Option<TagDraft>,
-  at: u64,
-) -> Option<html_parser.ParseError>
-{
-  match tag_draft {
-    .Some(draft) => if draft.is_end_tag && draft.attrs.len() > 0 {
-      .Some(html_parser.ParseError { kind: .EndTagWithAttributes, at: at })
-    } else {
-      .None
-    },
-    .None => .None,
-  }
-}
-
-// The first attribute wins.
-fn remove_duplicate_attrs(move attrs: Vec<html_parser.Attr>) -> Vec<html_parser.Attr> {
-  let unique: Vec<html_parser.Attr> = []
-  for attr in move attrs {
-    if !unique.any({ x => x.name == attr.name }) {
-      unique.push(move attr)
-    }
-  }
-  unique
-}
-
-fn emit_current_tag(move tag_draft: Option<TagDraft>, is_self_closing: bool) -> Option<html_parser.Token> {
-  match move tag_draft {
-    .Some(TagDraft { name, is_end_tag, attrs }) => .Some(
-      if is_end_tag {
-        html_parser.Token.EndTag { name: move name }
-      } else {
-        html_parser.Token.StartTag { name: move name, attrs: remove_duplicate_attrs(move attrs), is_self_closing: is_self_closing }
-      },
-    ),
-    .None => .None,
-  }
+  // An end tag has no attributes, so they are dropped.
+  if attrs.len() > 0 { errors.push(html_parser.ParseError { kind: .EndTagWithAttributes, at: at }) }
+  .Some(.EndTag { name: move name })
 }

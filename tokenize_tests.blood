@@ -663,3 +663,9 @@ test "制御文字がどこにあっても見つける" {
     )
   }
 }
+
+test "閉じないタグの最後の属性が重複している" {
+  let (tokens, errors) = tokenize("<a b=1 b")
+  assert_tokens(tokens, [.EOF])
+  assert [error.kind.code() for error in errors] == ["duplicate-attribute", "eof-in-tag"]
+}

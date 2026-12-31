@@ -1,58 +1,25 @@
 namespace html_parser.tokenizer
 
-pub fn attribute_value_unquoted(
-  str: [u8],
-  pos: u64,
-  at: u64,
-  move tag_draft: Option<TagDraft>,
-) -> StepResult
+fn attribute_value_unquoted(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
+  html_parser.Token,
+>
 {
-  let c = str[pos]
-
-  if html_parser.text.is_whitespace(c) {
-    let errors: Vec<html_parser.ParseError> = []
-    return StepResult {
-      next: State.BeforeAttributeName { at: at },
-      tag_draft: set_current_attr_value(move tag_draft, str[at..pos], at, mut errors),
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-      inner_errors: move errors,
-    }
-  }
-
+  if !tokenizer.skip_to_any(src, UNQUOTED_VALUE_STOPS) { return .None }
+  let end = tokenizer.pos
+  let c = src[end]
   if c == '>' {
-    let errors: Vec<html_parser.ParseError> = []
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      tag_error: end_tag_attrs_error(tag_draft, pos),
-      token: emit_current_tag(
-        set_current_attr_value(move tag_draft, str[at..pos], at, mut errors),
-        false,
-      ),
-      error: .None,
-      inner_errors: move errors,
-    }
+    tokenizer.set_attr_value(src[at..end], at, mut errors)
+    return tokenizer.finish_tag(false, mut errors)
   }
-
-  // The character stays part of the value.
-  if c == '"' || c == '\'' || c == '<' || c == '=' || c == '`' {
-    return StepResult {
-      next: State.AttributeValueUnquoted { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .Some(html_parser.ParseError { kind: .UnexpectedCharacterInUnquotedAttributeValue, at: pos }),
-    }
+  if html_parser.text.is_whitespace(c) {
+    tokenizer.set_attr_value(src[at..end], at, mut errors)
+    tokenizer.switch_to(.BeforeAttributeName)
+  } else {
+    // It stays part of the value.
+    errors.push(html_parser.ParseError { kind: .UnexpectedCharacterInUnquotedAttributeValue, at: end })
+    tokenizer.switch_to(.AttributeValueUnquoted { at: at })
   }
-
-  return StepResult {
-    next: State.AttributeValueUnquoted { at: at },
-    tag_draft: move tag_draft,
-    is_reconsume: false,
-    token: .None,
-    error: .None,
-  }
+  .None
 }
+
+priv const UNQUOTED_VALUE_STOPS: std.bytes.ByteSet = std.bytes.ByteSet.of(b" \t\n\r\x0c>\"'<=`")

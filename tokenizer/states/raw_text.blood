@@ -1,18 +1,26 @@
 namespace html_parser.tokenizer
 
 // The content of an element such as <title> or <script>. Everything up to its end tag is text.
-pub fn raw_text(str: [u8], pos: u64, at: u64, escape: ScriptEscape, element: RawTextElement) -> StepResult {
-  let next_escape = if element.kind == .Script { update_script_escape(str, pos, at, escape) } else { escape }
-  return StepResult {
-    // No end tag ends the text while it is Double.
-    next: if str[pos] == '<' && escape != .Double {
-      State.RawTextLessThan { at: at, escape: next_escape }
-    } else {
-      State.RawText { at: at, escape: next_escape }
-    },
-    tag_draft: .None,
-    is_reconsume: false,
-    token: .None,
-    error: .None,
+fn raw_text(mut tokenizer: Tokenizer, src: [u8], at: u64, escape: ScriptEscape) -> Option<html_parser.Token> {
+  let is_script = tokenizer.raw_text.kind == .Script
+  if !is_script {
+    if !tokenizer.skip_to(src, '<') { return .None }
+  } else if escape == .None {
+    // The '-' may be the one of `<!--`. After that, more characters matter, and each of them is looked at.
+    if !tokenizer.skip_to_any(src, SCRIPT_STOPS) { return .None }
   }
+
+  let pos = tokenizer.pos
+  let next_escape = if is_script { update_script_escape(src, pos, at, escape) } else { escape }
+  // No end tag ends the text while it is Double.
+  tokenizer.switch_to(
+    if src[pos] == '<' && escape != .Double {
+      .RawTextLessThan { at: at, escape: next_escape }
+    } else {
+      .RawText { at: at, escape: next_escape }
+    },
+  )
+  .None
 }
+
+priv const SCRIPT_STOPS: std.bytes.ByteSet = std.bytes.ByteSet.of(b"<-")

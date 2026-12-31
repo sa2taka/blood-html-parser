@@ -1,28 +1,13 @@
 namespace html_parser.tokenizer
 
 // `at` and `name_end` are the range of the name.
-pub fn after_doctype_name(str: [u8], pos: u64, at: u64, name_end: u64) -> StepResult {
-  let c = str[pos]
-
+fn after_doctype_name(mut tokenizer: Tokenizer, src: [u8], at: u64, name_end: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
+  html_parser.Token,
+>
+{
   // '>' closes a DOCTYPE even inside a quoted identifier.
-  if c == '>' {
-    let errors: Vec<html_parser.ParseError> = []
-    let token = doctype_token(str, at, name_end, pos, mut errors)
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .Some(move token),
-      error: .None,
-      inner_errors: move errors,
-    }
-  }
-
-  return StepResult {
-    next: State.AfterDoctypeName { at: at, name_end: name_end },
-    tag_draft: .None,
-    is_reconsume: false,
-    token: .None,
-    error: .None,
-  }
+  if !tokenizer.skip_to(src, '>') { return .None }
+  let end = tokenizer.pos
+  tokenizer.switch_to(.Data { at: end + 1 })
+  .Some(doctype_token(src, at, name_end, end, mut errors))
 }

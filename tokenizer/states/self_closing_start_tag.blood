@@ -1,29 +1,13 @@
 namespace html_parser.tokenizer
 
-pub fn self_closing_start_tag(str: [u8], pos: u64, at: u64, move tag_draft: Option<TagDraft>) -> StepResult {
-  let c = str[pos]
-
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      // The slash means nothing in an end tag, such as </br/>.
-      error: if tag_draft is .Some(draft) && draft.is_end_tag {
-        .Some(html_parser.ParseError { kind: .EndTagWithTrailingSolidus, at: pos })
-      } else {
-        .None
-      },
-      tag_error: end_tag_attrs_error(tag_draft, pos),
-      token: emit_current_tag(move tag_draft, true),
-    }
+fn self_closing_start_tag(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  if src[pos] == '>' {
+    // The slash means nothing in an end tag, such as </br/>.
+    if tokenizer.tag.is_end_tag { errors.push(html_parser.ParseError { kind: .EndTagWithTrailingSolidus, at: pos }) }
+    return tokenizer.finish_tag(true, mut errors)
   }
-
-  return StepResult {
-    next: State.BeforeAttributeName { at: at },
-    tag_draft: tag_draft,
-    is_reconsume: true,
-    token: .None,
-    error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.UnexpectedSolidusInTag, at: pos }),
-  }
+  errors.push(html_parser.ParseError { kind: .UnexpectedSolidusInTag, at: pos })
+  tokenizer.reconsume_in(.BeforeAttributeName)
+  .None
 }

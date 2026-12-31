@@ -1,27 +1,9 @@
 namespace html_parser.tokenizer
 
-pub fn data(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-  if c == '<' {
-    let errors: Vec<html_parser.ParseError> = []
-    let text = html_parser.character_reference.decode(str[at..pos], at, false, mut errors)
-    return StepResult {
-      next: State.TagOpen { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: if at < pos {
-        .Some(html_parser.Token.Text { value: move text })
-      } else { .None },
-      error: .None,
-      inner_errors: move errors,
-    }
-  }
-
-  return StepResult {
-    next: State.Data { at: at },
-    tag_draft: .None,
-    is_reconsume: false,
-    token: .None,
-    error: .None,
-  }
+fn data(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  if !tokenizer.skip_to(src, '<') { return .None }
+  let end = tokenizer.pos
+  tokenizer.switch_to(.TagOpen)
+  if at == end { return .None }
+  .Some(.Text(html_parser.character_reference.decode(src[at..end], at, false, mut errors)))
 }

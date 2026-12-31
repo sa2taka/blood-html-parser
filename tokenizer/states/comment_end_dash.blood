@@ -1,24 +1,11 @@
 namespace html_parser.tokenizer
 
 // After one hyphen in a comment.
-pub fn comment_end_dash(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
-  if c == '-' {
-    return StepResult {
-      next: State.CommentEnd { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+fn comment_end_dash(mut tokenizer: Tokenizer, src: [u8], at: u64) -> Option<html_parser.Token> {
+  if src[tokenizer.pos] == '-' {
+    tokenizer.switch_to(.CommentEnd { at: at })
+  } else {
+    tokenizer.reconsume_in(.Comment { at: at })
   }
-
-  return StepResult {
-    next: State.Comment { at: at },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  .None
 }

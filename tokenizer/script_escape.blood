@@ -29,6 +29,5 @@ fn update_script_escape(str: [u8], pos: u64, at: u64, escape: ScriptEscape) -> S
 fn follows(str: [u8], pos: u64, at: u64, text: str) -> bool {
   if pos < at + text.len { return false }
   let start = pos - text.len
-  // The first character is enough to skip nearly every other place.
-  str[start] == text.byte(0) && html_parser.text.ascii_lower_name(str[start..pos]) == text
+  html_parser.text.is_name(str[start..pos], text)
 }

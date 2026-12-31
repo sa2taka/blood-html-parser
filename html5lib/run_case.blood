@@ -16,7 +16,7 @@ fn run_case(test_case: TestCase, state: str) -> Outcome {
   for value in test_case.output { expected_tokens.push(expected_token(value, test_case.double_escaped)) }
   expected_tokens.push(.EOF)
 
-  let tokenizer = html_parser.Tokenizer.new()
+  let tokenizer = html_parser.tokenizer.Tokenizer.new()
   // Nothing but the parser reads CDATA from the beginning, so it is opened here.
   let prefix = if state == "CDATA section state" { "<![CDATA[" } else { "" }
   match state {
@@ -28,7 +28,7 @@ fn run_case(test_case: TestCase, state: str) -> Outcome {
     _ => {},
   }
   let full_src = "$prefix$src"
-  let (tokens, errors) = html_parser.read_tokens(move tokenizer, full_src)
+  let (tokens, errors) = html_parser.tokenizer.read_tokens(move tokenizer, full_src)
 
   let found_errors: Vec<TestError> = []
   for error in errors {

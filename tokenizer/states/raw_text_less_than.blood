@@ -1,0 +1,22 @@
+namespace html_parser.tokenizer
+
+// After `<` in raw text. `at` stays where the text began, so that nothing is lost when this is not the end tag.
+pub fn raw_text_less_than(str: [u8], pos: u64, at: u64, escape: ScriptEscape) -> StepResult {
+  if str[pos] == '/' {
+    return StepResult {
+      next: State.RawTextEndTag { at: at, name_at: pos + 1, escape: escape },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  return StepResult {
+    next: State.RawText { at: at, escape: escape },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

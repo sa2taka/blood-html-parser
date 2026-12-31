@@ -53,7 +53,7 @@ priv fn parser_for(options: ParseOptions) -> Parser {
 }
 
 fn read_tokens(mut parser: Parser, src: [u8]) {
-  parser.errors = html_parser.util.input_stream_errors(src)
+  parser.errors = html_parser.tokenizer.input_stream_errors(src)
 
   // One token at a time, because the parser can change how the tokenizer reads what follows.
   loop {
@@ -84,7 +84,7 @@ fn finish(move initial: Parser) -> (html_parser.dom.Document, Vec<html_parser.Pa
   update_all_outdated(mut parser)
 
   let Parser { document, errors, .. } = move parser
-  html_parser.sort_errors(mut errors)
+  html_parser.tokenizer.sort_errors(mut errors)
   (move document, move errors)
 }
 

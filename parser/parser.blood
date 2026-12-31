@@ -41,7 +41,7 @@ struct Parser {
   token_at: u64,
   // How many errors there were before it, including the ones of the tokenizer.
   token_errors_from: u64,
-  tokenizer: html_parser.Tokenizer,
+  tokenizer: html_parser.tokenizer.Tokenizer,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
@@ -83,7 +83,7 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     declared_encoding: .None,
     token_at: 0,
     token_errors_from: 0,
-    tokenizer: html_parser.Tokenizer.new(),
+    tokenizer: html_parser.tokenizer.Tokenizer.new(),
     mode: .Initial,
     original_mode: .None,
     template_modes: [],

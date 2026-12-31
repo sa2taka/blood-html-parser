@@ -1,0 +1,65 @@
+namespace html_parser.tokenizer
+
+// Reads all of a processing instruction, such as `<?x y?>`. The first '>' always ends it, as in a DOCTYPE.
+// `raw` is everything after the first '?', and `at` is where it begins.
+fn processing_instruction_token(
+  raw: [u8],
+  at: u64,
+  is_eof: bool,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<html_parser.Token>
+{
+  let len = target_len(raw)
+  let target = std.text.from_utf8_lossy(raw[0..len])
+
+  // Like an unclosed tag, it is dropped.
+  if is_eof && len == raw.len() {
+    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at + raw.len() })
+    return .None
+  }
+
+  let problem: Option<html_parser.ParseErrorKind> = if len == 0 {
+    .Some(.InvalidFirstCharacterOfProcessingInstructionTarget)
+  } else if len < raw.len() && raw[len] != '?' && !html_parser.util.is_whitespace(raw[len]) {
+    .Some(.InvalidProcessingInstructionTarget)
+  } else if is_for_xml(target) {
+    .Some(.DisallowedProcessingInstructionTarget)
+  } else {
+    .None
+  }
+  if problem is .Some(kind) {
+    errors.push(html_parser.ParseError { kind: kind, at: at + len })
+    return .Some(.Comment("?${html_parser.util.source_text_without_nul(raw, at, mut errors)}"))
+  }
+
+  if is_eof {
+    errors.push(html_parser.ParseError { kind: .EofInProcessingInstruction, at: at + raw.len() })
+    return .None
+  }
+
+  let start = len
+  while start < raw.len() && html_parser.util.is_whitespace(raw[start]) { start += 1 }
+  // The '?' of `?>` is left out, but it is not needed.
+  let end = if start < raw.len() && raw[raw.len() - 1] == '?' { raw.len() - 1 } else { raw.len() }
+  .Some(
+    .ProcessingInstruction { target: move target, data: html_parser.util.source_text_without_nul(raw[start..end], at + start, mut errors) },
+  )
+}
+
+// The target is the name just after `<?`. 0 if there is none.
+priv fn target_len(raw: [u8]) -> u64 {
+  if raw.len() == 0 || !(is_ascii_alpha(raw[0]) || raw[0] == '_') { return 0 }
+  let len: u64 = 1
+  while len < raw.len() && is_target_character(raw[len]) { len += 1 }
+  len
+}
+
+priv fn is_target_character(c: u8) -> bool {
+  is_ascii_alpha(c) || (c >= '0' && c <= '9') || c == '-' || c == '_'
+}
+
+// XHTML pages often begin with `<?xml version="1.0"?>`. In HTML this has always been a comment.
+priv fn is_for_xml(target: str) -> bool {
+  let lower = std.text.ascii_lower_str(target)
+  lower == "xml" || lower == "xml-stylesheet"
+}

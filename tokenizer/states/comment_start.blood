@@ -1,0 +1,35 @@
+namespace html_parser.tokenizer
+
+// After `<!--`. `at` is the start of the comment text in all the comment states.
+pub fn comment_start(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  if c == '-' {
+    return StepResult {
+      next: State.CommentStartDash { at: at },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // <!-->
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .Some(html_parser.Token.Comment { value: "" }),
+      error: .Some(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: pos }),
+    }
+  }
+
+  return StepResult {
+    next: State.Comment { at: at },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

@@ -1,0 +1,180 @@
+namespace html_parser.tokenizer
+
+pub fn eof(state: State, src: [u8], tag_draft: Option<TagDraft>, element: RawTextElement) -> StepResult {
+  match state {
+    State.Data { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let text = html_parser.character_reference.decode(src[at..], at, false, mut errors)
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: move text }) } else { .None },
+        error: .None,
+        inner_errors: move errors,
+      }
+    },
+    State.RawText { at, escape } | State.RawTextLessThan { at, escape } | State.RawTextEndTag { at, escape, .. } => {
+      eof_in_raw_text(state, src, at, escape, element.kind)
+    },
+    State.CdataSection { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: if at < src.len() { .Some(html_parser.Token.Text { value: html_parser.util.source_text(src[at..]) }) } else { .None },
+        error: .Some(html_parser.ParseError { kind: .EofInCdata, at: src.len() }),
+      }
+    },
+    // Leaving the attribute name state checks for a duplicate, even at EOF.
+    State.AttributeName { at } => {
+      let attr_name = html_parser.util.ascii_lower_name(src[at..])
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() },
+        ),
+        tag_error: duplicate_attr_error(tag_draft, attr_name, src.len()),
+      }
+    },
+    State.TagName { at, .. }
+    | State.BeforeAttributeName { at }
+    | State.AfterAttributeName { at }
+    | State.BeforeAttributeValue { at }
+    | State.AttributeValueSingleQuoted { at }
+    | State.AttributeValueDoubleQuoted { at }
+    | State.AttributeValueUnquoted { at }
+    | State.AfterAttributeValueQuoted { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(
+          html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() },
+        ),
+      }
+    },
+    // No tag comes after all, so `<` and `</` are just text.
+    State.TagOpen { at } => eof_before_tag_name(state, "<", src.len()),
+    State.EndTagOpen { at } => eof_before_tag_name(state, "</", src.len()),
+    State.SelfClosingStartTag { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .None,
+        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.EofInTag, at: src.len() }),
+      }
+    },
+    // The error was already reported when the bogus comment was opened.
+    State.BogusComment { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let text = html_parser.util.source_text_without_nul(src[at..], at, mut errors)
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Comment { value: move text }),
+        error: .None,
+        inner_errors: move errors,
+      }
+    },
+    State.ProcessingInstruction { at } => {
+      let errors: Vec<html_parser.ParseError> = []
+      let token = processing_instruction_token(src[at..], at, true, mut errors)
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: move token,
+        error: .None,
+        inner_errors: move errors,
+      }
+    },
+    // Same as any other bogus comment, but the error is not reported yet.
+    State.MarkupDeclarationOpen { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Comment { value: html_parser.util.source_text(src[at..]) }),
+        error: .Some(html_parser.ParseError { kind: html_parser.ParseErrorKind.IncorrectlyOpenedComment, at: at }),
+      }
+    },
+    State.CommentStart { at } | State.Comment { at } => eof_in_comment(state, src, at, 0),
+    State.CommentStartDash { at } | State.CommentEndDash { at } => eof_in_comment(state, src, at, 1),
+    State.CommentEnd { at } => eof_in_comment(state, src, at, 2),
+    State.CommentEndBang { at } => eof_in_comment(state, src, at, 3),
+    State.Doctype { at } | State.BeforeDoctypeName { at } => {
+      return StepResult {
+        next: state,
+        tag_draft: .None,
+        is_reconsume: false,
+        token: .Some(html_parser.Token.Doctype { name: .None, force_quirks: true }),
+        error: .Some(html_parser.ParseError { kind: .EofInDoctype, at: src.len() }),
+      }
+    },
+    State.DoctypeName { at } => eof_in_doctype(state, src, at, src.len()),
+    State.AfterDoctypeName { at, name_end } => eof_in_doctype(state, src, at, name_end),
+  }
+}
+
+fn eof_in_raw_text(state: State, src: [u8], at: u64, escape: ScriptEscape, kind: RawTextKind) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let token = raw_text_token(src[at..], at, kind, mut errors)
+  if escape != .None {
+    errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: src.len() })
+  }
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: move token,
+    error: .None,
+    inner_errors: move errors,
+  }
+}
+
+fn eof_before_tag_name(state: State, text: str, at: u64) -> StepResult {
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(html_parser.Token.Text { value: text.clone() }),
+    error: .Some(html_parser.ParseError { kind: .EofBeforeTagName, at: at }),
+  }
+}
+
+// Unlike a tag, an unclosed comment is emitted.
+// `closing_len` is the length of what was read as the beginning of the closing `-->` or `--!>`.
+fn eof_in_comment(state: State, src: [u8], at: u64, closing_len: u64) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let text = html_parser.util.source_text_without_nul(src[at..src.len() - closing_len], at, mut errors)
+  errors.push(html_parser.ParseError { kind: .EofInComment, at: src.len() })
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(html_parser.Token.Comment { value: move text }),
+    error: .None,
+    inner_errors: move errors,
+  }
+}
+
+// An unclosed DOCTYPE is emitted too.
+fn eof_in_doctype(state: State, src: [u8], at: u64, name_end: u64) -> StepResult {
+  let errors: Vec<html_parser.ParseError> = []
+  let token = doctype_token(src, at, name_end, src.len(), mut errors)
+  StepResult {
+    next: state,
+    tag_draft: .None,
+    is_reconsume: false,
+    token: .Some(move token),
+    error: .None,
+    inner_errors: move errors,
+  }
+}

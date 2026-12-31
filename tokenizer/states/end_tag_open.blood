@@ -1,0 +1,34 @@
+namespace html_parser.tokenizer
+
+pub fn end_tag_open(str: [u8], pos: u64, at: u64) -> StepResult {
+  let c = str[pos]
+
+  if is_ascii_alpha(c) {
+    return StepResult {
+      next: State.TagName { at: pos, is_end_tag: true },
+      tag_draft: .None,
+      is_reconsume: true,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  // `</>` is nothing at all.
+  if c == '>' {
+    return StepResult {
+      next: State.Data { at: pos + 1 },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .Some(html_parser.ParseError { kind: .MissingEndTagName, at: pos }),
+    }
+  }
+
+  return StepResult {
+    next: State.BogusComment { at: pos },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .Some(html_parser.ParseError { kind: .InvalidFirstCharacterOfTagName, at: pos }),
+  }
+}

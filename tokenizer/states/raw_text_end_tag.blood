@@ -1,0 +1,39 @@
+namespace html_parser.tokenizer
+
+// After `</` in raw text. Only the end tag of `element` ends the text.
+pub fn raw_text_end_tag(str: [u8], pos: u64, at: u64, name_at: u64, escape: ScriptEscape, element: RawTextElement) -> StepResult {
+  let c = str[pos]
+
+  if is_ascii_alpha(c) {
+    return StepResult {
+      next: State.RawTextEndTag { at: at, name_at: name_at, escape: escape },
+      tag_draft: .None,
+      is_reconsume: false,
+      token: .None,
+      error: .None,
+    }
+  }
+
+  let is_name_end = html_parser.util.is_whitespace(c) || c == '/' || c == '>'
+  if is_name_end && name_at < pos && html_parser.util.ascii_lower_name(str[name_at..pos]) == element.name {
+    // Emits the text before `</`. The tag name state then finishes the tag as usual.
+    let text_end = name_at - 2
+    let errors: Vec<html_parser.ParseError> = []
+    return StepResult {
+      next: State.TagName { at: name_at, is_end_tag: true },
+      tag_draft: .None,
+      is_reconsume: true,
+      token: raw_text_token(str[at..text_end], at, element.kind, mut errors),
+      error: .None,
+      inner_errors: move errors,
+    }
+  }
+
+  return StepResult {
+    next: State.RawText { at: at, escape: escape },
+    tag_draft: .None,
+    is_reconsume: true,
+    token: .None,
+    error: .None,
+  }
+}

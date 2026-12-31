@@ -11,7 +11,7 @@ pub fn main()
 
   let tokenize_ns = fastest(
     { =>
-      let (tokens, _) = html_parser.tokenize(src)
+      let (tokens, _) = html_parser.tokenizer.tokenize(src)
       tokens.len()
     },
   )

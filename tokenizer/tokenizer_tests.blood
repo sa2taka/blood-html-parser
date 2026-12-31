@@ -1,0 +1,632 @@
+namespace html_parser.tokenizer
+
+priv fn t_attr(name: str, value: str) -> html_parser.Attr {
+  html_parser.Attr { name: name.clone(), value: value.clone() }
+}
+
+priv fn t_start(name: str, move attrs: Vec<html_parser.Attr>) -> html_parser.Token {
+  .StartTag { name: name.clone(), attrs: move attrs, is_self_closing: false }
+}
+
+priv fn t_self_closing(name: str, move attrs: Vec<html_parser.Attr>) -> html_parser.Token {
+  .StartTag { name: name.clone(), attrs: move attrs, is_self_closing: true }
+}
+
+priv fn t_doctype(name: str, force_quirks: bool) -> html_parser.Token {
+  .Doctype { name: .Some(name.clone()), force_quirks: force_quirks }
+}
+
+priv fn t_doctype_ids(public_id: Option<str>, system_id: Option<str>, force_quirks: bool) -> html_parser.Token {
+  .Doctype { name: .Some("html"), public_id: public_id.clone(), system_id: system_id.clone(), force_quirks: force_quirks }
+}
+
+priv fn assert_tokens(left: Vec<html_parser.Token>, right: Vec<html_parser.Token>)
+  needs { std.test.Asserts }
+{
+  std.test.assert_msg(left == right, "\nleft:  $left\nright: $right")
+}
+
+priv fn tokenize_raw_text(kind: RawTextKind, name: str, src: [u8]) -> Vec<html_parser.Token> {
+  let tokenizer = Tokenizer.new()
+  tokenizer.read_raw_text(kind, name)
+  let tokens: Vec<html_parser.Token> = []
+  let errors: Vec<html_parser.ParseError> = []
+  loop {
+    let token = tokenizer.next(src, mut errors)
+    let is_eof = token is .EOF
+    tokens.push(move token)
+    if is_eof { break }
+  }
+  tokens
+}
+
+test "テキストだけ" {
+  let (tokens, errors) = tokenize("hi")
+  assert_tokens(tokens, [.Text("hi"), .EOF])
+  assert errors.is_empty()
+}
+
+test "空のTextを出さない" {
+  let (tokens, errors) = tokenize("<p>")
+  assert_tokens(tokens, [t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "EOFでTextを出す" {
+  let (tokens, errors) = tokenize("<title>hi")
+  for t in tokens {
+    dbg("$t")
+  }
+  assert_tokens(tokens, [t_start("title", []), .Text("hi"), .EOF])
+  assert errors.is_empty()
+}
+
+test "タグの前でTextを出す" {
+  let (tokens, errors) = tokenize("hi<p>")
+  assert_tokens(tokens, [.Text("hi"), t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "開始タグとテキストと終了タグ" {
+  let (tokens, errors) = tokenize("<p>hi</p>")
+  assert_tokens(tokens, [t_start("p", []), .Text("hi"), .EndTag("p"), .EOF])
+  assert errors.is_empty()
+}
+
+test "終了タグのあとのテキスト" {
+  let (tokens, errors) = tokenize("a<b>c</b>d")
+  assert_tokens(tokens, [.Text("a"), t_start("b", []), .Text("c"), .EndTag("b"), .Text("d"), .EOF])
+  assert errors.is_empty()
+}
+
+test "大文字のタグ名は小文字になる" {
+  let (tokens, errors) = tokenize("<P>")
+  assert_tokens(tokens, [t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "タグでない < は文字として残る" {
+  let (tokens, errors) = tokenize("a < b")
+  assert_tokens(tokens, [.Text("a < b"), .EOF])
+  assert errors.len() == 1
+}
+
+test "タグ名の後の空白" {
+  let (tokens, errors) = tokenize("<p  >")
+  assert_tokens(tokens, [t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "値なしの属性は空文字" {
+  let (tokens, errors) = tokenize("<p a>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "二重引用符の値" {
+  let (tokens, errors) = tokenize(r#"<p A="B">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "B")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "値の中の > でタグが終わらない" {
+  let (tokens, errors) = tokenize(r#"<p a="x>y">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "x>y")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "2つの属性と日本語の値" {
+  let (tokens, errors) = tokenize(r#"<p a="b" c="こんにちは">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b"), t_attr("c", "こんにちは")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "前のタグの属性が残らない" {
+  let (tokens, errors) = tokenize(r#"<p a="b"><i>"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), t_start("i", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "属性の間に空白がない" {
+  let (tokens, errors) = tokenize(r#"<p a="b"c="d">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b"), t_attr("c", "d")]), .EOF])
+  assert errors.len() == 1
+}
+
+test "値の途中で終わったらタグを捨てる" {
+  let (tokens, errors) = tokenize(r#"<p a="b"#)
+  assert_tokens(tokens, [.EOF])
+  assert errors.len() == 1
+}
+
+test "単引用符の値" {
+  let (tokens, errors) = tokenize(r#"<p a='x"y'>"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "x\"y")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "引用符なしの値" {
+  let (tokens, errors) = tokenize("<p a=b c=d>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b"), t_attr("c", "d")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "引用符なしの値では / も値になる" {
+  let (tokens, errors) = tokenize("<a href=/x/>")
+  assert_tokens(tokens, [t_start("a", [t_attr("href", "/x/")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "= の前後の空白" {
+  let (tokens, errors) = tokenize(r#"<p a = "b">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "値なしの属性が続く" {
+  let (tokens, errors) = tokenize("<p a b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", ""), t_attr("b", "")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "= の後に値がない" {
+  let (tokens, errors) = tokenize("<p a=>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "")]), .EOF])
+  assert errors.len() == 1
+}
+
+test "同じ名前の属性は最初を残す" {
+  let (tokens, errors) = tokenize(r#"<p a="1" A="2">"#)
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "1")]), .EOF])
+  assert errors.len() == 1
+}
+
+test "自己終了タグ" {
+  let (tokens, errors) = tokenize("<br/>")
+  assert_tokens(tokens, [t_self_closing("br", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "空白や属性の後の自己終了" {
+  let (tokens, errors) = tokenize(r#"<br /><br a/><br a="b"/>"#)
+  assert_tokens(tokens, [t_self_closing("br", []), t_self_closing("br", [t_attr("a", "")]), t_self_closing("br", [t_attr("a", "b")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "自己終了が次のタグに残らない" {
+  let (tokens, errors) = tokenize("<br/><p>")
+  assert_tokens(tokens, [t_self_closing("br", []), t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "/ の後が > でなければ無視する" {
+  let (tokens, errors) = tokenize("<p/a>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "")]), .EOF])
+  assert errors.len() == 1
+}
+
+test "終了タグの / は無視する" {
+  let (tokens, errors) = tokenize("</p/>")
+  assert_tokens(tokens, [.EndTag("p"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメント" {
+  let (tokens, errors) = tokenize("a<!-- hi -->b")
+  assert_tokens(tokens, [.Text("a"), .Comment(" hi "), .Text("b"), .EOF])
+  assert errors.is_empty()
+}
+
+test "空のコメント" {
+  let (tokens, errors) = tokenize("<!---->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.is_empty()
+}
+
+test "コメントの中のタグとハイフン" {
+  let (tokens, errors) = tokenize("<!--<p>a-b--c-->")
+  assert_tokens(tokens, [.Comment("<p>a-b--c"), .EOF])
+  assert errors.is_empty()
+}
+
+test "閉じのハイフンが多いコメント" {
+  let (tokens, errors) = tokenize("<!--a--->")
+  assert_tokens(tokens, [.Comment("a-"), .EOF])
+  assert errors.is_empty()
+}
+
+test "早すぎるコメントの閉じ" {
+  let (tokens, errors) = tokenize("<!-->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.len() == 1
+}
+
+test "早すぎるコメントの閉じ ハイフン3つ" {
+  let (tokens, errors) = tokenize("<!--->")
+  assert_tokens(tokens, [.Comment(""), .EOF])
+  assert errors.len() == 1
+}
+
+test "閉じないコメントは捨てずに出す" {
+  let (tokens, errors) = tokenize("<!--a")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "閉じかけのコメントはハイフンを含めない" {
+  let (tokens, errors) = tokenize("<!--a--")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメントもどき !" {
+  let (tokens, errors) = tokenize("<!x>")
+  assert_tokens(tokens, [.Comment("x"), .EOF])
+  assert errors.len() == 1
+}
+
+test "コメントもどき ハイフン1つ" {
+  let (tokens, errors) = tokenize("<!-x>")
+  assert_tokens(tokens, [.Comment("-x"), .EOF])
+  assert errors.len() == 1
+}
+
+test "処理命令" {
+  let (tokens, errors) = tokenize("<?x><?X-1 a b??>")
+  assert_tokens(
+    tokens,
+    [.ProcessingInstruction { target: "x", data: "" }, .ProcessingInstruction { target: "X-1", data: "a b?" }, .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "処理命令になりきれないものはコメント" {
+  let (tokens, errors) = tokenize("<?><?1><?x:y><?xml version='1.0'?>")
+  assert_tokens(tokens, [.Comment("?"), .Comment("?1"), .Comment("?x:y"), .Comment("?xml version='1.0'?"), .EOF])
+  assert errors.len() == 4
+}
+
+test "閉じない処理命令は捨てる" {
+  let (tokens, errors) = tokenize("a<?x y")
+  assert_tokens(tokens, [.Text("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html><p>")
+  assert_tokens(tokens, [t_doctype("html", false), t_start("p", []), .EOF])
+  assert errors.is_empty()
+}
+
+test "DOCTYPEは大文字小文字を区別しない" {
+  let (tokens, errors) = tokenize("<!docTYPE HTML >")
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.is_empty()
+}
+
+test "名前のないDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE>")
+  assert_tokens(tokens, [.Doctype { name: .None, force_quirks: true }, .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPEの後に空白がない" {
+  let (tokens, errors) = tokenize("<!DOCTYPEhtml>")
+  assert_tokens(tokens, [t_doctype("html", false), .EOF])
+  assert errors.len() == 1
+}
+
+test "古いDOCTYPEの識別子を読む" {
+  let (tokens, errors) = tokenize(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN">"#)
+  assert_tokens(tokens, [t_doctype_ids(.Some("-//W3C//DTD HTML 4.01//EN"), .None, false), .EOF])
+  assert errors.is_empty()
+}
+
+test "DOCTYPEの識別子は2つまで書ける" {
+  let (tokens, errors) = tokenize(r#"<!DOCTYPE html public "a'b" 'C"d' >"#)
+  assert_tokens(tokens, [t_doctype_ids(.Some("a'b"), .Some("C\"d"), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "SYSTEMだけのDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html SYSTEM 'about:legacy-compat'>")
+  assert_tokens(tokens, [t_doctype_ids(.None, .Some("about:legacy-compat"), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "空の識別子はないのとは違う" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC '' \"\">")
+  assert_tokens(tokens, [t_doctype_ids(.Some(""), .Some(""), false), .EOF])
+  assert errors.is_empty()
+}
+
+test "識別子の前に空白がなくても読む" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC'a''b'>")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .Some("b"), false), .EOF])
+  assert errors.len() == 2
+}
+
+test "識別子の引用符の中でもDOCTYPEは終わる" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC 'a>b'>")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .None, true), .Text("b'>"), .EOF])
+  assert errors.len() == 1
+}
+
+test "識別子のないPUBLICやSYSTEM" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC><!DOCTYPE html SYSTEM a>")
+  assert_tokens(tokens, [t_doctype("html", true), t_doctype("html", true), .EOF])
+  assert errors.len() == 2
+}
+
+test "DOCTYPEの名前の後の余計な文字" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html foo 'a'><!DOCTYPE html SYSTEM 'a' foo>")
+  assert_tokens(tokens, [t_doctype("html", true), t_doctype_ids(.None, .Some("a"), false), .EOF])
+  assert errors.len() == 2
+}
+
+test "識別子の途中で終わったDOCTYPE" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html PUBLIC 'a' 'b")
+  assert_tokens(tokens, [t_doctype_ids(.Some("a"), .Some("b"), true), .EOF])
+  assert errors.len() == 1
+}
+
+test "途中で終わったDOCTYPEも出す" {
+  let (tokens, errors) = tokenize("<!DOCTYPE html")
+  assert_tokens(tokens, [t_doctype("html", true), .EOF])
+  assert errors.len() == 1
+}
+
+test "DOCTYPEになりきれないものはコメント" {
+  let (tokens, errors) = tokenize("<!doc>")
+  assert_tokens(tokens, [.Comment("doc"), .EOF])
+  assert errors.len() == 1
+}
+
+test "raw textの中のタグは文字" {
+  let tokens = tokenize_raw_text(.Script, "script", "if (a<b) x()</script>c")
+  assert_tokens(tokens, [.Text("if (a<b) x()"), .EndTag("script"), .Text("c"), .EOF])
+}
+
+test "raw textは同じ名前の終了タグだけで終わる" {
+  let tokens = tokenize_raw_text(.Rcdata, "title", "a</b></titles></ title></TITLE >b")
+  assert_tokens(tokens, [.Text("a</b></titles></ title>"), .EndTag("title"), .Text("b"), .EOF])
+}
+
+test "空のraw textはTextを出さない" {
+  let tokens = tokenize_raw_text(.Rcdata, "title", "</title>")
+  assert_tokens(tokens, [.EndTag("title"), .EOF])
+}
+
+test "閉じないraw textは終了タグの書きかけも文字" {
+  let tokens = tokenize_raw_text(.RawText, "style", "a</style")
+  assert_tokens(tokens, [.Text("a</style"), .EOF])
+}
+
+test "テキストの中の文字参照" {
+  let (tokens, errors) = tokenize("a&#60;b>c<p>&#38;")
+  assert_tokens(tokens, [.Text("a<b>c"), t_start("p", []), .Text("&"), .EOF])
+  assert errors.is_empty()
+}
+
+test "文字参照のエラーの位置は文字参照のすぐ後" {
+  let (_, errors) = tokenize("a&#60 &#x;<p>&#0;")
+  assert errors.len() == 3
+  assert errors[0].at == 5 && errors[1].at == 9 && errors[2].at == 17
+}
+
+test "属性値の中の文字参照" {
+  let (tokens, errors) = tokenize("<a b=\"1&amp;2\" c='&#60;' d=&gt; e=&lt;>")
+  assert_tokens(tokens, [t_start("a", [t_attr("b", "1&2"), t_attr("c", "<"), t_attr("d", ">"), t_attr("e", "<")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "属性値ではセミコロンのない名前の後が = か英数字なら文字参照にしない" {
+  let (tokens, errors) = tokenize("<a b='?x=1&copy=2&notit;&copy'>&copy=2")
+  assert_tokens(tokens, [t_start("a", [t_attr("b", "?x=1&copy=2&notit;©")]), .Text("©=2"), .EOF])
+  assert errors.len() == 2
+}
+
+test "CDATAは許された場所でだけ文字になる" {
+  let (tokens, errors) = tokenize("<![CDATA[a]]>")
+  assert_tokens(tokens, [.Comment("[CDATA[a]]"), .EOF])
+  assert errors.len() == 1
+
+  let tokenizer = Tokenizer.new()
+  tokenizer.allows_cdata = true
+  let cdata_errors: Vec<html_parser.ParseError> = []
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("<b>&amp;]")
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
+  assert cdata_errors.is_empty()
+}
+
+test "末尾の < と </ は文字として残る" {
+  let (tokens, errors) = tokenize("a<")
+  assert_tokens(tokens, [.Text("a<"), .EOF])
+  assert errors.len() == 1
+
+  let (tokens, errors) = tokenize("a</")
+  assert_tokens(tokens, [.Text("a</"), .EOF])
+  assert errors.len() == 1
+}
+
+test "名前が英字で始まらない終了タグはコメント" {
+  let (tokens, errors) = tokenize("</ p></#>")
+  assert_tokens(tokens, [.Comment(" p"), .Comment("#"), .EOF])
+  assert errors.len() == 2
+}
+
+test "名前のない終了タグは捨てる" {
+  let (tokens, errors) = tokenize("a</>b")
+  assert_tokens(tokens, [.Text("ab"), .EOF])
+  assert errors.len() == 1
+}
+
+test "改行はすべてLFになる" {
+  let (tokens, errors) = tokenize("a\r\nb\rc\n\r\n<p\r\na='d\r\ne'\rb=f\r\n>")
+  assert_tokens(
+    tokens,
+    [.Text("a\nb\nc\n\n"), t_start("p", [t_attr("a", "d\ne"), t_attr("b", "f")]), .EOF],
+  )
+  assert errors.is_empty()
+}
+
+test "コメントやraw textの改行もLFになる" {
+  let (tokens, _) = tokenize("<!--a\r\nb--><!a\rb><!DOCTYPE html PUBLIC 'a\r\nb'>")
+  assert_tokens(tokens, [.Comment("a\nb"), .Comment("a\nb"), t_doctype_ids(.Some("a\nb"), .None, false), .EOF])
+  assert_tokens(tokenize_raw_text(.Script, "script", "a\r\nb</script>"), [.Text("a\nb"), .EndTag("script"), .EOF])
+}
+
+test "文字参照で書いたCRはそのまま残る" {
+  let (tokens, _) = tokenize("a&#13;\nb")
+  assert_tokens(tokens, [.Text("a\r\nb"), .EOF])
+}
+
+test "エラーの位置は改行をそろえる前の位置" {
+  let (_, errors) = tokenize("a\r\n</>")
+  assert errors[0].at == 5
+}
+
+test "改ページ文字も空白" {
+  let (tokens, errors) = tokenize("<p\u{c}a\u{c}=\u{c}b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b")]), .EOF])
+  assert errors.is_empty()
+}
+
+test "NULは本文のほかでは置き換える" {
+  let (tokens, errors) = tokenize("<p\u{0} a\u{0}='\u{0}'><!--\u{0}--><!\u{0}><?x \u{0}><!DOCTYPE \u{0}>")
+  assert_tokens(
+    tokens,
+    [
+      t_start("p\u{fffd}", [t_attr("a\u{fffd}", "\u{fffd}")]),
+      .Comment("\u{fffd}"),
+      .Comment("\u{fffd}"),
+      .ProcessingInstruction { target: "x", data: "\u{fffd}" },
+      t_doctype("\u{fffd}", false),
+      .EOF,
+    ],
+  )
+  // 7 for the characters, and 1 for the bogus comment
+  assert errors.len() == 8
+  assert_tokens(tokenize_raw_text(.Rcdata, "title", "\u{0}</title>"), [.Text("\u{fffd}"), .EndTag("title"), .EOF])
+}
+
+test "本文のNULはそのままパーサーに渡す" {
+  let (tokens, errors) = tokenize("a\u{0}b")
+  assert_tokens(tokens, [.Text("a\u{0}b"), .EOF])
+  assert errors.len() == 1
+  assert errors[0].at == 1
+}
+
+test "scriptのコメントの中ではscriptを入れ子にできる" {
+  assert_tokens(
+    tokenize_raw_text(.Script, "script", "<!--<script>a</script>b--></script>c"),
+    [.Text("<!--<script>a</script>b-->"), .EndTag("script"), .Text("c"), .EOF],
+  )
+  // Ends at the second one, even without -->
+  assert_tokens(
+    tokenize_raw_text(.Script, "script", "<!--<SCRIPT >a</script/>b</script>c"),
+    [.Text("<!--<SCRIPT >a</script/>b"), .EndTag("script"), .Text("c"), .EOF],
+  )
+}
+
+test "入れ子でなければscriptのコメントの中でも閉じる" {
+  assert_tokens(tokenize_raw_text(.Script, "script", "<!--a</script>"), [.Text("<!--a"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text(.Script, "script", "<!--<scripts></script>"), [.Text("<!--<scripts>"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text(.Script, "script", "<!--><script></script>"), [.Text("<!--><script>"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text(.Script, "script", "<!--<script>--></script>"), [.Text("<!--<script>-->"), .EndTag("script"), .EOF])
+  assert_tokens(tokenize_raw_text(.RawText, "style", "<!--<script></style>"), [.Text("<!--<script>"), .EndTag("style"), .EOF])
+}
+
+test "コメントは --!> でも閉じる" {
+  let (tokens, errors) = tokenize("<!--a--!>b")
+  assert_tokens(tokens, [.Comment("a"), .Text("b"), .EOF])
+  assert errors.len() == 1
+
+  let (tokens, errors) = tokenize("<!--a--!b--!-->")
+  assert_tokens(tokens, [.Comment("a--!b--!"), .EOF])
+  assert errors.is_empty()
+}
+
+test "閉じかけの --! もコメントに含めない" {
+  let (tokens, errors) = tokenize("<!--a--!")
+  assert_tokens(tokens, [.Comment("a"), .EOF])
+  assert errors.len() == 1
+}
+
+test "属性の名前の前の = は名前に入る" {
+  let (tokens, errors) = tokenize("<p =a><p ==b>")
+  assert_tokens(tokens, [t_start("p", [t_attr("=a", "")]), t_start("p", [t_attr("=", "b")]), .EOF])
+  assert errors.len() == 2
+}
+
+test "属性の名前の中の引用符と < は名前に入る" {
+  let (tokens, errors) = tokenize("<p a\"b><p '><p <>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a\"b", "")]), t_start("p", [t_attr("'", "")]), t_start("p", [t_attr("<", "")]), .EOF])
+  assert errors.len() == 3
+  assert errors.all({ x => x.kind == .UnexpectedCharacterInAttributeName })
+  assert errors[0].at == 4
+}
+
+test "引用符のない属性値の中の余計な文字" {
+  let (tokens, errors) = tokenize("<p a=b\"c>")
+  assert_tokens(tokens, [t_start("p", [t_attr("a", "b\"c")]), .EOF])
+  assert errors.len() == 1
+  assert errors[0].kind == .UnexpectedCharacterInUnquotedAttributeValue
+  assert errors[0].at == 6
+}
+
+test "コメントは入れ子にならない" {
+  let (tokens, errors) = tokenize("<!--a<!--b-->")
+  assert_tokens(tokens, [.Comment("a<!--b"), .EOF])
+  assert errors.len() == 1
+  assert errors[0].kind == .NestedComment
+  assert errors[0].at == 9
+
+  let (tokens, errors) = tokenize("<!--a<!-->")
+  assert_tokens(tokens, [.Comment("a<!"), .EOF])
+  assert errors.is_empty()
+}
+
+test "終了タグの / と属性は無視する" {
+  let (tokens, errors) = tokenize("</p a/>")
+  assert_tokens(tokens, [.EndTag { name: "p" }, .EOF])
+  assert errors.len() == 2
+  assert errors.any({ x => x.kind == .EndTagWithAttributes })
+  assert errors.any({ x => x.kind == .EndTagWithTrailingSolidus })
+}
+
+test "raw textの読み方は要素の名前では決まらない" {
+  assert_tokens(tokenize_raw_text(.Rcdata, "xmp", "&amp;</xmp>"), [.Text("&"), .EndTag("xmp"), .EOF])
+  assert_tokens(tokenize_raw_text(.RawText, "title", "&amp;</title>"), [.Text("&amp;"), .EndTag("title"), .EOF])
+}
+
+test "名前のないraw textは最後まで文字" {
+  assert_tokens(tokenize_raw_text(.RawText, "", "</a></></title>"), [.Text("</a></></title>"), .EOF])
+}
+
+test "ページにあるべきでない文字を報告する" {
+  let (tokens, errors) = tokenize("a\u{1}\u{7f}\u{85}\u{fdd0}\u{ffff}\u{1fffe}")
+  assert_tokens(tokens, [.Text("a\u{1}\u{7f}\u{85}\u{fdd0}\u{ffff}\u{1fffe}"), .EOF])
+  assert errors.len() == 6
+  assert errors[0].kind == .ControlCharacterInInputStream
+  assert errors[2].at == 3
+  assert errors[3].kind == .NoncharacterInInputStream
+  assert errors[5].at == 11
+
+  let (_, errors) = tokenize("\t\n\r \u{a0}\u{fffd}\u{1f600}あ")
+  assert errors.is_empty()
+}
+
+test "エラーは位置の順に並べる" {
+  let (_, errors) = tokenize("&#0; \u{1}</>")
+  assert errors.len() == 3
+  assert errors[0].kind == .NullCharacterReference
+  assert errors[1].kind == .ControlCharacterInInputStream
+  assert errors[2].kind == .MissingEndTagName
+}
+
+test "途中で終わったエラーの位置はファイルの最後" {
+  let (_, errors) = tokenize("a<p b='c")
+  assert errors.len() == 1
+  assert errors[0].at == 8
+}

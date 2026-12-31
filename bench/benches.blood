@@ -20,7 +20,7 @@ pub fn bench_tokenize_markup(mut b: std.perf.Bencher) -> u64 {
   b.set_bytes_per_iter(src.len())
   let count: u64 = 0
   while b.step() {
-    let (tokens, _) = html_parser.tokenize(src)
+    let (tokens, _) = html_parser.tokenizer.tokenize(src)
     count = count.wrapping_add(tokens.len())
   }
   count

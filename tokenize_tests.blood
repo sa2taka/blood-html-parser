@@ -630,3 +630,36 @@ test "途中で終わったエラーの位置はファイルの最後" {
   assert errors.len() == 1
   assert errors[0].at == 8
 }
+
+// The tokenizer looks at many bytes at a time, so an end can be anywhere among them.
+test "どんな長さの文字が続いても同じように読む" {
+  for len in 1..100 {
+    let run = "a".repeat(len)
+    let (tokens, errors) = tokenize("$run<$run a$run=\"$run\" b='$run' c=$run><!--$run--><!$run><?x $run></$run>$run")
+    assert_tokens(
+      tokens,
+      [
+        .Text(run.clone()),
+        t_start(run, [t_attr("a$run", run), t_attr("b", run), t_attr("c", run)]),
+        .Comment(run.clone()),
+        .Comment(run.clone()),
+        .ProcessingInstruction { target: "x", data: run.clone() },
+        .EndTag { name: run.clone() },
+        .Text(run.clone()),
+        .EOF,
+      ],
+    )
+    assert errors.len() == 1
+  }
+}
+
+test "制御文字がどこにあっても見つける" {
+  for at in 0..100 {
+    let (_, errors) = tokenize("${"あ".repeat(at)}\u{1}${"a".repeat(100 - at)}\u{fdd0}")
+    std.test.assert_eq(
+      "at $at",
+      [error.at for error in errors],
+      [at * 3, at * 3 + 101 - at],
+    )
+  }
+}

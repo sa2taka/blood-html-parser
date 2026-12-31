@@ -14,8 +14,10 @@ fn replace_nul(text: str) -> str {
 }
 
 fn report_nul(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) {
-  for i in 0..raw.len() {
-    if raw[i] == 0 { errors.push(html_parser.ParseError { kind: .UnexpectedNullCharacter, at: at + i }) }
+  let i = std.bytes.find_byte(raw, 0, raw.len, 0)
+  while i < raw.len() {
+    errors.push(html_parser.ParseError { kind: .UnexpectedNullCharacter, at: at + i })
+    i = std.bytes.find_byte(raw, i + 1, raw.len, 0)
   }
 }
 

@@ -2,15 +2,15 @@ namespace html_parser.tokenizer
 
 // The tag that is being read.
 struct Tag {
-  name: str = "",
+  name: html_parser.names.ElementName = .Other { id: 0 },
   is_end_tag: bool = false,
   attrs: Vec<html_parser.Attr> = [],
   // Whether the attribute that is being read is there already. The first one wins.
   is_duplicate: bool = false,
 }
 
-fn Tokenizer.start_tag(mut tokenizer: Tokenizer, move name: str, is_end_tag: bool) {
-  tokenizer.tag = Tag { name: move name, is_end_tag: is_end_tag }
+fn Tokenizer.start_tag(mut tokenizer: Tokenizer, name: html_parser.names.ElementName, is_end_tag: bool) {
+  tokenizer.tag = Tag { name: name, is_end_tag: is_end_tag }
 }
 
 // The name of an attribute has just ended at `tokenizer.pos`.
@@ -33,17 +33,17 @@ fn Tokenizer.set_attr_value(mut tokenizer: Tokenizer, raw_value: [u8], at: u64, 
 
 // The current character is the '>' of the tag.
 fn Tokenizer.finish_tag(mut tokenizer: Tokenizer, is_self_closing: bool, mut errors: Vec<html_parser.ParseError>) -> Option<
-  html_parser.Token,
+  Token,
 >
 {
   let at = tokenizer.pos
   tokenizer.switch_to(.Data { at: at + 1 })
-  let name = std.mem.take(mut tokenizer.tag.name)
+  let name = tokenizer.tag.name
   let attrs = std.mem.take(mut tokenizer.tag.attrs)
   if !tokenizer.tag.is_end_tag {
-    return .Some(.StartTag { name: move name, attrs: move attrs, is_self_closing: is_self_closing })
+    return .Some(.StartTag { name: name, attrs: move attrs, is_self_closing: is_self_closing })
   }
   // An end tag has no attributes, so they are dropped.
   if attrs.len() > 0 { errors.push(html_parser.ParseError { kind: .EndTagWithAttributes, at: at }) }
-  .Some(.EndTag { name: move name })
+  .Some(.EndTag { name: name })
 }

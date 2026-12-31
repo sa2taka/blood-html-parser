@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 // Inside an element such as <title>, whose content is only text. The tokenizer gives nothing but text and its end tag.
-fn text(mut parser: Parser, token: html_parser.Token) -> bool {
+fn text(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   if token is .Text(value) {
     insert_text(mut parser, value)
     return false

@@ -1,0 +1,316 @@
+namespace html_parser.names
+
+// Elements that contain blocks of content. Their end tags also close what is still open inside.
+fn ElementName.is_block(name: ElementName) -> bool {
+  match name {
+    .Address
+    | .Article
+    | .Aside
+    | .Blockquote
+    | .Button
+    | .Center
+    | .Details
+    | .Dialog
+    | .Dir
+    | .Div
+    | .Dl
+    | .Fieldset
+    | .Figcaption
+    | .Figure
+    | .Footer
+    | .Header
+    | .Hgroup
+    | .Listing
+    | .Main
+    | .Menu
+    | .Nav
+    | .Ol
+    | .Pre
+    | .Search
+    | .Section
+    | .Select
+    | .Summary
+    | .Ul
+    | .Dd
+    | .Dt
+    | .H1
+    | .H2
+    | .H3
+    | .H4
+    | .H5
+    | .H6
+    | .Applet
+    | .Marquee
+    | .Object
+    | .Form => true,
+    _ => false,
+  }
+}
+
+// Elements that cannot be inside <p>, so that their start tags close it.
+// <table> does too, but not in quirks mode.
+fn ElementName.closes_p(name: ElementName) -> bool {
+  match name {
+    .P | .Li | .Hr | .Plaintext | .Xmp => true,
+    .Button | .Select | .Applet | .Marquee | .Object => false,
+    _ => name.is_block(),
+  }
+}
+
+// Elements that other end tags close on their own.
+fn ElementName.has_implied_end(name: ElementName) -> bool {
+  match name {
+    .Dd | .Dt | .Li | .Optgroup | .Option | .P | .Rb | .Rp | .Rt | .Rtc => true,
+    _ => false,
+  }
+}
+
+// Elements that may still be open at the end of the page. Parts of a table are here too, but <table> is not.
+fn ElementName.can_stay_open(name: ElementName) -> bool {
+  match name {
+    .Body | .Html | .Tbody | .Td | .Tfoot | .Th | .Thead | .Tr => true,
+    _ => name.has_implied_end(),
+  }
+}
+
+fn ElementName.is_heading(name: ElementName) -> bool {
+  match name {
+    .H1 | .H2 | .H3 | .H4 | .H5 | .H6 => true,
+    _ => false,
+  }
+}
+
+// Elements that only change how their text looks.
+fn ElementName.is_formatting(name: ElementName) -> bool {
+  match name {
+    .A | .B | .Big | .Code | .Em | .Font | .I | .Nobr | .S | .Small | .Strike | .Strong | .Tt | .U => true,
+    _ => false,
+  }
+}
+
+// Elements that do not open closed formatting again around them. The text inside them does, so it ends up inside them.
+fn ElementName.leaves_formatting_closed(name: ElementName) -> bool {
+  match name {
+    .Xmp => false,
+    .Table | .Textarea | .Iframe | .Noembed | .Param | .Source | .Track | .Rb | .Rp | .Rt | .Rtc => true,
+    _ => name.closes_p() || name.is_void_in_head() || name.is_raw_text_in_head(),
+  }
+}
+
+// The elements of <head> that never have content.
+fn ElementName.is_void_in_head(name: ElementName) -> bool {
+  match name {
+    .Base | .Basefont | .Bgsound | .Link | .Meta => true,
+    _ => false,
+  }
+}
+
+// These go into <head> even when they come just after it.
+fn ElementName.is_allowed_in_head(name: ElementName) -> bool {
+  name == .Template || name.is_void_in_head() || name.is_raw_text_in_head()
+}
+
+fn ElementName.is_allowed_in_head_noscript(name: ElementName) -> bool {
+  match name {
+    .Basefont | .Bgsound | .Link | .Meta | .Noframes | .Style => true,
+    _ => false,
+  }
+}
+
+// The elements of <head> whose content is only text.
+fn ElementName.is_raw_text_in_head(name: ElementName) -> bool {
+  match name {
+    .Title | .Style | .Script | .Noframes => true,
+    _ => false,
+  }
+}
+
+// How to read the content of an element that has only text. None for the others.
+fn ElementName.raw_text_kind(name: ElementName) -> Option<html_parser.tokenizer.RawTextKind> {
+  match name {
+    .Title | .Textarea => .Some(.Rcdata),
+    .Script => .Some(.Script),
+    .Style | .Xmp | .Iframe | .Noembed | .Noframes => .Some(.RawText),
+    _ => .None,
+  }
+}
+
+// Elements that never have content. The name alone decides this: the slash of <br/> or <div/> changes nothing.
+fn ElementName.is_void(name: ElementName) -> bool {
+  match name {
+    .Area | .Br | .Embed | .Hr | .Img | .Input | .Keygen | .Param | .Source | .Track | .Wbr => true,
+    _ => name.is_void_in_head(),
+  }
+}
+
+// https://html.spec.whatwg.org/multipage/parsing.html#special
+fn ElementName.is_special(name: ElementName) -> bool {
+  match name {
+    .Address
+    | .Applet
+    | .Area
+    | .Article
+    | .Aside
+    | .Base
+    | .Basefont
+    | .Bgsound
+    | .Blockquote
+    | .Body
+    | .Br
+    | .Button
+    | .Caption
+    | .Center
+    | .Col
+    | .Colgroup
+    | .Dd
+    | .Details
+    | .Dir
+    | .Div
+    | .Dl
+    | .Dt
+    | .Embed
+    | .Fieldset
+    | .Figcaption
+    | .Figure
+    | .Footer
+    | .Form
+    | .Frame
+    | .Frameset
+    | .H1
+    | .H2
+    | .H3
+    | .H4
+    | .H5
+    | .H6
+    | .Head
+    | .Header
+    | .Hgroup
+    | .Hr
+    | .Html
+    | .Iframe
+    | .Img
+    | .Input
+    | .Keygen
+    | .Li
+    | .Link
+    | .Listing
+    | .Main
+    | .Marquee
+    | .Menu
+    | .Meta
+    | .Nav
+    | .Noembed
+    | .Noframes
+    | .Noscript
+    | .Object
+    | .Ol
+    | .P
+    | .Param
+    | .Plaintext
+    | .Pre
+    | .Script
+    | .Search
+    | .Section
+    | .Select
+    | .Source
+    | .Style
+    | .Summary
+    | .Table
+    | .Tbody
+    | .Td
+    | .Template
+    | .Textarea
+    | .Tfoot
+    | .Th
+    | .Thead
+    | .Title
+    | .Tr
+    | .Track
+    | .Ul
+    | .Wbr
+    | .Xmp => true,
+    _ => name.is_foreign_limit(),
+  }
+}
+
+// The elements of SVG and MathML that can have HTML inside. That HTML does not reach outside of them.
+fn ElementName.is_foreign_limit(name: ElementName) -> bool {
+  match name {
+    .MathMi | .MathMo | .MathMn | .MathMs | .MathMtext | .MathAnnotationXml | .SvgForeignObject | .SvgDesc | .SvgTitle => true,
+    _ => false,
+  }
+}
+
+// The elements that show something, or that only a <body> has. After one of them, <frameset> can no longer replace <body>.
+fn ElementName.rules_out_frameset(name: ElementName) -> bool {
+  match name {
+    .Applet
+    | .Area
+    | .Br
+    | .Button
+    | .Dd
+    | .Dt
+    | .Embed
+    | .Hr
+    | .Iframe
+    | .Image
+    | .Img
+    | .Input
+    | .Keygen
+    | .Li
+    | .Listing
+    | .Marquee
+    | .Object
+    | .Pre
+    | .Select
+    | .Table
+    | .Textarea
+    | .Wbr
+    | .Xmp => true,
+    _ => false,
+  }
+}
+
+// The parts of a table. They mean nothing outside of one.
+fn ElementName.is_table_part(name: ElementName) -> bool {
+  match name {
+    .Caption | .Col | .Colgroup | .Tbody | .Td | .Tfoot | .Th | .Thead | .Tr => true,
+    _ => false,
+  }
+}
+
+// Elements that cannot have text or other content directly inside them.
+fn ElementName.is_table_structure(name: ElementName) -> bool {
+  match name {
+    .Table | .Tbody | .Tfoot | .Thead | .Tr => true,
+    _ => false,
+  }
+}
+
+fn ElementName.is_table_structure_or_template(name: ElementName) -> bool {
+  name == .Template || name.is_table_structure()
+}
+
+fn ElementName.is_table_scope_limit(name: ElementName) -> bool {
+  name == .Html || name == .Table || name == .Template
+}
+
+fn ElementName.is_scope_limit(name: ElementName) -> bool {
+  match name {
+    .Applet | .Caption | .Html | .Table | .Td | .Th | .Marquee | .Object | .Select | .Template => true,
+    _ => name.is_foreign_limit(),
+  }
+}
+
+// The elements that belong to a <form>.
+fn ElementName.is_form_associated(name: ElementName) -> bool {
+  name.is_listed() || name == .Img
+}
+
+// The ones that can choose another <form> with their `form` attribute.
+fn ElementName.is_listed(name: ElementName) -> bool {
+  match name {
+    .Button | .Fieldset | .Input | .Object | .Output | .Select | .Textarea => true,
+    _ => false,
+  }
+}

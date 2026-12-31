@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn tag_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn tag_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   let c = src[pos]
   if is_ascii_alpha(c) {

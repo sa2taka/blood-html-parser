@@ -3,10 +3,10 @@ namespace html_parser.dom
 // The <form> that a control such as <input> is sent with. Most of the time, it is the one around it.
 // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-owner
 pub fn Document.form_owner(document: Document, id: NodeId) -> Option<NodeId> {
-  let .Element { name, ns: .Html, .. } = document.data(id) else { return .None }
-  if !is_form_associated(name) { return .None }
+  let name = document.element_name(id)
+  if !name.is_form_associated() { return .None }
   let path = document.path(id)
-  if is_listed(name) && document.attr(id, "form") is .Some(wanted) {
+  if name.is_listed() && document.attr(id, "form") is .Some(wanted) {
     let tree = path[path.len() - 1]
     if document.is_connected(tree) {
       let owner = document.find_by_id(tree, wanted)?
@@ -61,18 +61,5 @@ priv fn Document.is_connected(document: Document, tree: NodeId) -> bool {
 }
 
 priv fn Document.is_form(document: Document, id: NodeId) -> bool {
-  document.data(id) is .Element { name: "form", ns: .Html, .. }
-}
-
-// The elements that belong to a <form>.
-fn is_form_associated(name: str) -> bool {
-  is_listed(name) || name == "img"
-}
-
-// The ones that can choose another <form> with their `form` attribute.
-fn is_listed(name: str) -> bool {
-  match name {
-    "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea" => true,
-    _ => false,
-  }
+  document.element_name(id) == .Form
 }

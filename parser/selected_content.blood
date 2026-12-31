@@ -29,7 +29,7 @@ fn selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> Vec<html_par
   let rest: Vec<html_parser.dom.NodeId> = [node]
   while rest.try_pop() is .Some(next) {
     let name = element_name(parser, next)
-    if name == "option" || name == "selectedcontent" { parts.push(next) }
+    if name == .Option || name == .Selectedcontent { parts.push(next) }
     if parser.selection.is_used { push_children(mut rest, parser, next) }
   }
   parts
@@ -46,14 +46,14 @@ priv fn push_children(mut rest: Vec<html_parser.dom.NodeId>, parser: Parser, nod
 // The three steps of moving a node. Each one is done for all parts before the next one.
 
 fn after_removing(mut parser: Parser, part: html_parser.dom.NodeId) {
-  if element_name(parser, part) != "option" { return }
+  if element_name(parser, part) != .Option { return }
   for select in update_select_of(mut parser, part) {
     mark_outdated(mut parser, select)
   }
 }
 
 fn after_inserting(mut parser: Parser, part: html_parser.dom.NodeId) {
-  if element_name(parser, part) == "option" {
+  if element_name(parser, part) == .Option {
     let selects = update_select_of(mut parser, part)
     if selects.is_empty() || !is_in_document(parser, part) { return }
     for select in selects {
@@ -72,7 +72,7 @@ fn after_inserting(mut parser: Parser, part: html_parser.dom.NodeId) {
 }
 
 fn after_connecting(mut parser: Parser, part: html_parser.dom.NodeId) {
-  let is_option = element_name(parser, part) == "option"
+  let is_option = element_name(parser, part) == .Option
   let shown = if is_option { parser.selection.selects.get_cloned(part) } else { select_shown_by(parser, part) }
   let .Some(select) = shown else { return }
   if is_option && has_attr(parser, select, "multiple") { return }
@@ -82,12 +82,12 @@ fn after_connecting(mut parser: Parser, part: html_parser.dom.NodeId) {
 // An <option> is copied again once all of its content is there.
 fn after_closing(mut parser: Parser, element: html_parser.dom.NodeId) {
   match element_name(parser, element) {
-    "option" if parser.selection.selected.contains(element) => {
+    .Option if parser.selection.selected.contains(element) => {
       if parser.selection.selects.get_cloned(element) is .Some(select) && !has_attr(parser, select, "multiple") {
         update_copies(mut parser, select)
       }
     },
-    "select" if has_attr(parser, element, "multiple") => update_copies(mut parser, element),
+    .Select if has_attr(parser, element, "multiple") => update_copies(mut parser, element),
     _ => {},
   }
 }
@@ -165,9 +165,9 @@ priv fn copy_shadow_root(
 }
 
 // These would run or load something a second time. The content of a <template> does neither.
-priv fn is_never_copied(name: str) -> bool {
+priv fn is_never_copied(name: html_parser.names.ElementName) -> bool {
   match name {
-    "script" | "svg script" | "frame" | "iframe" | "embed" | "object" => true,
+    .Script | .SvgScript | .Frame | .Iframe | .Embed | .Object => true,
     _ => false,
   }
 }
@@ -243,8 +243,8 @@ priv fn options_of(parser: Parser, select: html_parser.dom.NodeId) -> Vec<html_p
   push_children(mut rest, parser, select)
   while rest.try_pop() is .Some(node) {
     match element_name(parser, node) {
-      "option" => if nearest_select(parser, node) == .Some(select) { options.push(node) },
-      "select" | "hr" | "datalist" | "selectedcontent" => {},
+      .Option => if nearest_select(parser, node) == .Some(select) { options.push(node) },
+      .Select | .Hr | .Datalist | .Selectedcontent => {},
       _ => push_children(mut rest, parser, node),
     }
   }
@@ -257,9 +257,9 @@ priv fn nearest_select(parser: Parser, option: html_parser.dom.NodeId) -> Option
   let node = option
   while parser.document.parent(node) is .Some(parent) {
     match element_name(parser, parent) {
-      "select" => return .Some(parent),
-      "datalist" | "hr" | "option" | "selectedcontent" => return .None,
-      "optgroup" => {
+      .Select => return .Some(parent),
+      .Datalist | .Hr | .Option | .Selectedcontent => return .None,
+      .Optgroup => {
         if is_in_optgroup { return .None }
         is_in_optgroup = true
       },
@@ -283,11 +283,11 @@ priv fn select_shown_by(parser: Parser, target: html_parser.dom.NodeId) -> Optio
   let node = target
   while parser.document.parent(node) is .Some(parent) {
     match element_name(parser, parent) {
-      "select" => {
+      .Select => {
         if select is .Some(_) { return .None }
         select = .Some(parent)
       },
-      "option" | "selectedcontent" => return .None,
+      .Option | .Selectedcontent => return .None,
       _ => {},
     }
     node = parent
@@ -301,8 +301,8 @@ priv fn is_disabled_option(parser: Parser, option: html_parser.dom.NodeId) -> bo
   let node = option
   while parser.document.parent(node) is .Some(parent) {
     match element_name(parser, parent) {
-      "select" | "hr" | "datalist" | "option" => return false,
-      "optgroup" => return has_attr(parser, parent, "disabled"),
+      .Select | .Hr | .Datalist | .Option => return false,
+      .Optgroup => return has_attr(parser, parent, "disabled"),
       _ => {},
     }
     node = parent

@@ -6,24 +6,23 @@ fn start_fragment(context: html_parser.FragmentContext) -> Parser {
 
   // Neither of these is in the document. <html> is there because the rules count on it always being open.
   let element = parser.document.create_element(context.name, context.ns, context.attrs.clone())
-  let html = parser.document.create_element("html", .Html, [])
+  let name = element_name(parser, element)
+  let html = create_element(mut parser, .Html, [])
   parser.context = .Some(element)
   parser.open_elements.push(html)
-  if context.name == "template" && context.ns == .Html { parser.template_modes.push(.InTemplate) }
+  if name == .Template { parser.template_modes.push(.InTemplate) }
   // Any element will do here. It only has to be one that is not open.
-  if context.is_in_form || (context.name == "form" && context.ns == .Html) { parser.form = .Some(element) }
+  if context.is_in_form || name == .Form { parser.form = .Some(element) }
 
   // The end tag of the element is not in the fragment, so nothing ends the text.
-  if context.ns == .Html {
-    if context.name == "plaintext" { parser.tokenizer.read_plaintext() }
-    if context.name == "noscript" && context.scripting { parser.tokenizer.read_raw_text(.RawText) }
-    if raw_text_kind(context.name) is .Some(kind) { parser.tokenizer.read_raw_text(kind) }
-  }
+  if name == .Plaintext { parser.tokenizer.read_plaintext() }
+  if name == .Noscript && context.scripting { parser.tokenizer.read_raw_text(.RawText) }
+  if name.raw_text_kind() is .Some(kind) { parser.tokenizer.read_raw_text(kind) }
 
   reset_mode(mut parser)
   parser
 }
 
-fn is_fragment_for(parser: Parser, name: str) -> bool {
+fn is_fragment_for(parser: Parser, name: html_parser.names.ElementName) -> bool {
   parser.context is .Some(context) && element_name(parser, context) == name
 }

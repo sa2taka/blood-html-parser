@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn before_attribute_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn before_attribute_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   let c = src[pos]
   if html_parser.text.is_whitespace(c) {

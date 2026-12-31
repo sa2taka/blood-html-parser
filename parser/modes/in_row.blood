@@ -1,28 +1,28 @@
 namespace html_parser.parser
 
 // Inside <tr>.
-fn in_row(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .StartTag { name, attrs, .. } if name == "td" || name == "th" => {
-      close_until(mut parser, ["tr"])
+    .StartTag { name, attrs, .. } if name == .Td || name == .Th => {
+      close_until(mut parser, [.Tr])
       insert_element(mut parser, name, attrs)
       push_marker(mut parser)
       parser.mode = .InCell
       false
     },
-    .EndTag { name } if name == "tr" => {
+    .EndTag { name } if name == .Tr => {
       leave_row(mut parser, token)
       false
     },
     // The next row or part, or the end of the table, closes this row.
-    .StartTag { name, .. } if is_table_part(name) => leave_row(mut parser, token),
-    .EndTag { name } if name == "table" => leave_row(mut parser, token),
-    .EndTag { name } if name == "tbody" || name == "tfoot" || name == "thead" => {
-      if has_in_table_scope(parser, name) { return has_in_table_scope(parser, "tr") && leave_row(mut parser, token) }
+    .StartTag { name, .. } if name.is_table_part() => leave_row(mut parser, token),
+    .EndTag { name } if name == .Table => leave_row(mut parser, token),
+    .EndTag { name } if name == .Tbody || name == .Tfoot || name == .Thead => {
+      if has_in_table_scope(parser, name) { return has_in_table_scope(parser, .Tr) && leave_row(mut parser, token) }
       report_unexpected(mut parser, token)
       false
     },
-    .EndTag { name } if is_table_part(name) => {
+    .EndTag { name } if name.is_table_part() => {
       report_unexpected(mut parser, token)
       false
     },
@@ -30,12 +30,12 @@ fn in_row(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 }
 
-fn leave_row(mut parser: Parser, token: html_parser.Token) -> bool {
-  if !has_in_table_scope(parser, "tr") {
+fn leave_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  if !has_in_table_scope(parser, .Tr) {
     report_unexpected(mut parser, token)
     return false
   }
-  close_element(mut parser, "tr")
+  close_element(mut parser, .Tr)
   parser.mode = .InTableBody
   true
 }

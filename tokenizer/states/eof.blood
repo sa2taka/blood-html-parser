@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // The source ended in the middle of `tokenizer.state`. What was read of a text or a comment is kept, but a tag is dropped.
-fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   match tokenizer.state {
     .Data { at } => {
       if at == src.len { return .None }
@@ -65,7 +65,7 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseErr
 }
 
 // `closing_len` is the length of what was read as the beginning of the closing `-->` or `--!>`.
-priv fn eof_in_comment(src: [u8], at: u64, closing_len: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+priv fn eof_in_comment(src: [u8], at: u64, closing_len: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let text = html_parser.text.source_text_without_nul(src[at..src.len - closing_len], at, mut errors)
   errors.push(html_parser.ParseError { kind: .EofInComment, at: src.len })
   .Some(.Comment(move text))

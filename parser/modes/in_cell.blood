@@ -1,9 +1,9 @@
 namespace html_parser.parser
 
 // Inside <td> or <th>, where anything that <body> can have may come.
-fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_cell(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .EndTag { name } if name == "td" || name == "th" => {
+    .EndTag { name } if name == .Td || name == .Th => {
       if has_in_table_scope(parser, name) {
         close_with_implied(mut parser, name)
         clear_to_marker(mut parser)
@@ -14,13 +14,13 @@ fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     // The next cell, row or part closes this cell.
-    .StartTag { name, .. } if is_table_part(name) => leave_cell(mut parser),
-    .EndTag { name } if name == "caption" || name == "col" || name == "colgroup" || name == "body" || name == "html" => {
+    .StartTag { name, .. } if name.is_table_part() => leave_cell(mut parser),
+    .EndTag { name } if name == .Caption || name == .Col || name == .Colgroup || name == .Body || name == .Html => {
       report_unexpected(mut parser, token)
       false
     },
     // Only the end tag of something that is really open closes this cell.
-    .EndTag { name } if name == "table" || is_table_part(name) => {
+    .EndTag { name } if name == .Table || name.is_table_part() => {
       if has_in_table_scope(parser, name) { return leave_cell(mut parser) }
       report_unexpected(mut parser, token)
       false
@@ -30,7 +30,7 @@ fn in_cell(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 fn leave_cell(mut parser: Parser) -> bool {
-  close_with_implied(mut parser, if has_in_table_scope(parser, "td") { "td" } else { "th" })
+  close_with_implied(mut parser, if has_in_table_scope(parser, .Td) { .Td } else { .Th })
   clear_to_marker(mut parser)
   parser.mode = .InRow
   true

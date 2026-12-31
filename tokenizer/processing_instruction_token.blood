@@ -7,7 +7,7 @@ fn processing_instruction_token(
   at: u64,
   is_eof: bool,
   mut errors: Vec<html_parser.ParseError>,
-) -> Option<html_parser.Token>
+) -> Option<Token>
 {
   let len = target_len(raw)
   let target = std.text.from_utf8_lossy(raw[0..len])

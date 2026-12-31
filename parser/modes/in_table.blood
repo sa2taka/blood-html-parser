@@ -1,9 +1,9 @@
 namespace html_parser.parser
 
 // Just inside <table>, where only parts of the table can come. The modes for its parts also use this for what they do not handle.
-fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(_) if is_table_structure_or_template(element_name(parser, current_node(parser))) => {
+    .Text(_) if element_name(parser, current_node(parser)).is_table_structure_or_template() => {
       parser.original_mode = .Some(parser.mode)
       parser.mode = .InTableText
       return true
@@ -11,7 +11,7 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .Doctype { .. } => report_unexpected(mut parser, token),
     .StartTag { name, attrs, .. } => return start_tag_in_table(mut parser, token, name, attrs),
-    .EndTag { name } if name == "table" => {
+    .EndTag { name } if name == .Table => {
       if has_in_table_scope(parser, name) {
         close_element(mut parser, name)
         reset_mode(mut parser)
@@ -19,8 +19,8 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
         report_unexpected(mut parser, token)
       }
     },
-    .EndTag { name } if name == "template" => return in_head(mut parser, token),
-    .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => report_unexpected(mut parser, token),
+    .EndTag { name } if name == .Template => return in_head(mut parser, token),
+    .EndTag { name } if name.is_table_part() || name == .Body || name == .Html => report_unexpected(mut parser, token),
     .EOF => return in_body(mut parser, token),
     _ => {
       report_unexpected(mut parser, token)
@@ -30,52 +30,58 @@ fn in_table(mut parser: Parser, token: html_parser.Token) -> bool {
   false
 }
 
-fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, attrs: Vec<html_parser.Attr>) -> bool {
+fn start_tag_in_table(
+  mut parser: Parser,
+  token: html_parser.tokenizer.Token,
+  name: html_parser.names.ElementName,
+  attrs: Vec<html_parser.Attr>,
+) -> bool
+{
   match name {
-    "caption" => {
-      close_until(mut parser, ["table"])
+    .Caption => {
+      close_until(mut parser, [.Table])
       push_marker(mut parser)
       insert_element(mut parser, name, attrs)
       parser.mode = .InCaption
       false
     },
-    "colgroup" => {
-      close_until(mut parser, ["table"])
+    .Colgroup => {
+      close_until(mut parser, [.Table])
       insert_element(mut parser, name, attrs)
       parser.mode = .InColumnGroup
       false
     },
     // <colgroup> can be left out.
-    "col" => {
-      close_until(mut parser, ["table"])
-      insert_element(mut parser, "colgroup", [])
+    .Col => {
+      close_until(mut parser, [.Table])
+      insert_element(mut parser, .Colgroup, [])
       parser.mode = .InColumnGroup
       true
     },
-    "tbody" | "tfoot" | "thead" => {
-      close_until(mut parser, ["table"])
+    .Tbody | .Tfoot | .Thead => {
+      close_until(mut parser, [.Table])
       insert_element(mut parser, name, attrs)
       parser.mode = .InTableBody
       false
     },
     // <tbody> can be left out.
-    "td" | "th" | "tr" => {
-      close_until(mut parser, ["table"])
-      insert_element(mut parser, "tbody", [])
+    .Td | .Th | .Tr => {
+      close_until(mut parser, [.Table])
+      insert_element(mut parser, .Tbody, [])
       parser.mode = .InTableBody
       true
     },
     // Without </table>, the next <table> closes this one. A nested table is always inside a cell.
-    "table" => {
+    .Table => {
       report_unexpected(mut parser, token)
       if !has_in_table_scope(parser, name) { return false }
       close_element(mut parser, name)
       reset_mode(mut parser)
       true
     },
-    "style" | "script" | "template" => in_head(mut parser, token),
+    .Style | .Script | .Template => in_head(mut parser, token),
     // Stays empty, but the parser remembers it until </form>.
-    "form" => {
+    .Form => {
       report_unexpected(mut parser, token)
       if can_open_form(parser) {
         let form = insert_element(mut parser, name, attrs)
@@ -85,7 +91,7 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
       false
     },
     // Draws nothing, so it can stay.
-    "input" if is_hidden(attrs) => {
+    .Input if is_hidden(attrs) => {
       report_unexpected(mut parser, token)
       insert_void_element(mut parser, name, attrs)
       false
@@ -98,7 +104,7 @@ fn start_tag_in_table(mut parser: Parser, token: html_parser.Token, name: str, a
 }
 
 // What cannot be in a table is not dropped. It goes just before the table, which the spec calls foster parenting.
-fn in_body_before_table(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_body_before_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   parser.foster_parenting = true
   let again = in_body(mut parser, token)
   parser.foster_parenting = false

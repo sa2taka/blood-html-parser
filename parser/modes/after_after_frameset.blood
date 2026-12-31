@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 // After </html> in a page with <frameset>.
-fn after_after_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
+fn after_after_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Comment(_) | .ProcessingInstruction { .. } => {
       let root = parser.document.root()

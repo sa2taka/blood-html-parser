@@ -37,7 +37,7 @@ pub enum State {
 
 // Reads on from `tokenizer.pos`, at least one character or into another state. Most steps are inside a token, and return None.
 // The functions of the states change the tokenizer themselves, with the ones in move.blood.
-fn step(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn step(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   match tokenizer.state {
     .Data { at } => data(mut tokenizer, src, at, mut errors),
     .TagOpen => tag_open(mut tokenizer, src, mut errors),

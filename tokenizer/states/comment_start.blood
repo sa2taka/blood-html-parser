@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // After `<!--`. `at` is the start of the comment text in all the comment states.
-fn comment_start(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn comment_start(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   match src[pos] {
     '-' => tokenizer.switch_to(.CommentStartDash { at: at }),
@@ -12,7 +12,7 @@ fn comment_start(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<h
 }
 
 // <!--> or <!--->
-fn Tokenizer.close_empty_comment(mut tokenizer: Tokenizer, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn Tokenizer.close_empty_comment(mut tokenizer: Tokenizer, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   errors.push(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: tokenizer.pos })
   tokenizer.switch_to(.Data { at: tokenizer.pos + 1 })
   .Some(.Comment(""))

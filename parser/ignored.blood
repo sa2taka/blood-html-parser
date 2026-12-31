@@ -2,11 +2,11 @@ namespace html_parser.parser
 
 // Before <body>, a second DOCTYPE and most end tags do nothing.
 // The end tags listed here are different: like any other content, they make up for the tags that were left out.
-fn is_ignored_before_body(token: html_parser.Token) -> bool {
+fn is_ignored_before_body(token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Doctype { .. } => true,
     .EndTag { name } => match name {
-      "head" | "body" | "html" | "br" => false,
+      .Head | .Body | .Html | .Br => false,
       _ => true,
     },
     _ => false,

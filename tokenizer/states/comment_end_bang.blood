@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // After `--!` in a comment.
-fn comment_end_bang(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn comment_end_bang(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   if src[pos] != '>' {
     // A hyphen here may be the first one of another `-->`.

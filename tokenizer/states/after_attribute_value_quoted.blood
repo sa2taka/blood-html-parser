@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn after_attribute_value_quoted(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn after_attribute_value_quoted(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   let c = src[pos]
   if c == '>' { return tokenizer.finish_tag(false, mut errors) }

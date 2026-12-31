@@ -1,21 +1,21 @@
 namespace html_parser.parser
 
 // Inside <noscript> in <head>, for a browser that does not run scripts.
-fn in_head_noscript(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_head_noscript(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Comment(_) | .ProcessingInstruction { .. } => in_head(mut parser, token),
     .Text(text) if is_all_whitespace(text) => in_head(mut parser, token),
-    .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
-    .StartTag { name, .. } if is_allowed_in_head_noscript(name) => in_head(mut parser, token),
-    .StartTag { name, .. } if name == "head" || name == "noscript" => {
+    .StartTag { name, .. } if name == .Html => in_body(mut parser, token),
+    .StartTag { name, .. } if name.is_allowed_in_head_noscript() => in_head(mut parser, token),
+    .StartTag { name, .. } if name == .Head || name == .Noscript => {
       report_unexpected(mut parser, token)
       false
     },
-    .EndTag { name } if name == "noscript" => {
+    .EndTag { name } if name == .Noscript => {
       leave_head_noscript(mut parser)
       false
     },
-    .EndTag { name } if name != "br" => {
+    .EndTag { name } if name != .Br => {
       report_unexpected(mut parser, token)
       false
     },

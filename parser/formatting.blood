@@ -63,7 +63,7 @@ fn clear_to_marker(mut parser: Parser) {
 }
 
 // The innermost formatting element named `name` that is in effect here.
-fn find_formatting(parser: Parser, name: str) -> Option<html_parser.dom.NodeId> {
+fn find_formatting(parser: Parser, name: html_parser.names.ElementName) -> Option<html_parser.dom.NodeId> {
   let i = parser.active_formatting.len()
   while i > 0 && parser.active_formatting[i - 1] is .Element { node } {
     if element_name(parser, node) == name { return .Some(node) }

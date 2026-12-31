@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // After `<!`. Unlike DOCTYPE, CDATA has to be in uppercase.
-fn markup_declaration_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn markup_declaration_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let at = tokenizer.pos
   let rest = src[at..src.len]
   if starts_with_name(rest, "--") {

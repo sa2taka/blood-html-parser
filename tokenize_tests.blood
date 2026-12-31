@@ -32,7 +32,7 @@ priv fn tokenize_raw_text(kind: tokenizer.RawTextKind, name: str, src: [u8]) -> 
   let tokens: Vec<Token> = []
   let errors: Vec<ParseError> = []
   loop {
-    let token = tokenizer.next(src, mut errors)
+    let token = tokenizer.next(src, mut errors).with_text(tokenizer.names)
     let is_eof = token is .EOF
     tokens.push(move token)
     if is_eof { break }

@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // The content of an element such as <title> or <script>. Everything up to its end tag is text.
-fn raw_text(mut tokenizer: Tokenizer, src: [u8], at: u64, escape: ScriptEscape) -> Option<html_parser.Token> {
+fn raw_text(mut tokenizer: Tokenizer, src: [u8], at: u64, escape: ScriptEscape) -> Option<Token> {
   let is_script = tokenizer.raw_text.kind == .Script
   if !is_script {
     if !tokenizer.skip_to(src, '<') { return .None }

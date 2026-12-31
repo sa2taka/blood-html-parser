@@ -1,6 +1,6 @@
 namespace html_parser.parser
 
-fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Text(text) => {
       let text = html_parser.text.remove_nul(text)
@@ -11,51 +11,51 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
     },
     .Doctype { .. } => report_unexpected(mut parser, token),
     // A second <html> or <body> only adds the attributes that are not there yet.
-    .StartTag { name, .. } if (name == "html" || name == "body") && is_in_template(parser) => report_unexpected(mut parser, token),
-    .StartTag { name, attrs, .. } if name == "html" => {
+    .StartTag { name, .. } if (name == .Html || name == .Body) && is_in_template(parser) => report_unexpected(mut parser, token),
+    .StartTag { name, attrs, .. } if name == .Html => {
       report_unexpected(mut parser, token)
       let html = parser.open_elements[0]
       parser.document.add_missing_attrs(html, attrs)
     },
-    .StartTag { name, attrs, .. } if name == "body" => {
+    .StartTag { name, attrs, .. } if name == .Body => {
       report_unexpected(mut parser, token)
-      if parser.open_elements.len() > 1 && element_name(parser, parser.open_elements[1]) == "body" {
+      if parser.open_elements.len() > 1 && element_name(parser, parser.open_elements[1]) == .Body {
         let body = parser.open_elements[1]
         parser.document.add_missing_attrs(body, attrs)
         parser.frameset_ok = false
       }
     },
-    .StartTag { name, attrs, .. } if name == "frameset" => {
+    .StartTag { name, attrs, .. } if name == .Frameset => {
       report_unexpected(mut parser, token)
       replace_body(mut parser, attrs)
     },
-    .StartTag { name, .. } if name == "head" || name == "frame" || is_table_part(name) => report_unexpected(mut parser, token),
-    .StartTag { name, .. } | .EndTag { name } if name == "template" => return in_head(mut parser, token),
+    .StartTag { name, .. } if name == .Head || name == .Frame || name.is_table_part() => report_unexpected(mut parser, token),
+    .StartTag { name, .. } | .EndTag { name } if name == .Template => return in_head(mut parser, token),
     .EOF if is_in_template(parser) => return in_template(mut parser, token),
     .EOF => if has_unclosed_element(parser) { report(mut parser, .EofInElement) },
-    .StartTag { name, .. } if name == "form" && !can_open_form(parser) => report_unexpected(mut parser, token),
+    .StartTag { name, .. } if name == .Form && !can_open_form(parser) => report_unexpected(mut parser, token),
     // A fragment for a <select> cannot close it, so these two are dropped.
-    .StartTag { name, .. } if (name == "select" || name == "input") && is_fragment_for(parser, "select") => report_unexpected(
+    .StartTag { name, .. } if (name == .Select || name == .Input) && is_fragment_for(parser, .Select) => report_unexpected(
       mut parser,
       token,
     ),
     // Nor a <select>. There, the second start tag works like an end tag.
-    .StartTag { name, .. } if name == "select" && has_in_scope(parser, name, []) => {
+    .StartTag { name, .. } if name == .Select && has_in_scope(parser, name, []) => {
       report_unexpected(mut parser, token)
       close_element(mut parser, name)
     },
-    .StartTag { name, attrs, is_self_closing } if name == "math" || name == "svg" => {
+    .StartTag { name, attrs, is_self_closing } if name == .Math || name == .Svg => {
       reopen_formatting(mut parser)
-      let ns: html_parser.dom.Namespace = if name == "svg" { .Svg } else { .MathMl }
-      insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
+      let ns: html_parser.dom.Namespace = if name == .Svg { .Svg } else { .MathMl }
+      insert_foreign_element(mut parser, if name == .Svg { "svg" } else { "math" }, ns, attrs, is_self_closing)
     },
     .StartTag { name, attrs, .. } => start_tag_in_body(mut parser, name, attrs),
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     // </html> may come without </body>, and AfterBody takes it from there.
-    .EndTag { name } if (name == "body" || name == "html") && has_in_scope(parser, "body", []) => {
+    .EndTag { name } if (name == .Body || name == .Html) && has_in_scope(parser, .Body, []) => {
       if has_unclosed_element(parser) { report(mut parser, .UnclosedElement) }
       parser.mode = .AfterBody
-      return name == "html"
+      return name == .Html
     },
     .EndTag { name } => end_tag_in_body(mut parser, name),
   }
@@ -64,114 +64,114 @@ fn in_body(mut parser: Parser, token: html_parser.Token) -> bool {
 
 // Whether something is open that has to be closed before the end of the page.
 fn has_unclosed_element(parser: Parser) -> bool {
-  parser.open_elements.any({ open => !can_stay_open(element_name(parser, open)) })
+  parser.open_elements.any({ open => !element_name(parser, open).can_stay_open() })
 }
 
 // <frameset> takes the place of a <body> that was left out and has nothing to show yet.
 fn replace_body(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
   if !parser.frameset_ok || parser.open_elements.len() < 2 { return }
   let body = parser.open_elements[1]
-  if element_name(parser, body) != "body" { return }
+  if element_name(parser, body) != .Body { return }
 
   parser.document.detach(body)
   parser.open_elements.truncate(1)
-  insert_element(mut parser, "frameset", attrs)
+  insert_element(mut parser, .Frameset, attrs)
   parser.mode = .InFrameset
 }
 
 // <option> and <optgroup> close the ones before them. Inside <select>, they also close a <p> or <li> in between.
-fn close_previous_option(mut parser: Parser, name: str) {
-  if has_in_scope(parser, "select", []) {
+fn close_previous_option(mut parser: Parser, name: html_parser.names.ElementName) {
+  if has_in_scope(parser, .Select, []) {
     // An <option> can be inside an <optgroup>.
-    close_implied(mut parser, if name == "option" { "optgroup" } else { "" })
-    if has_in_scope(parser, "option", []) || (name == "optgroup" && has_in_scope(parser, name, [])) {
+    close_implied(mut parser, if name == .Option { .Some(.Optgroup) } else { .None })
+    if has_in_scope(parser, .Option, []) || (name == .Optgroup && has_in_scope(parser, name, [])) {
       report(mut parser, .UnexpectedStartTag)
     }
-  } else if element_name(parser, current_node(parser)) == "option" {
+  } else if element_name(parser, current_node(parser)) == .Option {
     let _ = pop_element(mut parser)
   }
 }
 
-fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
-  if rules_out_frameset(name) && !(name == "input" && is_hidden(attrs)) {
+fn start_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
+  if name.rules_out_frameset() && !(name == .Input && is_hidden(attrs)) {
     parser.frameset_ok = false
   }
 
   // Some start tags close what is open before them.
   match name {
-    "button" => close_unexpectedly(mut parser, name),
-    "input" => close_unexpectedly(mut parser, "select"),
-    "option" | "optgroup" => close_previous_option(mut parser, name),
-    "rb" | "rtc" => {
-      if has_in_scope(parser, "ruby", []) { close_implied(mut parser) }
-      if element_name(parser, current_node(parser)) != "ruby" { report(mut parser, .UnexpectedStartTag) }
+    .Button => close_unexpectedly(mut parser, name),
+    .Input => close_unexpectedly(mut parser, .Select),
+    .Option | .Optgroup => close_previous_option(mut parser, name),
+    .Rb | .Rtc => {
+      if has_in_scope(parser, .Ruby, []) { close_implied(mut parser) }
+      if element_name(parser, current_node(parser)) != .Ruby { report(mut parser, .UnexpectedStartTag) }
     },
     // <rtc> groups several <rt>.
-    "rp" | "rt" => {
-      if has_in_scope(parser, "ruby", []) { close_implied(mut parser, "rtc") }
+    .Rp | .Rt => {
+      if has_in_scope(parser, .Ruby, []) { close_implied(mut parser, .Some(.Rtc)) }
       let open = element_name(parser, current_node(parser))
-      if open != "ruby" && open != "rtc" { report(mut parser, .UnexpectedStartTag) }
+      if open != .Ruby && open != .Rtc { report(mut parser, .UnexpectedStartTag) }
     },
-    "image" => report(mut parser, .UnexpectedStartTag),
-    "li" => close_previous_item(mut parser, ["li"]),
-    "dd" | "dt" => close_previous_item(mut parser, ["dd", "dt"]),
+    .Image => report(mut parser, .UnexpectedStartTag),
+    .Li => close_previous_item(mut parser, [.Li]),
+    .Dd | .Dt => close_previous_item(mut parser, [.Dd, .Dt]),
     _ => {},
   }
-  if closes_p(name) || (name == "table" && parser.document.quirks_mode != .Quirks) {
-    if has_in_scope(parser, "p", ["button"]) { close_with_implied(mut parser, "p") }
+  if name.closes_p() || (name == .Table && parser.document.quirks_mode != .Quirks) {
+    if has_in_scope(parser, .P, [.Button]) { close_with_implied(mut parser, .P) }
   }
-  if is_heading(name) && is_heading(element_name(parser, current_node(parser))) {
+  if name.is_heading() && element_name(parser, current_node(parser)).is_heading() {
     report(mut parser, .UnexpectedStartTag)
     let _ = pop_element(mut parser)
   }
 
   // <hr> separates options.
-  if name == "hr" && has_in_scope(parser, "select", []) {
+  if name == .Hr && has_in_scope(parser, .Select, []) {
     close_implied(mut parser)
-    if has_in_scope(parser, "option", []) || has_in_scope(parser, "optgroup", []) { report(mut parser, .UnexpectedStartTag) }
+    if has_in_scope(parser, .Option, []) || has_in_scope(parser, .Optgroup, []) { report(mut parser, .UnexpectedStartTag) }
   }
 
-  if name == "pre" || name == "listing" || name == "textarea" {
+  if name == .Pre || name == .Listing || name == .Textarea {
     parser.skip_newline = true
   }
 
-  if name == "a" {
+  if name == .A {
     close_previous_link(mut parser)
   }
-  if !leaves_formatting_closed(name) {
+  if !name.leaves_formatting_closed() {
     reopen_formatting(mut parser)
   }
-  if name == "nobr" && has_in_scope(parser, name, []) {
+  if name == .Nobr && has_in_scope(parser, name, []) {
     report(mut parser, .UnexpectedStartTag)
     close_formatting(mut parser, name)
     reopen_formatting(mut parser)
   }
 
   match name {
-    "table" => {
+    .Table => {
       insert_element(mut parser, name, attrs)
       parser.mode = .InTable
     },
-    _ if is_formatting(name) => {
+    _ if name.is_formatting() => {
       let element = insert_element(mut parser, name, attrs)
       push_formatting(mut parser, element)
     },
-    "applet" | "marquee" | "object" => {
+    .Applet | .Marquee | .Object => {
       insert_element(mut parser, name, attrs)
       push_marker(mut parser)
     },
-    "form" => {
+    .Form => {
       let form = insert_element(mut parser, name, attrs)
       remember_form(mut parser, form)
     },
-    "plaintext" => {
+    .Plaintext => {
       insert_element(mut parser, name, attrs)
       parser.tokenizer.read_plaintext()
     },
-    "image" => insert_void_element(mut parser, "img", attrs),
-    _ if is_void(name) => insert_void_element(mut parser, name, attrs),
-    "noscript" if parser.scripting => insert_raw_text_element(mut parser, name, attrs),
-    _ if raw_text_kind(name) is .Some(_) => insert_raw_text_element(mut parser, name, attrs),
+    .Image => insert_void_element(mut parser, .Img, attrs),
+    _ if name.is_void() => insert_void_element(mut parser, name, attrs),
+    .Noscript if parser.scripting => insert_raw_text_element(mut parser, name, attrs),
+    _ if name.raw_text_kind() is .Some(_) => insert_raw_text_element(mut parser, name, attrs),
     _ => {
       let _ = insert_element(mut parser, name, attrs)
     },
@@ -180,28 +180,28 @@ fn start_tag_in_body(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>
 
 // A link cannot be inside another, so the next <a> closes it.
 fn close_previous_link(mut parser: Parser) {
-  let .Some(link) = find_formatting(parser, "a") else { return }
+  let .Some(link) = find_formatting(parser, .A) else { return }
   report(mut parser, .UnexpectedStartTag)
-  close_formatting(mut parser, "a")
+  close_formatting(mut parser, .A)
   // It is still there when it is out of scope, as in <a><table><a>.
   forget_formatting(mut parser, link)
   parser.open_elements.retain { open => open != link }
 }
 
-fn end_tag_in_body(mut parser: Parser, name: str) {
+fn end_tag_in_body(mut parser: Parser, name: html_parser.names.ElementName) {
   match name {
     // Without an open <p>, </p> adds an empty one.
-    "p" => {
-      if !has_in_scope(parser, "p", ["button"]) {
+    .P => {
+      if !has_in_scope(parser, .P, [.Button]) {
         report(mut parser, .UnexpectedEndTag)
-        insert_element(mut parser, "p", [])
+        insert_element(mut parser, .P, [])
       }
-      close_with_implied(mut parser, "p")
+      close_with_implied(mut parser, .P)
     },
-    "li" => close_in_scope(mut parser, name, ["ol", "ul"]),
-    "form" => if is_in_template(parser) { close_in_scope(mut parser, name, []) } else { close_form(mut parser) },
+    .Li => close_in_scope(mut parser, name, [.Ol, .Ul]),
+    .Form => if is_in_template(parser) { close_in_scope(mut parser, name, []) } else { close_form(mut parser) },
     // </h2> also closes <h1>.
-    _ if is_heading(name) => {
+    _ if name.is_heading() => {
       let .Some(heading) = find_heading_in_scope(parser) else {
         report(mut parser, .UnexpectedEndTag)
         return
@@ -210,7 +210,7 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
       if element_name(parser, current_node(parser)) != name { report(mut parser, .UnclosedElement) }
       close_element(mut parser, heading)
     },
-    "applet" | "marquee" | "object" => {
+    .Applet | .Marquee | .Object => {
       if !has_in_scope(parser, name, []) {
         report(mut parser, .UnexpectedEndTag)
         return
@@ -218,16 +218,16 @@ fn end_tag_in_body(mut parser: Parser, name: str) {
       close_with_implied(mut parser, name)
       clear_to_marker(mut parser)
     },
-    _ if is_block(name) => close_in_scope(mut parser, name, []),
-    "br" => {
+    _ if name.is_block() => close_in_scope(mut parser, name, []),
+    .Br => {
       report(mut parser, .UnexpectedEndTag)
       parser.frameset_ok = false
       reopen_formatting(mut parser)
-      insert_void_element(mut parser, "br", [])
+      insert_void_element(mut parser, .Br, [])
     },
     // <body> is not in scope
-    "body" | "html" => report(mut parser, .UnexpectedEndTag),
-    _ if is_formatting(name) => close_formatting(mut parser, name),
+    .Body | .Html => report(mut parser, .UnexpectedEndTag),
+    _ if name.is_formatting() => close_formatting(mut parser, name),
     _ => close_inline(mut parser, name),
   }
 }
@@ -254,7 +254,7 @@ fn close_form(mut parser: Parser) {
 }
 
 // Ignores the end tag when there is nothing to close.
-fn close_in_scope(mut parser: Parser, name: str, extra_limits: Vec<str>) {
+fn close_in_scope(mut parser: Parser, name: html_parser.names.ElementName, extra_limits: Vec<html_parser.names.ElementName>) {
   if has_in_scope(parser, name, extra_limits) {
     close_with_implied(mut parser, name)
   } else {
@@ -263,7 +263,7 @@ fn close_in_scope(mut parser: Parser, name: str, extra_limits: Vec<str>) {
 }
 
 // For a start tag that cannot be inside the element.
-fn close_unexpectedly(mut parser: Parser, name: str) {
+fn close_unexpectedly(mut parser: Parser, name: html_parser.names.ElementName) {
   if has_in_scope(parser, name, []) {
     report(mut parser, .UnexpectedStartTag)
     close_element(mut parser, name)
@@ -271,7 +271,7 @@ fn close_unexpectedly(mut parser: Parser, name: str) {
 }
 
 // Also ignores the end tag when a special element, such as <div>, is in between.
-fn close_inline(mut parser: Parser, name: str) {
+fn close_inline(mut parser: Parser, name: html_parser.names.ElementName) {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = element_name(parser, parser.open_elements[len - 1 - i])
@@ -279,7 +279,7 @@ fn close_inline(mut parser: Parser, name: str) {
       close_with_implied(mut parser, name)
       return
     }
-    if is_special(open) {
+    if open.is_special() {
       report(mut parser, .UnexpectedEndTag)
       return
     }
@@ -287,7 +287,7 @@ fn close_inline(mut parser: Parser, name: str) {
 }
 
 // Closes the item before a new one. An item outside a nested list stays open, since <ul> and <dl> are special.
-fn close_previous_item(mut parser: Parser, items: Vec<str>) {
+fn close_previous_item(mut parser: Parser, items: Vec<html_parser.names.ElementName>) {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = element_name(parser, parser.open_elements[len - 1 - i])
@@ -295,6 +295,6 @@ fn close_previous_item(mut parser: Parser, items: Vec<str>) {
       close_with_implied(mut parser, open)
       return
     }
-    if is_special(open) && open != "address" && open != "div" && open != "p" { return }
+    if open.is_special() && open != .Address && open != .Div && open != .P { return }
   }
 }

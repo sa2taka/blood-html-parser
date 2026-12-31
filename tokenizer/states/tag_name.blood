@@ -1,12 +1,13 @@
 namespace html_parser.tokenizer
 
 fn tag_name(mut tokenizer: Tokenizer, src: [u8], at: u64, is_end_tag: bool, mut errors: Vec<html_parser.ParseError>) -> Option<
-  html_parser.Token,
+  Token,
 >
 {
   if !tokenizer.skip_to_any(src, TAG_NAME_STOPS) { return .None }
   let end = tokenizer.pos
-  tokenizer.start_tag(html_parser.text.read_name(src[at..end], at, mut errors), is_end_tag)
+  let name = tokenizer.names.find(html_parser.text.read_name(src[at..end], at, mut errors))
+  tokenizer.start_tag(name, is_end_tag)
   if src[end] == '>' { return tokenizer.finish_tag(false, mut errors) }
   tokenizer.switch_to(if src[end] == '/' { .SelfClosingStartTag } else { .BeforeAttributeName })
   .None

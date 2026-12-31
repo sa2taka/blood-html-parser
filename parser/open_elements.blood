@@ -3,23 +3,23 @@ namespace html_parser.parser
 // Whether an element named `name` is open, without looking beyond an element that limits the search, such as <table>.
 // `extra_limits` are added to the usual limits.
 // https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-scope
-fn has_in_scope(parser: Parser, name: str, extra_limits: Vec<str>) -> bool {
+fn has_in_scope(parser: Parser, name: html_parser.names.ElementName, extra_limits: Vec<html_parser.names.ElementName>) -> bool {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = element_name(parser, parser.open_elements[len - 1 - i])
     if open == name { return true }
-    if is_scope_limit(open) || extra_limits.contains(open) { return false }
+    if open.is_scope_limit() || extra_limits.contains(open) { return false }
   }
   false
 }
 
 // The innermost open heading, with the usual limits.
-fn find_heading_in_scope(parser: Parser) -> Option<str> {
+fn find_heading_in_scope(parser: Parser) -> Option<html_parser.names.ElementName> {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = element_name(parser, parser.open_elements[len - 1 - i])
-    if is_heading(open) { return .Some(open) }
-    if is_scope_limit(open) { return .None }
+    if open.is_heading() { return .Some(open) }
+    if open.is_scope_limit() { return .None }
   }
   .None
 }
@@ -30,19 +30,19 @@ fn is_in_scope(parser: Parser, element: html_parser.dom.NodeId) -> bool {
   for i in 0..len {
     let open = parser.open_elements[len - 1 - i]
     if open == element { return true }
-    if is_scope_limit(element_name(parser, open)) { return false }
+    if element_name(parser, open).is_scope_limit() { return false }
   }
   false
 }
 
 // Like has_in_scope, but only a table limits the search. This is how the parts of a table look for each other.
 // https://html.spec.whatwg.org/multipage/parsing.html#has-an-element-in-table-scope
-fn has_in_table_scope(parser: Parser, name: str) -> bool {
+fn has_in_table_scope(parser: Parser, name: html_parser.names.ElementName) -> bool {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = element_name(parser, parser.open_elements[len - 1 - i])
     if open == name { return true }
-    if is_table_scope_limit(open) { return false }
+    if open.is_table_scope_limit() { return false }
   }
   false
 }
@@ -55,44 +55,40 @@ fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
 }
 
 // Closes elements until the current node is one of `names`. The spec calls this "clear the stack back to a table context".
-fn close_until(mut parser: Parser, names: Vec<str>) {
+fn close_until(mut parser: Parser, names: Vec<html_parser.names.ElementName>) {
   loop {
     let open = element_name(parser, current_node(parser))
-    if names.contains(open) || open == "template" || open == "html" { return }
+    if names.contains(open) || open == .Template || open == .Html { return }
     if pop_element(mut parser) is .None { return }
   }
 }
 
 // Closes the elements whose end tags can be left out, but stops at an element named `kept`.
 // https://html.spec.whatwg.org/multipage/parsing.html#generate-implied-end-tags
-fn close_implied(mut parser: Parser, kept: str = "") {
+fn close_implied(mut parser: Parser, kept: Option<html_parser.names.ElementName> = .None) {
   loop {
     let open = element_name(parser, current_node(parser))
-    if !has_implied_end(open) || open == kept { return }
+    if !open.has_implied_end() || kept == .Some(open) { return }
     let _ = pop_element(mut parser)
   }
 }
 
 // Closes the innermost element named `name`. Only the elements whose end tags can be left out may still be open inside it.
-fn close_with_implied(mut parser: Parser, name: str) {
-  close_implied(mut parser, name)
+fn close_with_implied(mut parser: Parser, name: html_parser.names.ElementName) {
+  close_implied(mut parser, .Some(name))
   if element_name(parser, current_node(parser)) != name { report(mut parser, .UnclosedElement) }
   close_element(mut parser, name)
 }
 
 // Closes the innermost element named `name`, along with everything still open inside it.
-fn close_element(mut parser: Parser, name: str) {
+fn close_element(mut parser: Parser, name: html_parser.names.ElementName) {
   while pop_element(mut parser) is .Some(closed) {
     if element_name(parser, closed) == name { return }
   }
 }
 
-// An element that is not HTML has "svg " or "math " before its name, so that no rule for HTML applies to it by mistake.
-fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> str {
-  match parser.document.data(id) {
-    .Element { name, ns, .. } => "${ns.prefix()}$name",
-    _ => "",
-  }
+fn element_name(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.names.ElementName {
+  parser.document.element_name(id)
 }
 
 // How the content of an open element is read. Only different for a <template for> that puts its content into an <svg> or <math>.

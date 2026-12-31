@@ -1,0 +1,30 @@
+namespace html_parser.tokenizer
+
+// What the parser gets. It is like html_parser.Token, but the names are numbers.
+@derive(Eq, Show)
+enum Token {
+  Text { value: str },
+  StartTag { name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>, is_self_closing: bool },
+  EndTag { name: html_parser.names.ElementName },
+  Comment { value: str },
+  ProcessingInstruction { target: str, data: str },
+  Doctype { name: Option<str>, public_id: Option<str> = .None, system_id: Option<str> = .None, force_quirks: bool },
+  EOF,
+}
+
+fn Token.with_text(move token: Token, names: html_parser.names.NameTable) -> html_parser.Token {
+  match move token {
+    .Text(value) => .Text(value),
+    .StartTag { name, attrs, is_self_closing } => .StartTag { name: names.text(name), attrs: attrs, is_self_closing: is_self_closing },
+    .EndTag { name } => .EndTag { name: names.text(name) },
+    .Comment(value) => .Comment(value),
+    .ProcessingInstruction { target, data } => .ProcessingInstruction { target: target, data: data },
+    .Doctype { name, public_id, system_id, force_quirks } => .Doctype {
+      name: name,
+      public_id: public_id,
+      system_id: system_id,
+      force_quirks: force_quirks,
+    },
+    .EOF => .EOF,
+  }
+}

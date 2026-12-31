@@ -21,21 +21,21 @@ fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   let target = parent
-  if parser.foster_parenting && is_table_structure(element_name(parser, parent)) {
+  if parser.foster_parenting && element_name(parser, parent).is_table_structure() {
     // A fragment can have a <tr> without a <table>.
     target = parser.open_elements[0]
     let len = parser.open_elements.len()
     for i in 0..len {
       let open = parser.open_elements[len - 1 - i]
       let name = element_name(parser, open)
-      if name == "table" {
+      if name == .Table {
         if parser.document.parent(open) is .Some(table_parent) { return (table_parent, .Some(open)) }
         // An update of <selectedcontent> has thrown the table away.
         target = parser.open_elements[len - 2 - i]
         break
       }
       // A <template> can have a <tr> without a <table>, so there is nothing to go before.
-      if name == "template" {
+      if name == .Template {
         target = open
         break
       }
@@ -90,31 +90,38 @@ fn remove_node(mut parser: Parser, node: html_parser.dom.NodeId) {
 }
 
 // Adds an element to the current node and opens it, so that what follows goes inside it.
-fn insert_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
-  let element = parser.document.create_element(name, .Html, attrs.clone())
-  if name == "option" && attrs.any({ attr => attr.name == "selected" }) {
+fn insert_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
+  let element = create_element(mut parser, name, attrs)
+  if name == .Option && attrs.any({ attr => attr.name == "selected" }) {
     let _ = parser.selection.selected.insert(element)
   }
   insert_node(mut parser, element)
-  if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && html_parser.dom.is_form_associated(name) {
+  if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && name.is_form_associated() {
     parser.document.remember_form(element, form)
   }
   parser.open_elements.push(element)
   element
 }
 
+// It has no parent yet.
+fn create_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
+  let text = parser.tokenizer.names.text(name)
+  parser.document.create_named(name, text, .Html, attrs.clone())
+}
+
 // Adds an element that never has content, such as <br>. It is not left open.
-fn insert_void_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+fn insert_void_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
   let _ = pop_element(mut parser)
   parser.allows_self_closing = true
-  if name == "meta" { check_encoding(mut parser, attrs) }
+  if name == .Meta { check_encoding(mut parser, attrs) }
 }
 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
-fn insert_raw_text_element(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) {
+fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
   insert_element(mut parser, name, attrs)
-  parser.tokenizer.read_raw_text(raw_text_kind(name) ?? .RawText, name)
+  let text = parser.tokenizer.names.text(name)
+  parser.tokenizer.read_raw_text(name.raw_text_kind() ?? .RawText, text)
   parser.original_mode = .Some(parser.mode)
   parser.mode = .Text
 }
@@ -141,16 +148,16 @@ fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {
   if index > 0 { .Some(children[index - 1]) } else { .None }
 }
 
-fn insert_comment(mut parser: Parser, token: html_parser.Token) {
+fn insert_comment(mut parser: Parser, token: html_parser.tokenizer.Token) {
   if create_comment(mut parser, token) is .Some(comment) { insert_node(mut parser, comment) }
 }
 
-fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token: html_parser.Token) {
+fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token: html_parser.tokenizer.Token) {
   if create_comment(mut parser, token) is .Some(comment) { insert_node_into(mut parser, parent, comment) }
 }
 
 // Also for processing instructions, which go to the same places as comments.
-fn create_comment(mut parser: Parser, token: html_parser.Token) -> Option<html_parser.dom.NodeId> {
+fn create_comment(mut parser: Parser, token: html_parser.tokenizer.Token) -> Option<html_parser.dom.NodeId> {
   match token {
     .Comment(text) => .Some(parser.document.create_comment(text)),
     .ProcessingInstruction { target, data } => {

@@ -1,60 +1,19 @@
 namespace html_parser.tokenizer
 
-pub fn before_attribute_value(
-  str: [u8],
-  pos: u64,
-  at: u64,
-  move tag_draft: Option<TagDraft>,
-) -> StepResult
-{
-  let c = str[pos]
-
-  if html_parser.text.is_whitespace(c) {
-    return StepResult {
-      next: State.BeforeAttributeValue { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      tag_error: end_tag_attrs_error(tag_draft, pos),
-      token: emit_current_tag(move tag_draft, false),
-      error: .Some(html_parser.ParseError { kind: .MissingAttributeValue, at: pos }),
-    }
-  }
-
-  if c == '\'' {
-    return StepResult {
-      next: State.AttributeValueSingleQuoted { at: pos + 1 },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
+fn before_attribute_value(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
   if c == '"' {
-    return StepResult {
-      next: State.AttributeValueDoubleQuoted { at: pos + 1 },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+    tokenizer.switch_to(.AttributeValueDoubleQuoted { at: pos + 1 })
+  } else if c == '\'' {
+    tokenizer.switch_to(.AttributeValueSingleQuoted { at: pos + 1 })
+  } else if html_parser.text.is_whitespace(c) {
+    tokenizer.switch_to(.BeforeAttributeValue)
+  } else if c == '>' {
+    errors.push(html_parser.ParseError { kind: .MissingAttributeValue, at: pos })
+    return tokenizer.finish_tag(false, mut errors)
+  } else {
+    tokenizer.reconsume_in(.AttributeValueUnquoted { at: pos })
   }
-
-  return StepResult {
-    next: State.AttributeValueUnquoted { at: pos },
-    tag_draft: move tag_draft,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  .None
 }

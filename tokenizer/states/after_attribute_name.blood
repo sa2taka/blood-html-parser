@@ -1,59 +1,17 @@
 namespace html_parser.tokenizer
 
-pub fn after_attribute_name(
-  str: [u8],
-  pos: u64,
-  at: u64,
-  move tag_draft: Option<TagDraft>,
-) -> StepResult
-{
-  let c = str[pos]
+fn after_attribute_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
+  if c == '>' { return tokenizer.finish_tag(false, mut errors) }
   if html_parser.text.is_whitespace(c) {
-    return StepResult {
-      next: State.AfterAttributeName { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+    tokenizer.switch_to(.AfterAttributeName)
+  } else if c == '/' {
+    tokenizer.switch_to(.SelfClosingStartTag)
+  } else if c == '=' {
+    tokenizer.switch_to(.BeforeAttributeValue)
+  } else {
+    tokenizer.reconsume_in(.AttributeName { at: pos })
   }
-
-  if c == '/' {
-    return StepResult {
-      next: State.SelfClosingStartTag { at: at },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  if c == '=' {
-    return StepResult {
-      next: State.BeforeAttributeValue { at: pos + 1 },
-      tag_draft: move tag_draft,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      tag_error: end_tag_attrs_error(tag_draft, pos),
-      token: emit_current_tag(move tag_draft, false),
-      error: .None,
-    }
-  }
-
-  return StepResult {
-    next: State.AttributeName { at: pos },
-    tag_draft: move tag_draft,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  .None
 }

@@ -1,0 +1,30 @@
+namespace html_parser.tokenizer
+
+// How the states move the tokenizer through the source.
+
+// The current character has been read, and the next one belongs to `state`. The spec says "switch to".
+@inline
+fn Tokenizer.switch_to(mut tokenizer: Tokenizer, state: State) {
+  tokenizer.state = state
+  tokenizer.pos += 1
+}
+
+// The current character belongs to `state`. The spec says "reconsume in".
+@inline
+fn Tokenizer.reconsume_in(mut tokenizer: Tokenizer, state: State) {
+  tokenizer.state = state
+}
+
+// Passes over everything before the next `byte`, 32 characters at a time. False when the source ends first.
+@inline
+fn Tokenizer.skip_to(mut tokenizer: Tokenizer, src: [u8], byte: u8) -> bool {
+  tokenizer.pos = std.bytes.find_byte(src, tokenizer.pos, src.len, byte)
+  tokenizer.pos < src.len
+}
+
+// The same for the next of several bytes.
+@inline
+fn Tokenizer.skip_to_any(mut tokenizer: Tokenizer, src: [u8], bytes: std.bytes.ByteSet) -> bool {
+  tokenizer.pos = bytes.find_first(src, tokenizer.pos) ?? src.len
+  tokenizer.pos < src.len
+}

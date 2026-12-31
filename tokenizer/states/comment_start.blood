@@ -1,35 +1,19 @@
 namespace html_parser.tokenizer
 
 // After `<!--`. `at` is the start of the comment text in all the comment states.
-pub fn comment_start(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
-  if c == '-' {
-    return StepResult {
-      next: State.CommentStartDash { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+fn comment_start(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  match src[pos] {
+    '-' => tokenizer.switch_to(.CommentStartDash { at: at }),
+    '>' => return tokenizer.close_empty_comment(mut errors),
+    _ => tokenizer.reconsume_in(.Comment { at: at }),
   }
+  .None
+}
 
-  // <!-->
-  if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .Some(html_parser.Token.Comment { value: "" }),
-      error: .Some(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: pos }),
-    }
-  }
-
-  return StepResult {
-    next: State.Comment { at: at },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+// <!--> or <!--->
+fn Tokenizer.close_empty_comment(mut tokenizer: Tokenizer, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  errors.push(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: tokenizer.pos })
+  tokenizer.switch_to(.Data { at: tokenizer.pos + 1 })
+  .Some(.Comment(""))
 }

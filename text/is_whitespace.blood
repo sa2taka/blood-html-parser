@@ -4,6 +4,16 @@ fn is_whitespace(c: u8) -> bool {
   c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{c}'
 }
 
+// Whether `raw_name` is `name` in any case. `name` has to be in lowercase.
+fn is_name(raw_name: [u8], name: str) -> bool {
+  if raw_name.len != name.len { return false }
+  let bytes: [u8] = name
+  for i in 0..raw_name.len {
+    if std.text.ascii_lower(raw_name[i]) != bytes[i] { return false }
+  }
+  true
+}
+
 fn ascii_lower_name(raw_name: [u8]) -> str {
   std.text.ascii_lower_str(std.text.from_utf8_lossy(raw_name))
 }

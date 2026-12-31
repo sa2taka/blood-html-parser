@@ -1,33 +1,13 @@
 namespace html_parser.tokenizer
 
-pub fn before_doctype_name(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
-  if html_parser.text.is_whitespace(c) {
-    return StepResult {
-      next: State.BeforeDoctypeName { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
-  }
-
+fn before_doctype_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let pos = tokenizer.pos
+  let c = src[pos]
   if c == '>' {
-    return StepResult {
-      next: State.Data { at: pos + 1 },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .Some(html_parser.Token.Doctype { name: .None, force_quirks: true }),
-      error: .Some(html_parser.ParseError { kind: .MissingDoctypeName, at: pos }),
-    }
+    errors.push(html_parser.ParseError { kind: .MissingDoctypeName, at: pos })
+    tokenizer.switch_to(.Data { at: pos + 1 })
+    return .Some(.Doctype { name: .None, force_quirks: true })
   }
-
-  return StepResult {
-    next: State.DoctypeName { at: pos },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .None,
-  }
+  if html_parser.text.is_whitespace(c) { tokenizer.switch_to(.BeforeDoctypeName) } else { tokenizer.reconsume_in(.DoctypeName { at: pos }) }
+  .None
 }

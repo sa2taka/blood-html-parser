@@ -5,7 +5,7 @@ namespace html_parser.tokenizer
 struct Tokenizer {
   priv state: State,
   priv pos: u64,
-  priv tag_draft: Option<TagDraft>,
+  priv tag: Tag,
   priv raw_text: RawTextElement,
   // Whether <![CDATA[ starts a CDATA section. This is only so inside <svg> and <math>, so the parser keeps it up to date.
   allows_cdata: bool,
@@ -16,7 +16,7 @@ fn Tokenizer.new() -> Tokenizer {
   Tokenizer {
     state: .Data { at: 0 },
     pos: 0,
-    tag_draft: .None,
+    tag: Tag {},
     raw_text: RawTextElement { kind: .RawText, name: "" },
     allows_cdata: false,
     is_finished: false,
@@ -50,66 +50,13 @@ fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer) {
 
 // Returns EOF at the end, and again after that. Text may come in several pieces.
 fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> html_parser.Token {
-  loop {
-    tokenizer.pos = next_stop(tokenizer.state, src, tokenizer.pos, tokenizer.raw_text.kind)
-    if tokenizer.pos == src.len() { break }
-
-    let StepResult {
-      next,
-      tag_draft,
-      is_reconsume,
-      token,
-      error,
-      tag_error,
-      inner_errors,
-    } = next_state(
-      tokenizer.state,
-      src,
-      tokenizer.pos,
-      tokenizer.tag_draft.take(),
-      tokenizer.raw_text,
-      tokenizer.allows_cdata,
-    )
-    tokenizer.state = next
-    tokenizer.tag_draft = move tag_draft
-    if !is_reconsume {
-      tokenizer.pos += 1
-    }
-    for inner_error in move inner_errors {
-      errors.push(inner_error)
-    }
-    if error is .Some(error) {
-      errors.push(error)
-    }
-    if tag_error is .Some(tag_error) {
-      errors.push(tag_error)
-    }
-    if token is .Some(token) {
-      return move token
-    }
+  while tokenizer.pos < src.len {
+    if step(mut tokenizer, src, mut errors) is .Some(token) { return move token }
   }
 
-  if tokenizer.is_finished {
-    return .EOF
-  }
+  if tokenizer.is_finished { return .EOF }
   tokenizer.is_finished = true
-
-  let StepResult { token, error, tag_error, inner_errors } = eof(
-    tokenizer.state,
-    src,
-    tokenizer.tag_draft,
-    tokenizer.raw_text,
-  )
-  for inner_error in move inner_errors {
-    errors.push(inner_error)
-  }
-  if tag_error is .Some(tag_error) {
-    errors.push(tag_error)
-  }
-  if error is .Some(error) {
-    errors.push(error)
-  }
-  move token ?? .EOF
+  eof(mut tokenizer, src, mut errors) ?? .EOF
 }
 
 fn read_all(move initial: Tokenizer, src: [u8]) -> (Vec<html_parser.Token>, Vec<html_parser.ParseError>) {

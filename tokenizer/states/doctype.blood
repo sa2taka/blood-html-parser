@@ -1,35 +1,14 @@
 namespace html_parser.tokenizer
 
 // After `<!DOCTYPE`.
-pub fn doctype(str: [u8], pos: u64, at: u64) -> StepResult {
-  let c = str[pos]
-
+fn doctype(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+  let c = src[tokenizer.pos]
   if html_parser.text.is_whitespace(c) {
-    return StepResult {
-      next: State.BeforeDoctypeName { at: at },
-      tag_draft: .None,
-      is_reconsume: false,
-      token: .None,
-      error: .None,
-    }
+    tokenizer.switch_to(.BeforeDoctypeName)
+    return .None
   }
-
   // `<!DOCTYPE>` lacks a name rather than a space, so the next state reports it.
-  if c == '>' {
-    return StepResult {
-      next: State.BeforeDoctypeName { at: at },
-      tag_draft: .None,
-      is_reconsume: true,
-      token: .None,
-      error: .None,
-    }
-  }
-
-  return StepResult {
-    next: State.BeforeDoctypeName { at: at },
-    tag_draft: .None,
-    is_reconsume: true,
-    token: .None,
-    error: .Some(html_parser.ParseError { kind: .MissingWhiteSpaceBeforeDoctypeName, at: pos }),
-  }
+  if c != '>' { errors.push(html_parser.ParseError { kind: .MissingWhiteSpaceBeforeDoctypeName, at: tokenizer.pos }) }
+  tokenizer.reconsume_in(.BeforeDoctypeName)
+  .None
 }

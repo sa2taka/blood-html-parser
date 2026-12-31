@@ -23,5 +23,5 @@ fn raw_text_end_tag(
 
   // Emits the text before `</`. The tag name state then finishes the tag as usual.
   tokenizer.reconsume_in(.TagName { at: name_at, is_end_tag: true })
-  raw_text_token(src[at..name_at - 2], at, tokenizer.raw_text.kind, mut errors)
+  raw_text_token(mut tokenizer, src[at..name_at - 2], at, mut errors)
 }

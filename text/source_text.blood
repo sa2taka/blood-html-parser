@@ -8,6 +8,10 @@ fn source_text(raw: [u8]) -> str {
   text.replace("\r\n", "\n").replace("\r", "\n")
 }
 
+fn has_nul(text: [u8]) -> bool {
+  std.bytes.find_byte(text, 0, text.len, 0) < text.len
+}
+
 // Replaces U+0000, which could hide markup from other programs. Only ordinary text keeps it, and there the parser decides.
 fn replace_nul(text: str) -> str {
   text.replace("\u{0}", "\u{fffd}")

@@ -60,19 +60,19 @@ pub fn Document.create_element(
   } else {
     html_parser.names.ElementName.find_foreign(name, ns)
   }
-  document.create_named(number, name, ns, move attrs)
+  document.create_named(number, name.clone(), ns, move attrs)
 }
 
 // `number` is the same name as `name`.
 fn Document.create_named(
   mut document: Document,
   number: html_parser.names.ElementName,
-  name: str,
+  move name: str,
   ns: Namespace,
   move attrs: Vec<html_parser.Attr>,
 ) -> NodeId
 {
-  let element = document.create(.Element { name: name.clone(), ns: ns, attrs: move attrs })
+  let element = document.create(.Element { name: move name, ns: ns, attrs: move attrs })
   document.nodes.update_at(element) { mut node => node.name = number }
   if number == .Template {
     let contents = document.create(.Fragment)
@@ -81,8 +81,8 @@ fn Document.create_named(
   element
 }
 
-pub fn Document.create_text(mut document: Document, value: str) -> NodeId {
-  document.create(.Text { value: value.clone() })
+pub fn Document.create_text(mut document: Document, move value: str) -> NodeId {
+  document.create(.Text { value: move value })
 }
 
 pub fn Document.create_comment(mut document: Document, value: str) -> NodeId {
@@ -97,7 +97,7 @@ pub fn Document.create_processing_instruction(mut document: Document, target: st
 pub fn Document.copy_node(mut document: Document, id: NodeId) -> NodeId {
   let data = document.data(id).to_owned()
   match data {
-    .Element { name, ns, attrs } => document.create_named(document.element_name(id), name, ns, attrs.clone()),
+    .Element { name, ns, attrs } => document.create_named(document.element_name(id), name.clone(), ns, attrs.clone()),
     _ => document.create(move data),
   }
 }
@@ -201,8 +201,9 @@ pub fn Document.detach(mut document: Document, id: NodeId) {
 // Adds to the end of a Text node. Does nothing to other nodes.
 pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
   document.nodes.update_at(id) { mut node =>
-    if node.data is .Text(text) {
-      node.data = .Text("$text$value")
+    if node.data is .Text(_) && std.mem.replace(mut node.data, .Fragment) is .Text(text) {
+      text.push(value)
+      node.data = .Text(move text)
     }
   }
 }

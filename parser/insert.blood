@@ -87,51 +87,68 @@ fn remove_node(mut parser: Parser, node: html_parser.dom.NodeId) {
   for part in parts { after_removing(mut parser, part) }
 }
 
-// Adds an element to the current node and opens it, so that what follows goes inside it.
-fn insert_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
-  let element = create_element(mut parser, name, attrs)
-  if name == .Option && attrs.any({ attr => attr.name == "selected" }) {
+// Adds an element with the attributes of the current tag, and opens it, so that what follows goes inside it.
+fn insert_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
+  let attrs = std.mem.take(mut parser.tokenizer.attrs)
+  insert_element_with(mut parser, name, move attrs)
+}
+
+// The same for an element whose start tag was left out. The attributes belong to another tag.
+fn insert_implied_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
+  insert_element_with(mut parser, name, [])
+}
+
+priv fn insert_element_with(
+  mut parser: Parser,
+  name: html_parser.names.ElementName,
+  move attrs: Vec<html_parser.Attr>,
+) -> html_parser.dom.NodeId
+{
+  let element = create_element(mut parser, name, move attrs)
+  if name == .Option && parser.document.attr(element, "selected").is_some() {
     let _ = parser.selection.selected.insert(element)
   }
   insert_node(mut parser, element)
   if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && name.is_form_associated() {
     parser.document.remember_form(element, form)
   }
-  parser.open_elements.push(element, element_name(parser, element))
+  parser.open_elements.push(element, name)
   element
 }
 
 // It has no parent yet.
-fn create_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
+fn create_element(mut parser: Parser, name: html_parser.names.ElementName, move attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
   let text = parser.tokenizer.names.text(name)
-  parser.document.create_named(name, text, .Html, attrs.clone())
+  parser.document.create_named(name, move text, .Html, move attrs)
 }
 
 // Adds an element that never has content, such as <br>. It is not left open.
-fn insert_void_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
-  insert_element(mut parser, name, attrs)
+fn insert_void_element(mut parser: Parser, name: html_parser.names.ElementName) {
+  if name == .Meta { check_encoding(mut parser) }
+  insert_element(mut parser, name)
   let _ = pop_element(mut parser)
   parser.allows_self_closing = true
-  if name == .Meta { check_encoding(mut parser, attrs) }
 }
 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
-fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) {
-  insert_element(mut parser, name, attrs)
+fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementName) {
+  insert_element(mut parser, name)
   let text = parser.tokenizer.names.text(name)
   parser.tokenizer.read_raw_text(name.raw_text_kind() ?? .RawText, text)
   parser.original_mode = .Some(parser.mode)
   parser.mode = .Text
 }
 
-// Joins the text with the Text node just before it, so that a run of text is always one node.
-fn insert_text(mut parser: Parser, value: str) {
+// Adds the text of the current token.
+// Joins it with the Text node just before it, so that a run of text is always one node.
+fn insert_text(mut parser: Parser) {
+  let text = std.mem.take(mut parser.tokenizer.text)
   if node_before_insertion(parser) is .Some(previous) && parser.document.data(previous) is .Text(_) {
-    parser.document.push_text(previous, value)
+    parser.document.push_text(previous, text)
     return
   }
-  let text = parser.document.create_text(value)
-  insert_node(mut parser, text)
+  let node = parser.document.create_text(move text)
+  insert_node(mut parser, node)
 }
 
 fn node_before_insertion(parser: Parser) -> Option<html_parser.dom.NodeId> {

@@ -5,7 +5,7 @@ namespace html_parser.parser
 // https://html.spec.whatwg.org/multipage/scripting.html#prepare-content-patching
 
 // Returns whether there is a place for it. Otherwise, it is an ordinary <template>.
-fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> bool {
+fn start_patch(mut parser: Parser, name: str) -> bool {
   if name.is_empty() { return false }
   let (scope, _) = insertion_place(parser, current_node(parser))
   // From <body>, it can also reach <head>.
@@ -22,7 +22,8 @@ fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> b
   }
 
   // The <template> itself is not in the tree.
-  let template = create_element(mut parser, .Template, attrs)
+  let attrs = std.mem.take(mut parser.tokenizer.attrs)
+  let template = create_element(mut parser, .Template, move attrs)
   parser.open_elements.push(template, .Template)
   parser.redirects.push(Redirect { template: template, target: target, start: .Some(start), end: end, ns: ns })
   true

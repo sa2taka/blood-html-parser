@@ -25,3 +25,11 @@ enum InsertionMode {
   AfterAfterBody,
   AfterAfterFrameset,
 }
+
+// Whether whitespace goes to the same place as other text.
+fn InsertionMode.treats_text_alike(mode: InsertionMode) -> bool {
+  match mode {
+    .InBody | .InCell | .InCaption | .InTemplate | .Text => true,
+    _ => false,
+  }
+}

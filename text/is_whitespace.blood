@@ -4,6 +4,12 @@ fn is_whitespace(c: u8) -> bool {
   c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u{c}'
 }
 
+fn leading_whitespace_len(text: [u8]) -> u64 {
+  let len: u64 = 0
+  while len < text.len && is_whitespace(text[len]) { len += 1 }
+  len
+}
+
 // Whether `raw_name` is `name` in any case. `name` has to be in lowercase.
 fn is_name(raw_name: [u8], name: str) -> bool {
   if raw_name.len != name.len { return false }

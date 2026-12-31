@@ -19,15 +19,15 @@ fn report_unexpected(mut parser: Parser, token: html_parser.tokenizer.Token) {
     .Doctype { .. } => report(mut parser, .UnexpectedDoctype),
     .StartTag { .. } => report(mut parser, .UnexpectedStartTag),
     .EndTag { .. } => report(mut parser, .UnexpectedEndTag),
-    .Text(_) => report(mut parser, .UnexpectedText),
+    .Text { .. } => report(mut parser, .UnexpectedText),
     .EOF => report(mut parser, .EofInElement),
     .Comment(_) | .ProcessingInstruction { .. } => {},
   }
 }
 
 // The tokenizer reports NUL everywhere but in CDATA sections, which the spec leaves to the parser.
-fn report_nul(mut parser: Parser, text: str, src: [u8], start: u64) {
-  if !text.contains("\0") { return }
+fn report_nul(mut parser: Parser, src: [u8], start: u64) {
+  if !html_parser.text.has_nul(parser.tokenizer.text) { return }
   for i in parser.token_errors_from..parser.errors.len() {
     if parser.errors[i].kind == .UnexpectedNullCharacter { return }
   }
@@ -40,9 +40,9 @@ fn report_nul(mut parser: Parser, text: str, src: [u8], start: u64) {
 // `start` is where the tokenizer was before it, and `end` where it is now.
 fn token_position(token: html_parser.tokenizer.Token, src: [u8], start: u64, end: u64) -> u64 {
   match token {
-    .Text(text) => {
+    .Text { is_whitespace } => {
       let at = start
-      while !is_all_whitespace(text) && at + 1 < src.len() && html_parser.text.is_whitespace(src[at]) { at += 1 }
+      while !is_whitespace && at + 1 < src.len() && html_parser.text.is_whitespace(src[at]) { at += 1 }
       at
     },
     .EOF => src.len(),

@@ -3,7 +3,7 @@ namespace html_parser.parser
 // Inside <template>, until the first tag shows what kind of content it has.
 fn in_template(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(_) | .Comment(_) | .ProcessingInstruction { .. } | .Doctype { .. } => in_body(mut parser, token),
+    .Text { .. } | .Comment(_) | .ProcessingInstruction { .. } | .Doctype { .. } => in_body(mut parser, token),
     .StartTag { name, .. } if name.is_allowed_in_head() => in_head(mut parser, token),
     .StartTag { name, .. } => {
       // From here on, the content is read as if it were in the place where this tag belongs.
@@ -37,12 +37,12 @@ fn mode_for_content(name: html_parser.names.ElementName) -> InsertionMode {
   }
 }
 
-fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
-  let is_redirected = match shadow_root_options(attrs) {
-    .Some(options) => start_shadow_root(mut parser, options, attrs),
-    .None => find_attr(attrs, "for") is .Some(name) && start_patch(mut parser, name, attrs),
+fn open_template(mut parser: Parser) {
+  let is_redirected = match shadow_root_options(parser.tokenizer.attrs) {
+    .Some(options) => start_shadow_root(mut parser, options),
+    .None => find_attr(parser.tokenizer.attrs, "for") is .Some(name) && start_patch(mut parser, name),
   }
-  if !is_redirected { insert_element(mut parser, .Template, attrs) }
+  if !is_redirected { insert_element(mut parser, .Template) }
   push_marker(mut parser)
   parser.frameset_ok = false
   // The rules for SVG and MathML need no mode of their own.

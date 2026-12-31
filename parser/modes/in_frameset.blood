@@ -3,10 +3,10 @@ namespace html_parser.parser
 // Inside <frameset>, which old pages have instead of <body>. There is no place for content here, so most of it is dropped.
 fn in_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .StartTag { name, attrs, .. } if name == .Frameset => {
-      let _ = insert_element(mut parser, name, attrs)
+    .StartTag { name, .. } if name == .Frameset => {
+      let _ = insert_element(mut parser, name)
     },
-    .StartTag { name, attrs, .. } if name == .Frame => insert_void_element(mut parser, name, attrs),
+    .StartTag { name, .. } if name == .Frame => insert_void_element(mut parser, name),
     .EndTag { name } if name == .Frameset => {
       // The outermost one of a fragment is not closed, because it is not in the fragment.
       if current_name(parser) != .Frameset {
@@ -25,10 +25,10 @@ fn in_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
 // What can still come in and after <frameset>.
 fn around_frames(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Text(text) => {
-      if !is_all_whitespace(text) { report_unexpected(mut parser, token) }
-      let whitespace = keep_whitespace(text)
-      if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
+    .Text { is_whitespace } => {
+      if !is_whitespace { report_unexpected(mut parser, token) }
+      parser.tokenizer.text = keep_whitespace(parser.tokenizer.text)
+      if !parser.tokenizer.text.is_empty() { insert_text(mut parser) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, .. } if name == .Html => return in_body(mut parser, token),

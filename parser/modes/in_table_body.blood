@@ -4,9 +4,9 @@ namespace html_parser.parser
 fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   let bodies: [html_parser.names.ElementName; 3] = [.Tbody, .Tfoot, .Thead]
   match token {
-    .StartTag { name, attrs, .. } if name == .Tr => {
+    .StartTag { name, .. } if name == .Tr => {
       close_until(mut parser, bodies)
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       parser.mode = .InRow
       false
     },
@@ -14,7 +14,7 @@ fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool
     .StartTag { name, .. } if name == .Td || name == .Th => {
       report_unexpected(mut parser, token)
       close_until(mut parser, bodies)
-      insert_element(mut parser, .Tr, [])
+      insert_implied_element(mut parser, .Tr)
       parser.mode = .InRow
       true
     },

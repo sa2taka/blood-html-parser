@@ -3,9 +3,9 @@ namespace html_parser.parser
 // Inside <tr>.
 fn in_row(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .StartTag { name, attrs, .. } if name == .Td || name == .Th => {
+    .StartTag { name, .. } if name == .Td || name == .Th => {
       close_until(mut parser, [.Tr])
-      insert_element(mut parser, name, attrs)
+      insert_element(mut parser, name)
       push_marker(mut parser)
       parser.mode = .InCell
       false

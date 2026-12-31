@@ -32,7 +32,8 @@ priv fn tokenize_raw_text(kind: tokenizer.RawTextKind, name: str, src: [u8]) -> 
   let tokens: Vec<Token> = []
   let errors: Vec<ParseError> = []
   loop {
-    let token = tokenizer.next(src, mut errors).with_text(tokenizer.names)
+    let next = tokenizer.next(src, mut errors)
+    let token = tokenizer.complete(move next)
     let is_eof = token is .EOF
     tokens.push(move token)
     if is_eof { break }
@@ -434,8 +435,10 @@ test "CDATAは許された場所でだけ文字になる" {
   let tokenizer = tokenizer.Tokenizer.new()
   tokenizer.allows_cdata = true
   let cdata_errors: Vec<ParseError> = []
-  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("<b>&amp;]")
-  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) is .Text { .. }
+  assert tokenizer.text == "<b>&amp;]"
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) is .Text { .. }
+  assert tokenizer.text == "c"
   assert cdata_errors.is_empty()
 }
 

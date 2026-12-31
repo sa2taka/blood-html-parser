@@ -2,7 +2,7 @@ namespace html_parser.tokenizer
 
 // After `<?`. Like a bogus comment, only '>' closes it.
 fn processing_instruction(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
-  html_parser.Token,
+  Token,
 >
 {
   if !tokenizer.skip_to(src, '>') { return .None }

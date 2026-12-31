@@ -1,16 +1,16 @@
 namespace html_parser.parser
 
 // Inside <caption>, where anything that <body> can have may come.
-fn in_caption(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_caption(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .EndTag { name } if name == "caption" => {
+    .EndTag { name } if name == .Caption => {
       leave_caption(mut parser, token)
       false
     },
     // The next part, or the end of the table, closes the caption.
-    .StartTag { name, .. } if is_table_part(name) => leave_caption(mut parser, token),
-    .EndTag { name } if name == "table" => leave_caption(mut parser, token),
-    .EndTag { name } if is_table_part(name) || name == "body" || name == "html" => {
+    .StartTag { name, .. } if name.is_table_part() => leave_caption(mut parser, token),
+    .EndTag { name } if name == .Table => leave_caption(mut parser, token),
+    .EndTag { name } if name.is_table_part() || name == .Body || name == .Html => {
       report_unexpected(mut parser, token)
       false
     },
@@ -18,12 +18,12 @@ fn in_caption(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 }
 
-fn leave_caption(mut parser: Parser, token: html_parser.Token) -> bool {
-  if !has_in_table_scope(parser, "caption") {
+fn leave_caption(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  if !has_in_table_scope(parser, .Caption) {
     report_unexpected(mut parser, token)
     return false
   }
-  close_with_implied(mut parser, "caption")
+  close_with_implied(mut parser, .Caption)
   clear_to_marker(mut parser)
   parser.mode = .InTable
   true

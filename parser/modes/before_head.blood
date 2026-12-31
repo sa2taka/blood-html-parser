@@ -1,12 +1,12 @@
 namespace html_parser.parser
 
-fn before_head(mut parser: Parser, token: html_parser.Token) -> bool {
+fn before_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   if is_ignored_before_body(token) {
     report_unexpected(mut parser, token)
     return false
   }
 
-  if token is .StartTag { name, .. } && name == "html" {
+  if token is .StartTag { name, .. } && name == .Html {
     return in_body(mut parser, token)
   }
 
@@ -19,14 +19,14 @@ fn before_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name == "head" {
+  if token is .StartTag { name, attrs, .. } && name == .Head {
     let head = insert_element(mut parser, name, attrs)
     parser.head = .Some(head)
     parser.mode = .InHead
     return false
   }
 
-  let head = insert_element(mut parser, "head", [])
+  let head = insert_element(mut parser, .Head, [])
   parser.head = .Some(head)
   parser.mode = .InHead
   true

@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn attribute_name(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn attribute_name(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   if !tokenizer.skip_to_any(src, ATTRIBUTE_NAME_STOPS) { return .None }
   let end = tokenizer.pos
   let c = src[end]

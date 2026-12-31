@@ -28,7 +28,7 @@ fn start_shadow_root(mut parser: Parser, options: html_parser.dom.ShadowRootOpti
   let .Some(shadow) = parser.document.attach_shadow_root(current_node(parser), options) else { return false }
 
   // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
-  let template = parser.document.create_element("template", .Html, attrs.clone())
+  let template = create_element(mut parser, .Template, attrs)
   parser.open_elements.push(template)
   parser.redirects.push(Redirect { template: template, target: shadow })
   true

@@ -22,7 +22,7 @@ fn start_patch(mut parser: Parser, name: str, attrs: Vec<html_parser.Attr>) -> b
   }
 
   // The <template> itself is not in the tree.
-  let template = parser.document.create_element("template", .Html, attrs.clone())
+  let template = create_element(mut parser, .Template, attrs)
   parser.open_elements.push(template)
   parser.redirects.push(Redirect { template: template, target: target, start: .Some(start), end: end, ns: ns })
   true
@@ -110,7 +110,7 @@ priv fn is_instruction(parser: Parser, node: html_parser.dom.NodeId, name: str) 
 }
 
 priv fn is_open_body(parser: Parser, node: html_parser.dom.NodeId) -> bool {
-  parser.context is .None && element_name(parser, node) == "body" && parser.open_elements.contains(node)
+  parser.context is .None && element_name(parser, node) == .Body && parser.open_elements.contains(node)
     && parser.document.parent(node) == .Some(parser.open_elements[0])
 }
 
@@ -119,7 +119,7 @@ priv fn is_open_body(parser: Parser, node: html_parser.dom.NodeId) -> bool {
 priv fn content_namespace(parser: Parser, target: html_parser.dom.NodeId) -> Option<html_parser.dom.Namespace> {
   // The root of a fragment stands for the element that the fragment is for.
   let element = if target == parser.document.root() { parser.context ?? target } else { target }
-  if element_name(parser, element) == "math annotation-xml" || is_math_text(parser, element) { return .None }
+  if element_name(parser, element) == .MathAnnotationXml || is_math_text(parser, element) { return .None }
   if is_html_integration_point(parser, element) { return .Some(.Html) }
   .Some(element_namespace(parser, element))
 }

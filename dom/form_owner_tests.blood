@@ -9,7 +9,7 @@ priv fn t_owners(src: str) -> str {
 priv fn t_owners_in(document: Document) -> str {
   let owners = ""
   for node in document.descendants(document.root()) {
-    if !(document.data(node) is .Element { name, .. } && is_form_associated(name)) { continue }
+    if !document.element_name(node).is_form_associated() { continue }
     let form = if document.form_owner(node) is .Some(form) { document.attr(form, "id") ?? "?" } else { "-" }
     let id = document.attr(node, "id") ?? "?"
     std.text.push(mut owners, "$id=$form ")

@@ -1,29 +1,29 @@
 namespace html_parser.parser
 
 // Inside <frameset>, which old pages have instead of <body>. There is no place for content here, so most of it is dropped.
-fn in_frameset(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .StartTag { name, attrs, .. } if name == "frameset" => {
+    .StartTag { name, attrs, .. } if name == .Frameset => {
       let _ = insert_element(mut parser, name, attrs)
     },
-    .StartTag { name, attrs, .. } if name == "frame" => insert_void_element(mut parser, name, attrs),
-    .EndTag { name } if name == "frameset" => {
+    .StartTag { name, attrs, .. } if name == .Frame => insert_void_element(mut parser, name, attrs),
+    .EndTag { name } if name == .Frameset => {
       // The outermost one of a fragment is not closed, because it is not in the fragment.
-      if element_name(parser, current_node(parser)) != "frameset" {
+      if element_name(parser, current_node(parser)) != .Frameset {
         report_unexpected(mut parser, token)
         return false
       }
       let _ = pop_element(mut parser)
-      if parser.context is .None && element_name(parser, current_node(parser)) != "frameset" { parser.mode = .AfterFrameset }
+      if parser.context is .None && element_name(parser, current_node(parser)) != .Frameset { parser.mode = .AfterFrameset }
     },
-    .EOF => if element_name(parser, current_node(parser)) == "frameset" { report(mut parser, .EofInElement) },
+    .EOF => if element_name(parser, current_node(parser)) == .Frameset { report(mut parser, .EofInElement) },
     _ => return around_frames(mut parser, token),
   }
   false
 }
 
 // What can still come in and after <frameset>.
-fn around_frames(mut parser: Parser, token: html_parser.Token) -> bool {
+fn around_frames(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Text(text) => {
       if !is_all_whitespace(text) { report_unexpected(mut parser, token) }
@@ -31,8 +31,8 @@ fn around_frames(mut parser: Parser, token: html_parser.Token) -> bool {
       if !whitespace.is_empty() { insert_text(mut parser, whitespace) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .StartTag { name, .. } if name == "html" => return in_body(mut parser, token),
-    .StartTag { name, .. } if name == "noframes" => return in_head(mut parser, token),
+    .StartTag { name, .. } if name == .Html => return in_body(mut parser, token),
+    .StartTag { name, .. } if name == .Noframes => return in_head(mut parser, token),
     .EOF => {},
     _ => report_unexpected(mut parser, token),
   }

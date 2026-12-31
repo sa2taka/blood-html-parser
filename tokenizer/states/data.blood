@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn data(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn data(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   if !tokenizer.skip_to(src, '<') { return .None }
   let end = tokenizer.pos
   tokenizer.switch_to(.TagOpen)

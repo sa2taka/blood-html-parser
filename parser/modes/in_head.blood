@@ -1,22 +1,22 @@
 namespace html_parser.parser
 
-fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
-  if token is .StartTag { name, attrs, .. } && name == "template" {
+fn in_head(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  if token is .StartTag { name, attrs, .. } && name == .Template {
     open_template(mut parser, attrs)
     return false
   }
 
-  if token is .EndTag { name, .. } && name == "template" {
+  if token is .EndTag { name, .. } && name == .Template {
     end_template(mut parser)
     return false
   }
 
-  if is_ignored_before_body(token) || token is .StartTag { name, .. } && name == "head" {
+  if is_ignored_before_body(token) || token is .StartTag { name, .. } && name == .Head {
     report_unexpected(mut parser, token)
     return false
   }
 
-  if token is .StartTag { name, .. } && name == "html" {
+  if token is .StartTag { name, .. } && name == .Html {
     return in_body(mut parser, token)
   }
 
@@ -30,23 +30,23 @@ fn in_head(mut parser: Parser, token: html_parser.Token) -> bool {
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && is_void_in_head(name) {
+  if token is .StartTag { name, attrs, .. } && name.is_void_in_head() {
     insert_void_element(mut parser, name, attrs)
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && (is_raw_text_in_head(name) || (name == "noscript" && parser.scripting)) {
+  if token is .StartTag { name, attrs, .. } && (name.is_raw_text_in_head() || (name == .Noscript && parser.scripting)) {
     insert_raw_text_element(mut parser, name, attrs)
     return false
   }
 
-  if token is .StartTag { name, attrs, .. } && name == "noscript" {
+  if token is .StartTag { name, attrs, .. } && name == .Noscript {
     insert_element(mut parser, name, attrs)
     parser.mode = .InHeadNoscript
     return false
   }
 
-  if token is .EndTag { name, .. } && name == "head" {
+  if token is .EndTag { name, .. } && name == .Head {
     let _ = pop_element(mut parser)
     parser.mode = .AfterHead
     return false

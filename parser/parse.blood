@@ -43,7 +43,7 @@ fn finish(move initial: Parser) -> (html_parser.dom.Document, Vec<html_parser.Pa
   (move document, move errors)
 }
 
-fn process(mut parser: Parser, token: html_parser.Token) {
+fn process(mut parser: Parser, token: html_parser.tokenizer.Token) {
   parser.allows_self_closing = false
   while step(mut parser, token) {}
   if token is .StartTag { is_self_closing: true, .. } && !parser.allows_self_closing {
@@ -52,7 +52,7 @@ fn process(mut parser: Parser, token: html_parser.Token) {
 }
 
 // Each mode returns true to have the same token processed again, usually after switching the mode.
-fn step(mut parser: Parser, token: html_parser.Token) -> bool {
+fn step(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   if is_foreign(parser, token) {
     in_foreign_content(mut parser, token)
   } else {
@@ -60,7 +60,7 @@ fn step(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 }
 
-fn step_in_mode(mut parser: Parser, token: html_parser.Token) -> bool {
+fn step_in_mode(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match parser.mode {
     .Initial => initial(mut parser, token),
     .BeforeHtml => before_html(mut parser, token),

@@ -2,7 +2,7 @@ namespace html_parser.tokenizer
 
 // `at` and `name_end` are the range of the name.
 fn after_doctype_name(mut tokenizer: Tokenizer, src: [u8], at: u64, name_end: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
-  html_parser.Token,
+  Token,
 >
 {
   // '>' closes a DOCTYPE even inside a quoted identifier.

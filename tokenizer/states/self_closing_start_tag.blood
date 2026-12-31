@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn self_closing_start_tag(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn self_closing_start_tag(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   if src[pos] == '>' {
     // The slash means nothing in an end tag, such as </br/>.

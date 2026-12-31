@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // After `<!DOCTYPE`.
-fn doctype(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn doctype(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let c = src[tokenizer.pos]
   if html_parser.text.is_whitespace(c) {
     tokenizer.switch_to(.BeforeDoctypeName)

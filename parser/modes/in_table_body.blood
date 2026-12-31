@@ -1,20 +1,20 @@
 namespace html_parser.parser
 
 // Inside <tbody>, <thead> or <tfoot>.
-fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
-  let bodies: Vec<str> = ["tbody", "tfoot", "thead"]
+fn in_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  let bodies: Vec<html_parser.names.ElementName> = [.Tbody, .Tfoot, .Thead]
   match token {
-    .StartTag { name, attrs, .. } if name == "tr" => {
+    .StartTag { name, attrs, .. } if name == .Tr => {
       close_until(mut parser, bodies)
       insert_element(mut parser, name, attrs)
       parser.mode = .InRow
       false
     },
     // <tr> can be left out.
-    .StartTag { name, .. } if name == "td" || name == "th" => {
+    .StartTag { name, .. } if name == .Td || name == .Th => {
       report_unexpected(mut parser, token)
       close_until(mut parser, bodies)
-      insert_element(mut parser, "tr", [])
+      insert_element(mut parser, .Tr, [])
       parser.mode = .InRow
       true
     },
@@ -28,9 +28,9 @@ fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     // The next part, or the end of the table, closes this one.
-    .StartTag { name, .. } if is_table_part(name) => leave_table_body(mut parser, token),
-    .EndTag { name } if name == "table" => leave_table_body(mut parser, token),
-    .EndTag { name } if is_table_part(name) => {
+    .StartTag { name, .. } if name.is_table_part() => leave_table_body(mut parser, token),
+    .EndTag { name } if name == .Table => leave_table_body(mut parser, token),
+    .EndTag { name } if name.is_table_part() => {
       report_unexpected(mut parser, token)
       false
     },
@@ -38,8 +38,9 @@ fn in_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 }
 
-fn leave_table_body(mut parser: Parser, token: html_parser.Token) -> bool {
-  for name in ["tbody", "tfoot", "thead"] {
+fn leave_table_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
+  let bodies: Vec<html_parser.names.ElementName> = [.Tbody, .Tfoot, .Thead]
+  for name in bodies {
     if has_in_table_scope(parser, name) {
       close_element(mut parser, name)
       parser.mode = .InTable

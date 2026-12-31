@@ -2,7 +2,7 @@ namespace html_parser.parser
 
 // The end tag of a formatting element, such as </b>.
 // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
-fn close_formatting(mut parser: Parser, name: str) {
+fn close_formatting(mut parser: Parser, name: html_parser.names.ElementName) {
   // It is already forgotten, because too many of the same were open.
   let current = current_node(parser)
   if element_name(parser, current) == name && !parser.active_formatting.contains(.Element { node: current }) {
@@ -42,7 +42,7 @@ fn close_formatting(mut parser: Parser, name: str) {
 fn outermost_block_inside(parser: Parser, element: html_parser.dom.NodeId) -> Option<html_parser.dom.NodeId> {
   let is_inside = false
   for open in parser.open_elements {
-    if is_inside && is_special(element_name(parser, open)) { return .Some(open) }
+    if is_inside && element_name(parser, open).is_special() { return .Some(open) }
     if open == element { is_inside = true }
   }
   .None

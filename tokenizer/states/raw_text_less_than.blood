@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // After `<` in raw text. `at` stays where the text began, so that nothing is lost when this is not the end tag.
-fn raw_text_less_than(mut tokenizer: Tokenizer, src: [u8], at: u64, escape: ScriptEscape) -> Option<html_parser.Token> {
+fn raw_text_less_than(mut tokenizer: Tokenizer, src: [u8], at: u64, escape: ScriptEscape) -> Option<Token> {
   let pos = tokenizer.pos
   if src[pos] == '/' {
     tokenizer.switch_to(.RawTextEndTag { at: at, name_at: pos + 1, escape: escape })

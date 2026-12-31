@@ -8,7 +8,7 @@ fn raw_text_end_tag(
   name_at: u64,
   escape: ScriptEscape,
   mut errors: Vec<html_parser.ParseError>,
-) -> Option<html_parser.Token>
+) -> Option<Token>
 {
   while tokenizer.pos < src.len && is_ascii_alpha(src[tokenizer.pos]) { tokenizer.pos += 1 }
   let pos = tokenizer.pos

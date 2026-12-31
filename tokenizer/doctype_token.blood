@@ -18,7 +18,7 @@ fn doctype_token(
   name_end: u64,
   end: u64,
   mut errors: Vec<html_parser.ParseError>,
-) -> html_parser.Token
+) -> Token
 {
   let name = html_parser.text.read_name(str[at..name_end], at, mut errors)
   let public_id: Option<str> = .None

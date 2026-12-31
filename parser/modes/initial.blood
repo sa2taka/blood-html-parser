@@ -1,6 +1,6 @@
 namespace html_parser.parser
 
-fn initial(mut parser: Parser, token: html_parser.Token) -> bool {
+fn initial(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   if token is .Comment(_) | .ProcessingInstruction { .. } {
     insert_comment(mut parser, token)
     return false

@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 // After </html>.
-fn after_after_body(mut parser: Parser, token: html_parser.Token) -> bool {
+fn after_after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Comment(_) | .ProcessingInstruction { .. } => {
       let root = parser.document.root()
@@ -9,7 +9,7 @@ fn after_after_body(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
-    .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
+    .StartTag { name, .. } if name == .Html => in_body(mut parser, token),
     .Doctype { .. } => in_body(mut parser, token),
     .EOF => false,
     _ => {

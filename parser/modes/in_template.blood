@@ -1,10 +1,10 @@
 namespace html_parser.parser
 
 // Inside <template>, until the first tag shows what kind of content it has.
-fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_template(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Text(_) | .Comment(_) | .ProcessingInstruction { .. } | .Doctype { .. } => in_body(mut parser, token),
-    .StartTag { name, .. } if is_allowed_in_head(name) => in_head(mut parser, token),
+    .StartTag { name, .. } if name.is_allowed_in_head() => in_head(mut parser, token),
     .StartTag { name, .. } => {
       // From here on, the content is read as if it were in the place where this tag belongs.
       let mode = mode_for_content(name)
@@ -13,7 +13,7 @@ fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
       parser.mode = mode
       true
     },
-    .EndTag { name } if name == "template" => in_head(mut parser, token),
+    .EndTag { name } if name == .Template => in_head(mut parser, token),
     .EndTag { .. } => {
       report_unexpected(mut parser, token)
       false
@@ -27,12 +27,12 @@ fn in_template(mut parser: Parser, token: html_parser.Token) -> bool {
   }
 }
 
-fn mode_for_content(name: str) -> InsertionMode {
+fn mode_for_content(name: html_parser.names.ElementName) -> InsertionMode {
   match name {
-    "caption" | "colgroup" | "tbody" | "tfoot" | "thead" => .InTable,
-    "col" => .InColumnGroup,
-    "tr" => .InTableBody,
-    "td" | "th" => .InRow,
+    .Caption | .Colgroup | .Tbody | .Tfoot | .Thead => .InTable,
+    .Col => .InColumnGroup,
+    .Tr => .InTableBody,
+    .Td | .Th => .InRow,
     _ => .InBody,
   }
 }
@@ -42,7 +42,7 @@ fn open_template(mut parser: Parser, attrs: Vec<html_parser.Attr>) {
     .Some(options) => start_shadow_root(mut parser, options, attrs),
     .None => find_attr(attrs, "for") is .Some(name) && start_patch(mut parser, name, attrs),
   }
-  if !is_redirected { insert_element(mut parser, "template", attrs) }
+  if !is_redirected { insert_element(mut parser, .Template, attrs) }
   push_marker(mut parser)
   parser.frameset_ok = false
   // The rules for SVG and MathML need no mode of their own.
@@ -58,10 +58,10 @@ fn end_template(mut parser: Parser) {
   }
   loop {
     let open = element_name(parser, current_node(parser))
-    if !has_implied_end(open) && !is_table_part(open) { break }
+    if !open.has_implied_end() && !open.is_table_part() { break }
     let _ = pop_element(mut parser)
   }
-  if element_name(parser, current_node(parser)) != "template" { report(mut parser, .UnclosedElement) }
+  if element_name(parser, current_node(parser)) != .Template { report(mut parser, .UnclosedElement) }
   remove_markers(mut parser)
   let _ = close_template(mut parser)
 }
@@ -70,7 +70,7 @@ fn innermost_template(parser: Parser) -> Option<html_parser.dom.NodeId> {
   let len = parser.open_elements.len()
   for i in 0..len {
     let open = parser.open_elements[len - 1 - i]
-    if element_name(parser, open) == "template" { return .Some(open) }
+    if element_name(parser, open) == .Template { return .Some(open) }
   }
   .None
 }
@@ -83,7 +83,7 @@ fn has_open_template(parser: Parser) -> bool {
 fn close_template(mut parser: Parser) -> bool {
   if !has_open_template(parser) { return false }
   while pop_element(mut parser) is .Some(closed) {
-    if element_name(parser, closed) == "template" {
+    if element_name(parser, closed) == .Template {
       parser.redirects.retain { redirect => redirect.template != closed }
       break
     }

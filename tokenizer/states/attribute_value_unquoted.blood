@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 fn attribute_value_unquoted(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
-  html_parser.Token,
+  Token,
 >
 {
   if !tokenizer.skip_to_any(src, UNQUOTED_VALUE_STOPS) { return .None }

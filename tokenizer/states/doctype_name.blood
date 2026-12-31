@@ -1,6 +1,6 @@
 namespace html_parser.tokenizer
 
-fn doctype_name(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<html_parser.Token> {
+fn doctype_name(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   let pos = tokenizer.pos
   let c = src[pos]
   if c == '>' {

@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 // After </body>. <body> and <html> are still open, so going back to InBody is enough to continue the page.
-fn after_body(mut parser: Parser, token: html_parser.Token) -> bool {
+fn after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Comment(_) | .ProcessingInstruction { .. } => {
       let html = parser.open_elements[0]
@@ -9,8 +9,8 @@ fn after_body(mut parser: Parser, token: html_parser.Token) -> bool {
       false
     },
     .Text(text) if is_all_whitespace(text) => in_body(mut parser, token),
-    .StartTag { name, .. } if name == "html" => in_body(mut parser, token),
-    .EndTag { name } if name == "html" => {
+    .StartTag { name, .. } if name == .Html => in_body(mut parser, token),
+    .EndTag { name } if name == .Html => {
       if parser.context is .None { parser.mode = .AfterAfterBody } else { report_unexpected(mut parser, token) }
       false
     },

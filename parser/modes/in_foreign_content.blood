@@ -2,7 +2,7 @@ namespace html_parser.parser
 
 // Inside <svg> or <math>, whose elements are not HTML. These rules come before the ones of the mode, which stays the same.
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
+fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Text(text) => {
       if !is_all_whitespace(html_parser.text.remove_nul(text)) { parser.frameset_ok = false }
@@ -13,13 +13,14 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
       report_unexpected(mut parser, token)
       return leave_foreign_content(mut parser, token)
     },
-    .EndTag { name } if name == "br" || name == "p" => {
+    .EndTag { name } if name == .Br || name == .P => {
       report_unexpected(mut parser, token)
       return leave_foreign_content(mut parser, token)
     },
     .StartTag { name, attrs, is_self_closing } => {
       let ns = parser_namespace(parser, adjusted_current_node(parser))
-      let name = if ns == .Svg { svg_element_name(name) } else { name.clone() }
+      let text = parser.tokenizer.names.text(name)
+      let name = if ns == .Svg { svg_element_name(text) } else { text }
       insert_foreign_element(mut parser, name, ns, attrs, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
@@ -30,14 +31,14 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
 }
 
 // Whether the rules above apply to the token, instead of the ones of the mode.
-fn is_foreign(parser: Parser, token: html_parser.Token) -> bool {
+fn is_foreign(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   let node = adjusted_current_node(parser)
   if parser_namespace(parser, node) == .Html { return false }
   match token {
     .Text(_) => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
     .StartTag { name, .. } => {
-      let is_html = is_html_integration_point(parser, node) || (is_math_text(parser, node) && name != "mglyph" && name != "malignmark")
-        || (element_name(parser, node) == "math annotation-xml" && name == "svg")
+      let is_html = is_html_integration_point(parser, node) || (is_math_text(parser, node) && name != .Mglyph && name != .Malignmark)
+        || (element_name(parser, node) == .MathAnnotationXml && name == .Svg)
       !is_html
     },
     .EOF => false,
@@ -48,10 +49,9 @@ fn is_foreign(parser: Parser, token: html_parser.Token) -> bool {
 // The elements of SVG and MathML that have HTML inside.
 // https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
 fn is_html_integration_point(parser: Parser, element: html_parser.dom.NodeId) -> bool {
-  match parser.document.data(element) {
-    .Element { name, ns: .Svg, .. } => name == "foreignObject" || name == "desc" || name == "title",
-    .Element { name, ns: .MathMl, attrs } => name == "annotation-xml"
-      && attrs.any({ attr => attr.name == "encoding" && is_html_type(attr.value) }),
+  match element_name(parser, element) {
+    .SvgForeignObject | .SvgDesc | .SvgTitle => true,
+    .MathAnnotationXml => is_html_type(parser.document.attr(element, "encoding") ?? ""),
     _ => false,
   }
 }
@@ -65,13 +65,13 @@ fn is_html_type(value: str) -> bool {
 // https://html.spec.whatwg.org/multipage/parsing.html#mathml-text-integration-point
 fn is_math_text(parser: Parser, element: html_parser.dom.NodeId) -> bool {
   match element_name(parser, element) {
-    "math mi" | "math mo" | "math mn" | "math ms" | "math mtext" => true,
+    .MathMi | .MathMo | .MathMn | .MathMs | .MathMtext => true,
     _ => false,
   }
 }
 
 // Someone forgot </svg>. Closes everything up to the nearest place for HTML, and reads the token there.
-fn leave_foreign_content(mut parser: Parser, token: html_parser.Token) -> bool {
+fn leave_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   let len = parser.open_elements.len()
   while !can_contain_html(parser, parser.open_elements[len - 1]) { len -= 1 }
   // It cannot leave a <template for>, whose content is for the inside of an <svg> or <math>.
@@ -87,10 +87,10 @@ priv fn can_contain_html(parser: Parser, node: html_parser.dom.NodeId) -> bool {
 }
 
 // Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
-fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name: str) -> bool {
+fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token, name: html_parser.names.ElementName) -> bool {
   let i = parser.open_elements.len()
-  let ns = element_namespace(parser, current_node(parser))
-  if std.text.ascii_lower_str(element_name(parser, current_node(parser))) != "${ns.prefix()}$name" {
+  let text = parser.tokenizer.names.text(name)
+  if !has_name(parser, current_node(parser), text) {
     report(mut parser, .UnclosedElement)
   }
   // At the top of a fragment, there is nothing to close.
@@ -98,14 +98,12 @@ fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name
   while i > 0 {
     i -= 1
     let open = parser.open_elements[i]
-    let ns = element_namespace(parser, open)
-    if element_name(parser, open) == "template" {
+    if element_name(parser, open) == .Template {
       // Nothing outside of it can be closed from here.
-      return if name == "template" { in_head(mut parser, token) } else { false }
+      return if name == .Template { in_head(mut parser, token) } else { false }
     }
-    if ns == .Html { return step_in_mode(mut parser, token) }
-    // Some SVG names have uppercase letters, but the token never does.
-    if std.text.ascii_lower_str(element_name(parser, open)) == "${ns.prefix()}$name" {
+    if element_namespace(parser, open) == .Html { return step_in_mode(mut parser, token) }
+    if has_name(parser, open, text) {
       while parser.open_elements.len() > i {
         let _ = pop_element(mut parser)
       }
@@ -113,6 +111,11 @@ fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.Token, name
     }
   }
   false
+}
+
+// Some SVG names have uppercase letters, but the names of tags never do.
+priv fn has_name(parser: Parser, element: html_parser.dom.NodeId, text: str) -> bool {
+  parser.document.data(element) is .Element { name, .. } && std.text.eq_ignore_ascii_case(name, text)
 }
 
 // Unlike in HTML, the slash of <circle/> closes the element.
@@ -138,54 +141,54 @@ priv fn is_wrong_namespace(attr: html_parser.Attr, ns: html_parser.dom.Namespace
 }
 
 // The tags that nobody would write inside <svg> or <math>.
-fn is_only_html(name: str, attrs: Vec<html_parser.Attr>) -> bool {
+fn is_only_html(name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> bool {
   match name {
-    "b"
-    | "big"
-    | "blockquote"
-    | "body"
-    | "br"
-    | "center"
-    | "code"
-    | "dd"
-    | "div"
-    | "dl"
-    | "dt"
-    | "em"
-    | "embed"
-    | "h1"
-    | "h2"
-    | "h3"
-    | "h4"
-    | "h5"
-    | "h6"
-    | "head"
-    | "hr"
-    | "i"
-    | "img"
-    | "li"
-    | "listing"
-    | "menu"
-    | "meta"
-    | "nobr"
-    | "ol"
-    | "p"
-    | "pre"
-    | "ruby"
-    | "s"
-    | "small"
-    | "span"
-    | "strong"
-    | "strike"
-    | "sub"
-    | "sup"
-    | "table"
-    | "tt"
-    | "u"
-    | "ul"
-    | "var" => true,
+    .B
+    | .Big
+    | .Blockquote
+    | .Body
+    | .Br
+    | .Center
+    | .Code
+    | .Dd
+    | .Div
+    | .Dl
+    | .Dt
+    | .Em
+    | .Embed
+    | .H1
+    | .H2
+    | .H3
+    | .H4
+    | .H5
+    | .H6
+    | .Head
+    | .Hr
+    | .I
+    | .Img
+    | .Li
+    | .Listing
+    | .Menu
+    | .Meta
+    | .Nobr
+    | .Ol
+    | .P
+    | .Pre
+    | .Ruby
+    | .S
+    | .Small
+    | .Span
+    | .Strong
+    | .Strike
+    | .Sub
+    | .Sup
+    | .Table
+    | .Tt
+    | .U
+    | .Ul
+    | .Var => true,
     // SVG once had a <font> of its own, without these attributes.
-    "font" => attrs.any({ attr => attr.name == "color" || attr.name == "face" || attr.name == "size" }),
+    .Font => attrs.any({ attr => attr.name == "color" || attr.name == "face" || attr.name == "size" }),
     _ => false,
   }
 }

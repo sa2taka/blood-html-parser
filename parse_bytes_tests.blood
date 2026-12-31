@@ -1,4 +1,4 @@
-namespace html_parser.parser
+namespace html_parser
 
 // The text of <p>, and the encoding.
 priv fn t_read(bytes: [u8], hints: html_parser.encoding.EncodingHints = html_parser.encoding.EncodingHints {}) -> str {

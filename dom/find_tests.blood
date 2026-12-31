@@ -1,7 +1,7 @@
 namespace html_parser.dom
 
 priv fn t_document(src: [u8]) -> Document {
-  let (document, _) = html_parser.parser.parse(src)
+  let (document, _) = html_parser.parse(src)
   document
 }
 

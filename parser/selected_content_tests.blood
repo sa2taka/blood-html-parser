@@ -1,7 +1,7 @@
 namespace html_parser.parser
 
 priv fn t_html(src: [u8]) -> str {
-  let (document, _) = parse_fragment(src, FragmentContext { name: "div" })
+  let (document, _) = html_parser.parse_fragment(src, html_parser.FragmentContext { name: "div" })
   document.inner_html(document.root())
 }
 

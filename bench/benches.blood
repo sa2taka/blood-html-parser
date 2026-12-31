@@ -20,14 +20,14 @@ pub fn bench_tokenize_markup(mut b: std.perf.Bencher) -> u64 {
   b.set_bytes_per_iter(src.len())
   let count: u64 = 0
   while b.step() {
-    let (tokens, _) = html_parser.tokenizer.tokenize(src)
+    let (tokens, _) = html_parser.tokenize(src)
     count = count.wrapping_add(tokens.len())
   }
   count
 }
 
 pub fn bench_write_markup(mut b: std.perf.Bencher) -> u64 {
-  let (document, _) = html_parser.parser.parse(markup_page())
+  let (document, _) = html_parser.parse(markup_page())
   b.set_bytes_per_iter(document.inner_html(document.root()).len())
   let count: u64 = 0
   while b.step() {
@@ -40,7 +40,7 @@ priv fn bench_parse(mut b: std.perf.Bencher, src: str) -> u64 {
   b.set_bytes_per_iter(src.len())
   let count: u64 = 0
   while b.step() {
-    let (document, _) = html_parser.parser.parse(src)
+    let (document, _) = html_parser.parse(src)
     count = count.wrapping_add(document.children(document.root()).len)
   }
   count

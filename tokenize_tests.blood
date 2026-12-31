@@ -1,36 +1,36 @@
-namespace html_parser.tokenizer
+namespace html_parser
 
-priv fn t_attr(name: str, value: str) -> html_parser.Attr {
-  html_parser.Attr { name: name.clone(), value: value.clone() }
+priv fn t_attr(name: str, value: str) -> Attr {
+  Attr { name: name.clone(), value: value.clone() }
 }
 
-priv fn t_start(name: str, move attrs: Vec<html_parser.Attr>) -> html_parser.Token {
+priv fn t_start(name: str, move attrs: Vec<Attr>) -> Token {
   .StartTag { name: name.clone(), attrs: move attrs, is_self_closing: false }
 }
 
-priv fn t_self_closing(name: str, move attrs: Vec<html_parser.Attr>) -> html_parser.Token {
+priv fn t_self_closing(name: str, move attrs: Vec<Attr>) -> Token {
   .StartTag { name: name.clone(), attrs: move attrs, is_self_closing: true }
 }
 
-priv fn t_doctype(name: str, force_quirks: bool) -> html_parser.Token {
+priv fn t_doctype(name: str, force_quirks: bool) -> Token {
   .Doctype { name: .Some(name.clone()), force_quirks: force_quirks }
 }
 
-priv fn t_doctype_ids(public_id: Option<str>, system_id: Option<str>, force_quirks: bool) -> html_parser.Token {
+priv fn t_doctype_ids(public_id: Option<str>, system_id: Option<str>, force_quirks: bool) -> Token {
   .Doctype { name: .Some("html"), public_id: public_id.clone(), system_id: system_id.clone(), force_quirks: force_quirks }
 }
 
-priv fn assert_tokens(left: Vec<html_parser.Token>, right: Vec<html_parser.Token>)
+priv fn assert_tokens(left: Vec<Token>, right: Vec<Token>)
   needs { std.test.Asserts }
 {
   std.test.assert_msg(left == right, "\nleft:  $left\nright: $right")
 }
 
-priv fn tokenize_raw_text(kind: RawTextKind, name: str, src: [u8]) -> Vec<html_parser.Token> {
-  let tokenizer = Tokenizer.new()
+priv fn tokenize_raw_text(kind: tokenizer.RawTextKind, name: str, src: [u8]) -> Vec<Token> {
+  let tokenizer = tokenizer.Tokenizer.new()
   tokenizer.read_raw_text(kind, name)
-  let tokens: Vec<html_parser.Token> = []
-  let errors: Vec<html_parser.ParseError> = []
+  let tokens: Vec<Token> = []
+  let errors: Vec<ParseError> = []
   loop {
     let token = tokenizer.next(src, mut errors)
     let is_eof = token is .EOF
@@ -431,9 +431,9 @@ test "CDATAは許された場所でだけ文字になる" {
   assert_tokens(tokens, [.Comment("[CDATA[a]]"), .EOF])
   assert errors.len() == 1
 
-  let tokenizer = Tokenizer.new()
+  let tokenizer = tokenizer.Tokenizer.new()
   tokenizer.allows_cdata = true
-  let cdata_errors: Vec<html_parser.ParseError> = []
+  let cdata_errors: Vec<ParseError> = []
   assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("<b>&amp;]")
   assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) == .Text("c")
   assert cdata_errors.is_empty()

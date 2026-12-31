@@ -3,7 +3,7 @@ namespace html_parser.parser
 priv fn assert_shadow(src: str, expected: Vec<str>)
   needs { std.test.Asserts }
 {
-  let (document, _) = parse("<!DOCTYPE html>$src")
+  let (document, _) = html_parser.parse("<!DOCTYPE html>$src")
   let body = document.children(document.children(document.root())[1])[1]
   let left = document.to_html(body, html_parser.dom.HtmlOptions { has_serializable_shadow_roots: true })
   let right = std.text.join(expected, "")
@@ -11,11 +11,11 @@ priv fn assert_shadow(src: str, expected: Vec<str>)
 }
 
 test "shadowrootmodeのあるtemplateは親のシャドウルートになる" {
-  let (document, errors) = parse(
+  let (document, errors) = html_parser.parse(
     "<!DOCTYPE html><div>One<template shadowrootmode=open><p>Two<slot></slot></template>Three</div>",
   )
   assert errors.is_empty()
-  assert_tree(
+  html_parser.assert_tree(
     document,
     [
       "| <!DOCTYPE html>",
@@ -35,7 +35,7 @@ test "shadowrootmodeのあるtemplateは親のシャドウルートになる" {
 test "シャドウルートの設定を読む" {
   let slots = "shadowrootslotassignment=manual shadowrootcustomelementregistry"
   let src = "<!DOCTYPE html><div><template shadowrootmode=CLOSED shadowrootdelegatesfocus shadowrootserializable shadowrootclonable $slots></template></div>"
-  let (document, _) = parse(src)
+  let (document, _) = html_parser.parse(src)
   let div = document.find_all(document.root(), "div")[0]
   let .Some(shadow) = document.shadow_root(div) else { assert false }
   assert document.data(shadow)
@@ -91,7 +91,10 @@ test "閉じられないシャドウルートも残る" {
 }
 
 test "シャドウルートを許さないページでは普通のtemplate" {
-  let (document, _) = parse("<!DOCTYPE html><p><template shadowrootmode=open>One", ParseOptions { allows_shadow_roots: false })
+  let (document, _) = html_parser.parse(
+    "<!DOCTYPE html><p><template shadowrootmode=open>One",
+    html_parser.ParseOptions { allows_shadow_roots: false },
+  )
   let p = document.find_all(document.root(), "p")[0]
   assert document.shadow_root(p) == .None
   assert document.inner_html(p) == "<template shadowrootmode=\"open\">One</template>"
@@ -99,11 +102,11 @@ test "シャドウルートを許さないページでは普通のtemplate" {
 
 test "断片のシャドウルートは許したときだけで 入れる先の要素には付かない" {
   let src = "<template shadowrootmode=open>One</template><p><template shadowrootmode=open>Two</template></p>"
-  let (closed, _) = parse_fragment(src, FragmentContext { name: "div" })
+  let (closed, _) = html_parser.parse_fragment(src, html_parser.FragmentContext { name: "div" })
   assert closed.inner_html(closed.root())
     == "<template shadowrootmode=\"open\">One</template><p><template shadowrootmode=\"open\">Two</template></p>"
 
-  let (open, _) = parse_fragment(src, FragmentContext { name: "div", allows_shadow_roots: true })
+  let (open, _) = html_parser.parse_fragment(src, html_parser.FragmentContext { name: "div", allows_shadow_roots: true })
   assert open.inner_html(open.root()) == "<template shadowrootmode=\"open\">One</template><p></p>"
 }
 

@@ -25,17 +25,17 @@ test "XHTML 1.0 Transitionalは準標準モードになる" {
 }
 
 test "srcdocにはDOCTYPEが要らず いつも標準モードになる" {
-  let (document, errors) = parse("<p>One<table>", ParseOptions { is_srcdoc: true })
+  let (document, errors) = html_parser.parse("<p>One<table>", html_parser.ParseOptions { is_srcdoc: true })
   assert document.quirks_mode == .NoQuirks
   assert document.inner_html(document.root()) == "<html><head></head><body><p>One</p><table></table></body></html>"
   assert !errors.any({ error => error.kind == .MissingDoctype })
 
-  let (old, _) = parse("<!DOCTYPE html PUBLIC \"HTML\">", ParseOptions { is_srcdoc: true })
+  let (old, _) = html_parser.parse("<!DOCTYPE html PUBLIC \"HTML\">", html_parser.ParseOptions { is_srcdoc: true })
   assert old.quirks_mode == .NoQuirks
 }
 
 test "モードを変えられないページは DOCTYPEがなくても標準モードになる" {
-  let (document, errors) = parse("<p>One", ParseOptions { can_change_mode: false })
+  let (document, errors) = html_parser.parse("<p>One", html_parser.ParseOptions { can_change_mode: false })
   assert document.quirks_mode == .NoQuirks
   assert errors[0].kind == .MissingDoctype
 }

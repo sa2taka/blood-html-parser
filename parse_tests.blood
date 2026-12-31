@@ -1,6 +1,6 @@
-namespace html_parser.parser
+namespace html_parser
 
-priv fn assert_tree(document: html_parser.dom.Document, lines: Vec<str>)
+fn assert_tree(document: html_parser.dom.Document, lines: Vec<str>)
   needs { std.test.Asserts }
 {
   let left = document.dump()
@@ -21,7 +21,7 @@ test "空の入力でも html と head と body を作る" {
   assert document.quirks_mode == .Quirks
 }
 
-test "DOCTYPE" {
+test "DOCTYPEを木に入れる" {
   let (document, errors) = parse("<!DOCTYPE html>")
   assert_tree(
     document,

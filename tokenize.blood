@@ -1,0 +1,7 @@
+namespace html_parser
+
+// The tokens alone, without a tree. How some of them are read depends on the tree, so for a page this is only close.
+// srcはUTF-8のバイト列であることを前提とする
+pub fn tokenize(src: [u8]) -> (Vec<Token>, Vec<ParseError>) {
+  html_parser.tokenizer.read_all(html_parser.tokenizer.Tokenizer.new(), src)
+}

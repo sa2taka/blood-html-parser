@@ -33,7 +33,7 @@ fn read_encoding_cases(bytes: [u8]) -> Vec<EncodingCase> {
 
 fn detected_name(test_case: EncodingCase) -> str {
   let hints = html_parser.encoding.EncodingHints { fallback: .Windows1252 }
-  let (document, _) = html_parser.parser.parse_bytes(test_case.page.view_of(), hints)
+  let (document, _) = html_parser.parse_bytes(test_case.page.view_of(), hints)
   std.text.ascii_lower_str(document.encoding.name())
 }
 

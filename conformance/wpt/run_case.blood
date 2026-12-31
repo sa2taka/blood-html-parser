@@ -21,17 +21,17 @@ fn run_case(test_case: TestCase, scripting: bool) -> Option<str> {
 
 fn read(test_case: TestCase, scripting: bool) -> (html_parser.dom.Document, Vec<html_parser.ParseError>) {
   if test_case.context.is_empty() {
-    return html_parser.parser.parse(test_case.src, html_parser.parser.ParseOptions { scripting: scripting })
+    return html_parser.parse(test_case.src, html_parser.ParseOptions { scripting: scripting })
   }
-  html_parser.parser.parse_fragment(test_case.src, fragment_context(test_case.context, scripting))
+  html_parser.parse_fragment(test_case.src, fragment_context(test_case.context, scripting))
 }
 
-fn fragment_context(name: str, scripting: bool) -> html_parser.parser.FragmentContext {
+fn fragment_context(name: str, scripting: bool) -> html_parser.FragmentContext {
   if name.starts_with("svg ") {
-    return html_parser.parser.FragmentContext { name: name[4..name.len].clone(), ns: .Svg, scripting: scripting }
+    return html_parser.FragmentContext { name: name[4..name.len].clone(), ns: .Svg, scripting: scripting }
   }
   if name.starts_with("math ") {
-    return html_parser.parser.FragmentContext { name: name[5..name.len].clone(), ns: .MathMl, scripting: scripting }
+    return html_parser.FragmentContext { name: name[5..name.len].clone(), ns: .MathMl, scripting: scripting }
   }
-  html_parser.parser.FragmentContext { name: name.clone(), scripting: scripting }
+  html_parser.FragmentContext { name: name.clone(), scripting: scripting }
 }

@@ -1,0 +1,72 @@
+namespace html_parser
+
+// What this package is for: turning HTML into a document. The rest of it is only there for these functions.
+
+pub struct ParseOptions {
+  // Scripts are never run. With this, the page is only read like a browser that runs them does.
+  pub scripting: bool = false,
+  // Whether <template shadowrootmode> makes a shadow root. It does in a page that a browser opens, but not in DOMParser.
+  pub allows_shadow_roots: bool = true,
+  // Whether the page is the `srcdoc` of an <iframe>. It needs no DOCTYPE, and is never in quirks mode.
+  pub is_srcdoc: bool = false,
+  // Whether the DOCTYPE decides the quirks mode. It does not for the pages that a browser makes itself.
+  pub can_change_mode: bool = true,
+}
+
+// The element that a fragment is for. The same HTML is not read the same way inside <tr> as inside <div>.
+pub struct FragmentContext {
+  pub name: str,
+  pub ns: dom.Namespace = .Html,
+  pub attrs: Vec<Attr> = [],
+  // The one of the document that the element is in.
+  pub quirks_mode: dom.QuirksMode = .NoQuirks,
+  // Whether the element is inside a <form>, which cannot have another one in it.
+  pub is_in_form: bool = false,
+  // Whether that document is one of a browser that runs scripts.
+  pub scripting: bool = false,
+  // Whether <template shadowrootmode> makes a shadow root. It does in setHTMLUnsafe, but not in innerHTML.
+  pub allows_shadow_roots: bool = false,
+}
+
+// srcはUTF-8のバイト列であることを前提とする
+// For a page in another encoding, or in one that is not known, use parse_bytes.
+pub fn parse(src: [u8], options: ParseOptions = ParseOptions {}) -> (dom.Document, Vec<ParseError>) {
+  let state = html_parser.parser.start(options)
+  // Only a file has one. In a fragment, it is a character like any other.
+  state.tokenizer.skip_byte_order_mark(src)
+  html_parser.parser.read_tokens(mut state, src)
+  html_parser.parser.finish(move state)
+}
+
+// Finds out how the page is written, and turns it into UTF-8 first. The positions of errors are for that text.
+pub fn parse_bytes(
+  bytes: [u8],
+  hints: encoding.EncodingHints = encoding.EncodingHints {},
+  options: ParseOptions = ParseOptions {},
+) -> (dom.Document, Vec<ParseError>)
+{
+  let found = html_parser.encoding.detect(bytes, hints)
+  let used = found.encoding
+  let state = html_parser.parser.start(options)
+  if !found.is_certain { state.tentative_encoding = .Some(used) }
+  let src = html_parser.encoding.decode(bytes, used)
+  if found.has_byte_order_mark { state.tokenizer.skip_byte_order_mark(src) }
+  html_parser.parser.read_tokens(mut state, src)
+
+  if state.declared_encoding is .Some(declared) {
+    used = declared
+    state = html_parser.parser.start(options)
+    html_parser.parser.read_tokens(mut state, html_parser.encoding.decode(bytes, used))
+  }
+  state.document.encoding = used
+  html_parser.parser.finish(move state)
+}
+
+// Reads HTML that goes inside an element, like innerHTML does. The nodes are the children of the document's root.
+// srcはUTF-8のバイト列であることを前提とする
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-html-fragments
+pub fn parse_fragment(src: [u8], context: FragmentContext) -> (dom.Document, Vec<ParseError>) {
+  let state = html_parser.parser.start_fragment(context)
+  html_parser.parser.read_tokens(mut state, src)
+  html_parser.parser.finish(move state)
+}

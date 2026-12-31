@@ -28,7 +28,7 @@ fn run_case(test_case: TestCase, state: str) -> Outcome {
     _ => {},
   }
   let full_src = "$prefix$src"
-  let (tokens, errors) = html_parser.tokenizer.read_tokens(move tokenizer, full_src)
+  let (tokens, errors) = html_parser.tokenizer.read_all(move tokenizer, full_src)
 
   let found_errors: Vec<TestError> = []
   for error in errors {

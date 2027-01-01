@@ -43,9 +43,9 @@ fn step(mut tokenizer: Tokenizer, src: [u8], mut texts: html_parser.text.TextBuf
 {
   match tokenizer.state {
     .Data { at } => data(mut tokenizer, src, at, mut texts, mut errors),
-    .TagOpen => tag_open(mut tokenizer, src, mut errors),
+    .TagOpen => tag_open(mut tokenizer, src, mut texts, mut errors),
     .TagName { at, is_end_tag } => tag_name(mut tokenizer, src, at, is_end_tag, mut texts, mut errors),
-    .EndTagOpen => end_tag_open(mut tokenizer, src, mut errors),
+    .EndTagOpen => end_tag_open(mut tokenizer, src, mut texts, mut errors),
     .BeforeAttributeName => before_attribute_name(mut tokenizer, src, mut errors),
     .AttributeName { at } => attribute_name(mut tokenizer, src, at, mut texts, mut errors),
     .AfterAttributeName => after_attribute_name(mut tokenizer, src, mut errors),

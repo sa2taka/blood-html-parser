@@ -28,4 +28,4 @@ fn attribute_value_unquoted(
   .None
 }
 
-priv const UNQUOTED_VALUE_STOPS: std.bytes.ByteSet = std.bytes.ByteSet.of(b" \t\n\r\x0c>\"'<=`")
+const UNQUOTED_VALUE_STOPS: std.bytes.ByteSet = std.bytes.ByteSet.of(b" \t\n\r\x0c>\"'<=`")

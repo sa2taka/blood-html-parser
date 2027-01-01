@@ -6,9 +6,18 @@ fn is_whitespace(c: u8) -> bool {
 
 fn leading_whitespace_len(text: [u8]) -> u64 {
   let len: u64 = 0
-  while len < text.len && is_whitespace(text[len]) { len += 1 }
+  while len < text.len && is_whitespace(text[len]) {
+    len += 1
+    // Most often there is only one. Indentation is long, so from here on it takes 32 characters at a time.
+    if len == 4 { return std.bytes.find_stop_nibble_not(text, len, text.len, WHITESPACE_LOW, WHITESPACE_HIGH) }
+  }
   len
 }
+
+// A character is whitespace when the entry for its low four bits and the one for its high four bits have a bit in common.
+// Bit 1 is for 0x09, 0x0A, 0x0C and 0x0D, and bit 2 is for 0x20.
+priv const WHITESPACE_LOW: [u8; 16] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0]
+priv const WHITESPACE_HIGH: [u8; 16] = [1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 // Whether `raw_name` is `name` in any case. `name` has to be in lowercase.
 fn is_name(raw_name: [u8], name: str) -> bool {

@@ -10,8 +10,7 @@ fn after_after_frameset(mut parser: Parser, token: html_parser.tokenizer.Token) 
     },
     .Text { is_whitespace } => {
       if !is_whitespace { report_unexpected(mut parser, token) }
-      parser.tokenizer.text = keep_whitespace(parser.tokenizer.text)
-      !parser.tokenizer.text.is_empty() && in_body(mut parser, .Text { is_whitespace: true })
+      keep_only_whitespace(mut parser) && in_body(mut parser, .Text { is_whitespace: true })
     },
     _ => around_frames(mut parser, token),
   }

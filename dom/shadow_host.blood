@@ -1,9 +1,9 @@
 namespace html_parser.dom
 
 // https://dom.spec.whatwg.org/#valid-shadow-host-name
-fn can_have_shadow_root(data: NodeData) -> bool {
-  match data {
-    .Element { name, ns: .Html, .. } => match name {
+fn Document.can_have_shadow_root(document: Document, id: NodeId) -> bool {
+  match document.data(id) {
+    .Element { name, ns: .Html } => match name {
       "article"
       | "aside"
       | "blockquote"

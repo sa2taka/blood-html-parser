@@ -27,8 +27,7 @@ fn around_frames(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool
   match token {
     .Text { is_whitespace } => {
       if !is_whitespace { report_unexpected(mut parser, token) }
-      parser.tokenizer.text = keep_whitespace(parser.tokenizer.text)
-      if !parser.tokenizer.text.is_empty() { insert_text(mut parser) }
+      if keep_only_whitespace(mut parser) { insert_text(mut parser) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .StartTag { name, .. } if name == .Html => return in_body(mut parser, token),

@@ -1,14 +1,39 @@
 namespace html_parser.tokenizer
 
-// Empty text gives no token.
-fn raw_text_token(mut tokenizer: Tokenizer, raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
-  if raw.len() == 0 { return .None }
+// The text from `at` to `end`, in an element that has no elements in it. Empty text gives no token.
+fn raw_text_token(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  end: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
+  if at == end { return .None }
+  let text = if tokenizer.raw_text.kind == .Rcdata && html_parser.character_reference.needs_decoding(src[at..end]) {
+    texts.add(html_parser.text.replace_nul(html_parser.character_reference.decode(src[at..end], at, false, mut errors)))
+  } else {
+    texts.add_source_without_nul(src, at, end, mut errors)
+  }
+  tokenizer.give_text(text, texts)
+}
 
-  tokenizer.give_text(
-    if tokenizer.raw_text.kind == .Rcdata {
-      html_parser.text.replace_nul(html_parser.character_reference.decode(raw, at, false, mut errors))
-    } else {
-      html_parser.text.source_text_without_nul(raw, at, mut errors)
-    },
-  )
+// The same where there can be elements. U+0000 stays, because the parser decides about it.
+fn text_token(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  end: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
+  if at == end { return .None }
+  let text = if html_parser.character_reference.needs_decoding(src[at..end]) {
+    texts.add(html_parser.character_reference.decode(src[at..end], at, false, mut errors))
+  } else {
+    texts.add_source(src, at, end)
+  }
+  tokenizer.give_text(text, texts)
 }

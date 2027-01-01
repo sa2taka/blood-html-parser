@@ -5,9 +5,9 @@ fn start_fragment(context: html_parser.FragmentContext) -> Parser {
   parser.document.quirks_mode = context.quirks_mode
 
   // Neither of these is in the document. <html> is there because the rules count on it always being open.
-  let element = parser.document.create_element(context.name, context.ns, context.attrs.clone())
+  let element = parser.document.create_element(context.name, context.ns, context.attrs)
   let name = element_name(parser, element)
-  let html = create_element(mut parser, .Html, [])
+  let html = create_implied_element(mut parser, .Html)
   parser.context = .Some(element)
   parser.open_elements.push(html, .Html)
   if name == .Template { parser.template_modes.push(.InTemplate) }

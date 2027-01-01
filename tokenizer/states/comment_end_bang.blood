@@ -1,7 +1,14 @@
 namespace html_parser.tokenizer
 
 // After `--!` in a comment.
-fn comment_end_bang(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn comment_end_bang(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
   let pos = tokenizer.pos
   if src[pos] != '>' {
     // A hyphen here may be the first one of another `-->`.
@@ -10,8 +17,8 @@ fn comment_end_bang(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Ve
   }
 
   // `--!>` closes the comment like `-->`, but is an error.
-  let text = html_parser.text.source_text_without_nul(src[at..pos - 3], at, mut errors)
+  let text = texts.add_source_without_nul(src, at, pos - 3, mut errors)
   errors.push(html_parser.ParseError { kind: .IncorrectlyClosedComment, at: pos })
   tokenizer.switch_to(.Data { at: pos + 1 })
-  .Some(.Comment(move text))
+  .Some(.Comment(text))
 }

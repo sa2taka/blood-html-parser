@@ -1,5 +1,10 @@
 namespace html_parser.character_reference
 
+// Whether `decode` would do more than copy. It also reports U+0000.
+fn needs_decoding(raw: [u8]) -> bool {
+  std.bytes.find_byte2(raw, 0, raw.len, '&', 0) < raw.len
+}
+
 // Replaces the character references in `raw`, such as &amp; and &#38;, with the characters they stand for.
 // `at` is where `raw` begins in the source, for the errors.
 fn decode(raw: [u8], at: u64, is_attribute: bool, mut errors: Vec<html_parser.ParseError>) -> str {

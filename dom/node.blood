@@ -43,16 +43,17 @@ pub struct ShadowRootOptions {
   pub has_own_registry: bool = false,
 }
 
+// What a node is. It only borrows the texts from the document, so clone the ones to keep.
 @derive(Eq, Show)
 pub enum NodeData {
   Document,
-  Doctype { name: str, public_id: str = "", system_id: str = "" },
-  // `name` is in lowercase for HTML elements.
-  Element { name: str, ns: Namespace, attrs: Vec<html_parser.Attr> },
-  Text { value: str },
-  Comment { value: str },
+  Doctype { name: view str, public_id: view str, system_id: view str },
+  // `name` is in lowercase for HTML elements. See Document.attrs for the attributes.
+  Element { name: view str, ns: Namespace },
+  Text { value: view str },
+  Comment { value: view str },
   // `<?target data?>`, a note for programs that read the page.
-  ProcessingInstruction { target: str, data: str },
+  ProcessingInstruction { target: view str, data: view str },
   // Holds the content of a <template>. It has no parent, so walking the document does not find it.
   Fragment,
   // A tree that is shown in place of the children of `host`. It has no parent either.

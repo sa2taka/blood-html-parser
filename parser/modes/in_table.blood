@@ -112,5 +112,5 @@ fn in_body_before_table(mut parser: Parser, token: html_parser.tokenizer.Token) 
 
 // Whether the current tag has type="hidden".
 fn is_hidden(parser: Parser) -> bool {
-  parser.tokenizer.attrs.any({ attr => attr.name == "type" && std.text.ascii_lower_str(attr.value) == "hidden" })
+  find_tag_attr(parser, "type") is .Some(value) && std.text.ascii_lower_str(value) == "hidden"
 }

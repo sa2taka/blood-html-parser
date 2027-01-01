@@ -3,25 +3,38 @@ namespace html_parser.names
 // Gives a number to each name of the page that ElementName does not have, such as <my-element>.
 struct NameTable {
   priv ids: std.Map<str, u32>,
-  priv texts: Vec<str>,
+  // The texts of these names, by number.
+  priv others: Vec<html_parser.text.Span>,
+  // The texts of the names of ElementName, by their index. Empty for the ones that were not needed so far.
+  priv known: Vec<html_parser.text.Span>,
 }
 
 fn NameTable.new() -> NameTable {
-  NameTable { ids: std.Map.new(), texts: [] }
+  NameTable { ids: std.Map.new(), others: [], known: [html_parser.text.Span {} for _ in 0..ElementName.Other { id: 0 }.index()] }
 }
 
-fn NameTable.find(mut table: NameTable, text: str) -> ElementName {
-  if ElementName.find(text) is .Some(name) { return name }
+// `name` is in `texts`, in lowercase.
+fn NameTable.find(mut table: NameTable, name: html_parser.text.Span, texts: html_parser.text.TextBuffer) -> ElementName {
+  let text = texts.get(name)
+  if ElementName.find(text) is .Some(known) { return known }
   if table.ids.get_cloned(text) is .Some(id) { return .Other { id: id } }
-  let id = table.texts.len().to_u32()
-  table.texts.push(text.clone())
-  let _ = table.ids.put(text.clone(), id)
+  let id = table.others.len().to_u32()
+  table.others.push(name)
+  let _ = table.ids.put(text.to_owned(), id)
   .Other { id: id }
 }
 
-fn NameTable.text(table: NameTable, name: ElementName) -> str {
+fn NameTable.text(table: NameTable, name: ElementName, texts: html_parser.text.TextBuffer) -> str {
   match name {
-    .Other { id } => table.texts[id.to_u64()].clone(),
+    .Other { id } => texts.get(table.others[id.to_u64()]).to_owned(),
     _ => name.text() ?? "",
   }
+}
+
+// The same, but in `texts`. All elements with the same name share it.
+fn NameTable.span(mut table: NameTable, name: ElementName, mut texts: html_parser.text.TextBuffer) -> html_parser.text.Span {
+  if name is .Other { id } { return table.others[id.to_u64()] }
+  let at = name.index()
+  if table.known[at].len == 0 { table.known[at] = texts.add(name.text() ?? "") }
+  table.known[at]
 }

@@ -4,7 +4,7 @@ priv fn t_names(document: Document, id: NodeId) -> str {
   let names: Vec<str> = []
   for node in document.descendants(id) {
     match document.data(node) {
-      .Element { name, .. } => names.push(name.clone()),
+      .Element { name, .. } => names.push(name.to_owned()),
       .Text { value } => names.push("\"$value\""),
       _ => names.push("?"),
     }

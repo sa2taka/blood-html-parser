@@ -9,8 +9,8 @@ pub fn Document.find_all(document: Document, id: NodeId, name: str) -> Vec<NodeI
   for node in document.descendants(id) {
     // Only the names of HTML elements ignore case: SVG has <foreignObject>.
     match document.data(node) {
-      .Element { name: current, ns: .Html, .. } if current == lower_name => found.push(node),
-      .Element { name: current, ns, .. } if ns != .Html && current == name => found.push(node),
+      .Element { name: current, ns: .Html } if current == lower_name => found.push(node),
+      .Element { name: current, ns } if ns != .Html && current == name => found.push(node),
       _ => {},
     }
   }
@@ -29,10 +29,9 @@ pub fn Document.find_by_id(document: Document, id: NodeId, value: str) -> Option
 
 // The value of an attribute, like getAttribute. With a prefix, `name` is as it is written: "xlink:href".
 pub fn Document.attr(document: Document, id: NodeId, name: str) -> Option<str> {
-  let .Element { ns, attrs, .. } = document.data(id) else { return .None }
-  let wanted = if ns == .Html { std.text.ascii_lower_str(name) } else { name.clone() }
-  for attr in attrs {
-    if is_attr_name(attr, wanted) { return .Some(attr.value.clone()) }
+  let wanted = if document.namespace(id) == .Html { std.text.ascii_lower_str(name) } else { name.clone() }
+  for attr in document.spans_of_attrs(id) {
+    if is_attr_name(document.texts.get(attr.name), attr.ns, wanted) { return .Some(document.texts.get(attr.value).to_owned()) }
   }
   .None
 }

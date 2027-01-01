@@ -5,8 +5,8 @@ fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .Text { is_whitespace } => {
       // Without NUL, there may be only whitespace left, or nothing.
       let had_nul = remove_nul(mut parser)
-      if parser.tokenizer.text.is_empty() { return false }
-      if !is_whitespace && !(had_nul && is_all_whitespace(parser.tokenizer.text)) { parser.frameset_ok = false }
+      if parser.tokenizer.text.len == 0 { return false }
+      if !is_whitespace && !(had_nul && is_all_whitespace(token_text(parser))) { parser.frameset_ok = false }
       reopen_formatting(mut parser)
       insert_text(mut parser)
     },
@@ -16,13 +16,13 @@ fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .StartTag { name, .. } if name == .Html => {
       report_unexpected(mut parser, token)
       let html = parser.open_elements.node_at(1)
-      parser.document.add_missing_attrs(html, parser.tokenizer.attrs)
+      parser.document.add_missing_spans(html, parser.tokenizer.attrs)
     },
     .StartTag { name, .. } if name == .Body => {
       report_unexpected(mut parser, token)
       if parser.open_elements.len() > 1 && parser.open_elements.name_at(2) == .Body {
         let body = parser.open_elements.node_at(2)
-        parser.document.add_missing_attrs(body, parser.tokenizer.attrs)
+        parser.document.add_missing_spans(body, parser.tokenizer.attrs)
         parser.frameset_ok = false
       }
     },
@@ -48,7 +48,7 @@ fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     .StartTag { name, is_self_closing } if name == .Math || name == .Svg => {
       reopen_formatting(mut parser)
       let ns: html_parser.dom.Namespace = if name == .Svg { .Svg } else { .MathMl }
-      insert_foreign_element(mut parser, if name == .Svg { "svg" } else { "math" }, ns, is_self_closing)
+      insert_foreign_element(mut parser, name, ns, is_self_closing)
     },
     .StartTag { name, .. } => start_tag_in_body(mut parser, name),
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),

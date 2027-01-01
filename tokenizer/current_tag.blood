@@ -9,26 +9,45 @@ struct Tag {
 }
 
 fn Tokenizer.start_tag(mut tokenizer: Tokenizer, name: html_parser.names.ElementName, is_end_tag: bool) {
-  tokenizer.attrs = []
+  tokenizer.attrs.clear()
   tokenizer.tag = Tag { name: name, is_end_tag: is_end_tag }
 }
 
 // The name of an attribute has just ended at `tokenizer.pos`.
-fn Tokenizer.add_attr(mut tokenizer: Tokenizer, move name: str, mut errors: Vec<html_parser.ParseError>) {
-  tokenizer.tag.is_duplicate = tokenizer.attrs.any({ attr => attr.name == name })
+fn Tokenizer.add_attr(
+  mut tokenizer: Tokenizer,
+  name: html_parser.text.Span,
+  texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+)
+{
+  let text = texts.get(name)
+  tokenizer.tag.is_duplicate = tokenizer.attrs.any({ attr => attr.name.len == name.len && texts.get(attr.name) == text })
   if tokenizer.tag.is_duplicate {
     errors.push(html_parser.ParseError { kind: .DuplicateAttribute, at: tokenizer.pos })
   } else {
-    tokenizer.attrs.push(html_parser.Attr { name: move name, value: "" })
+    tokenizer.attrs.push(html_parser.AttrSpan { name: name, value: html_parser.text.Span {} })
   }
 }
 
 // The current attribute is the last one, unless it is a duplicate.
-fn Tokenizer.set_attr_value(mut tokenizer: Tokenizer, raw_value: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) {
-  let value = html_parser.text.replace_nul(html_parser.character_reference.decode(raw_value, at, true, mut errors))
+fn Tokenizer.set_attr_value(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  end: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+)
+{
+  let value = if html_parser.character_reference.needs_decoding(src[at..end]) {
+    texts.add(html_parser.text.replace_nul(html_parser.character_reference.decode(src[at..end], at, true, mut errors)))
+  } else {
+    texts.add_source(src, at, end)
+  }
   if tokenizer.tag.is_duplicate { return }
   let last = tokenizer.attrs.len() - 1
-  tokenizer.attrs[last].value = move value
+  tokenizer.attrs[last].value = value
 }
 
 // The current character is the '>' of the tag.
@@ -43,7 +62,7 @@ fn Tokenizer.finish_tag(mut tokenizer: Tokenizer, is_self_closing: bool, mut err
   // An end tag has no attributes, so they are dropped.
   if tokenizer.attrs.len() > 0 {
     errors.push(html_parser.ParseError { kind: .EndTagWithAttributes, at: at })
-    tokenizer.attrs = []
+    tokenizer.attrs.clear()
   }
   .Some(.EndTag { name: name })
 }

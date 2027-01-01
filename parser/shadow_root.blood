@@ -2,21 +2,21 @@ namespace html_parser.parser
 
 // Reads the attributes of <template shadowrootmode>. None for an ordinary <template>.
 // https://html.spec.whatwg.org/multipage/scripting.html#attr-template-shadowrootmode
-fn shadow_root_options(attrs: Vec<html_parser.Attr>) -> Option<html_parser.dom.ShadowRootOptions> {
-  let mode: html_parser.dom.ShadowRootMode = match std.text.ascii_lower_str(find_attr(attrs, "shadowrootmode")?) {
+fn shadow_root_options(parser: Parser) -> Option<html_parser.dom.ShadowRootOptions> {
+  let mode: html_parser.dom.ShadowRootMode = match std.text.ascii_lower_str(find_tag_attr(parser, "shadowrootmode")?) {
     "open" => .Open,
     "closed" => .Closed,
     _ => return .None,
   }
-  let slots = std.text.ascii_lower_str(find_attr(attrs, "shadowrootslotassignment") ?? "")
+  let slots = std.text.ascii_lower_str(find_tag_attr(parser, "shadowrootslotassignment") ?? "")
   .Some(
     html_parser.dom.ShadowRootOptions {
       mode: mode,
-      delegates_focus: find_attr(attrs, "shadowrootdelegatesfocus") is .Some(_),
-      is_serializable: find_attr(attrs, "shadowrootserializable") is .Some(_),
+      delegates_focus: has_tag_attr(parser, "shadowrootdelegatesfocus"),
+      is_serializable: has_tag_attr(parser, "shadowrootserializable"),
       has_manual_slots: slots == "manual",
-      is_clonable: find_attr(attrs, "shadowrootclonable") is .Some(_),
-      has_own_registry: find_attr(attrs, "shadowrootcustomelementregistry") is .Some(_),
+      is_clonable: has_tag_attr(parser, "shadowrootclonable"),
+      has_own_registry: has_tag_attr(parser, "shadowrootcustomelementregistry"),
     },
   )
 }
@@ -28,18 +28,22 @@ fn start_shadow_root(mut parser: Parser, options: html_parser.dom.ShadowRootOpti
   let .Some(shadow) = parser.document.attach_shadow_root(current_node(parser), options) else { return false }
 
   // The <template> itself is not in the tree. It only stands for the shadow root while it is open.
-  let attrs = std.mem.take(mut parser.tokenizer.attrs)
-  let template = create_element(mut parser, .Template, move attrs)
+  let template = create_element(mut parser, .Template)
   parser.open_elements.push(template, .Template)
   parser.redirects.push(Redirect { template: template, target: shadow })
   true
 }
 
-fn find_attr(attrs: Vec<html_parser.Attr>, name: str) -> Option<str> {
-  for attr in attrs {
-    if attr.name == name { return .Some(attr.value.clone()) }
+// The value of an attribute of the current tag.
+fn find_tag_attr(parser: Parser, name: str) -> Option<str> {
+  for attr in parser.tokenizer.attrs {
+    if parser.document.texts.get(attr.name) == name { return .Some(parser.document.texts.get(attr.value).to_owned()) }
   }
   .None
+}
+
+fn has_tag_attr(parser: Parser, name: str) -> bool {
+  parser.tokenizer.attrs.any({ attr => parser.document.texts.get(attr.name) == name })
 }
 
 fn redirect_of(parser: Parser, template: html_parser.dom.NodeId) -> Option<Redirect> {

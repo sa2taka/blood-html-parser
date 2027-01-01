@@ -31,9 +31,11 @@ priv fn tokenize_raw_text(kind: tokenizer.RawTextKind, name: str, src: [u8]) -> 
   tokenizer.read_raw_text(kind, name)
   let tokens: Vec<Token> = []
   let errors: Vec<ParseError> = []
+  let texts = text.TextBuffer.new()
+  texts.add_page(src)
   loop {
-    let next = tokenizer.next(src, mut errors)
-    let token = tokenizer.complete(move next)
+    let next = tokenizer.next(src, mut texts, mut errors)
+    let token = tokenizer.complete(next, texts)
     let is_eof = token is .EOF
     tokens.push(move token)
     if is_eof { break }
@@ -435,10 +437,12 @@ test "CDATAは許された場所でだけ文字になる" {
   let tokenizer = tokenizer.Tokenizer.new()
   tokenizer.allows_cdata = true
   let cdata_errors: Vec<ParseError> = []
-  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) is .Text { .. }
-  assert tokenizer.text == "<b>&amp;]"
-  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut cdata_errors) is .Text { .. }
-  assert tokenizer.text == "c"
+  let texts = text.TextBuffer.new()
+  texts.add_page("<![CDATA[<b>&amp;]]]>c")
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut texts, mut cdata_errors) is .Text { .. }
+  assert texts.get(tokenizer.text) == "<b>&amp;]"
+  assert tokenizer.next("<![CDATA[<b>&amp;]]]>c", mut texts, mut cdata_errors) is .Text { .. }
+  assert texts.get(tokenizer.text) == "c"
   assert cdata_errors.is_empty()
 }
 
@@ -671,4 +675,14 @@ test "閉じないタグの最後の属性が重複している" {
   let (tokens, errors) = tokenize("<a b=1 b")
   assert_tokens(tokens, [.EOF])
   assert [error.kind.code() for error in errors] == ["duplicate-attribute", "eof-in-tag"]
+}
+
+test "途中で終わったタグの中の誤りも報告する" {
+  let sources = ["<a\u{0}", "<a b\u{0}", "<a b='\u{0}", "<a b=\"\u{0}", "<a b=c\u{0}", "<a b='&#x110000;"]
+  for src in sources {
+    let (tokens, errors) = tokenize(src)
+    assert_tokens(tokens, [.EOF])
+    std.test.assert_eq(src, errors.len(), 2)
+    std.test.assert_eq(src, errors[1].kind, .EofInTag)
+  }
 }

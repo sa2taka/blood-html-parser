@@ -42,8 +42,6 @@ struct Parser {
   // How many errors there were before it, including the ones of the tokenizer.
   token_errors_from: u64,
   tokenizer: html_parser.tokenizer.Tokenizer,
-  // Whether there is any U+0000 in the source. Without one, there is no need to look for it in each text.
-  has_nul: bool,
   mode: InsertionMode,
   // The mode to return to after Text or InTableText.
   original_mode: Option<InsertionMode>,
@@ -59,7 +57,9 @@ struct Parser {
   head: Option<html_parser.dom.NodeId>,
   form: Option<html_parser.dom.NodeId>,
   // Text directly inside a table, collected by InTableText.
-  table_text: str,
+  table_texts: Vec<html_parser.text.Span>,
+  // Whether any of it is not whitespace, and where that begins.
+  table_text_shows: bool,
   table_text_at: u64,
   // While this is on, what would go directly into a table goes before it instead.
   foster_parenting: bool,
@@ -86,7 +86,6 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     token_at: 0,
     token_errors_from: 0,
     tokenizer: html_parser.tokenizer.Tokenizer.new(),
-    has_nul: true,
     mode: .Initial,
     original_mode: .None,
     template_modes: [],
@@ -96,7 +95,8 @@ fn Parser.new(scripting: bool, allows_shadow_roots: bool) -> Parser {
     active_formatting: [],
     head: .None,
     form: .None,
-    table_text: "",
+    table_texts: [],
+    table_text_shows: false,
     table_text_at: 0,
     foster_parenting: false,
     skip_newline: false,

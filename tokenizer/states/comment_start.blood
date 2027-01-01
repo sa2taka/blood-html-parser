@@ -15,5 +15,5 @@ fn comment_start(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<h
 fn Tokenizer.close_empty_comment(mut tokenizer: Tokenizer, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
   errors.push(html_parser.ParseError { kind: .AbruptClosingOfEmptyComment, at: tokenizer.pos })
   tokenizer.switch_to(.Data { at: tokenizer.pos + 1 })
-  .Some(.Comment(""))
+  .Some(.Comment(html_parser.text.Span {}))
 }

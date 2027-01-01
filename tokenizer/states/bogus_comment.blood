@@ -1,9 +1,16 @@
 namespace html_parser.tokenizer
 
 // Something that looks like markup but isn't, such as `<!x>`. Only '>' closes it.
-fn bogus_comment(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn bogus_comment(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
   if !tokenizer.skip_to(src, '>') { return .None }
   let end = tokenizer.pos
   tokenizer.switch_to(.Data { at: end + 1 })
-  .Some(.Comment(html_parser.text.source_text_without_nul(src[at..end], at, mut errors)))
+  .Some(.Comment(texts.add_source_without_nul(src, at, end, mut errors)))
 }

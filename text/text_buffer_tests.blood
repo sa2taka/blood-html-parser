@@ -1,0 +1,39 @@
+namespace html_parser.text
+
+test "ページと同じ文字は写さず、場所だけを返す" {
+  let texts = TextBuffer.new()
+  let before = texts.add("x")
+  texts.add_page("<p>a</p>")
+  let a = texts.add_source("<p>a</p>", 3, 4)
+  let errors: Vec<html_parser.ParseError> = []
+  let name = texts.add_name("<p>a</p>", 1, 2, mut errors)
+  assert a == (Span { start: 4, len: 1 })
+  assert texts.get(a) == "a"
+  assert texts.get(name) == "p"
+  assert texts.get(before) == "x"
+}
+
+test "ページと違う文字になるものは、後ろに足す" {
+  let src = "a\r\nb\u{0}C"
+  let texts = TextBuffer.new()
+  texts.add_page(src)
+  let errors: Vec<html_parser.ParseError> = []
+  assert texts.get(texts.add_source(src, 0, 4)) == "a\nb"
+  assert texts.get(texts.add_source_without_nul(src, 3, 6, mut errors)) == "b\u{fffd}C"
+  assert texts.get(texts.add_name(src, 5, 6, mut errors)) == "c"
+  assert [error.at for error in errors] == [4]
+}
+
+test "UTF-8でないページは、読める形に直して足す" {
+  let src: [u8] = b"a\xffb"
+  let texts = TextBuffer.new()
+  texts.add_page(src)
+  assert texts.get(texts.add_source(src, 0, 3)) == "a\u{fffd}b"
+  assert texts.get(texts.add_source(src, 2, 3)) == "b"
+}
+
+test "隣り合った場所は1つにつながる" {
+  let span = Span { start: 2, len: 5 }
+  assert span.first(2).join(span.after(2)) == .Some(span)
+  assert span.first(1).join(span.after(2)) == .None
+}

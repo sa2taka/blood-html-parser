@@ -1,12 +1,20 @@
 namespace html_parser.tokenizer
 
 // The spec has a state for each kind of quote. They only differ in the character that ends the value.
-fn attribute_value_quoted(mut tokenizer: Tokenizer, src: [u8], at: u64, quote: u8, mut errors: Vec<html_parser.ParseError>) -> Option<
+fn attribute_value_quoted(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  quote: u8,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<
   Token,
 >
 {
   if !tokenizer.skip_to(src, quote) { return .None }
-  tokenizer.set_attr_value(src[at..tokenizer.pos], at, mut errors)
+  let end = tokenizer.pos
+  tokenizer.set_attr_value(src, at, end, mut texts, mut errors)
   tokenizer.switch_to(.AfterAttributeValueQuoted)
   .None
 }

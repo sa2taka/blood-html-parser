@@ -7,9 +7,9 @@ struct Tokenizer {
   priv pos: u64,
   // The numbers of the names that were read.
   names: html_parser.names.NameTable,
-  // The content of the last token, for the parser to take.
-  text: str,
-  attrs: Vec<html_parser.Attr>,
+  // The content of the last token.
+  text: html_parser.text.Span,
+  attrs: Vec<html_parser.AttrSpan>,
   priv tag: Tag,
   priv raw_text: RawTextElement,
   // Whether <![CDATA[ starts a CDATA section. This is only so inside <svg> and <math>, so the parser keeps it up to date.
@@ -22,7 +22,7 @@ fn Tokenizer.new() -> Tokenizer {
     state: .Data { at: 0 },
     pos: 0,
     names: html_parser.names.NameTable.new(),
-    text: "",
+    text: html_parser.text.Span {},
     attrs: [],
     tag: Tag {},
     raw_text: RawTextElement { kind: .RawText, name: "" },
@@ -57,19 +57,26 @@ fn Tokenizer.read_plaintext(mut tokenizer: Tokenizer) {
 }
 
 // Returns EOF at the end, and again after that. Text may come in several pieces.
-fn Tokenizer.next(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Token {
+// What the tokens say is in `texts`, which must already have the page.
+fn Tokenizer.next(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Token
+{
   while tokenizer.pos < src.len {
-    if step(mut tokenizer, src, mut errors) is .Some(token) { return move token }
+    if step(mut tokenizer, src, mut texts, mut errors) is .Some(token) { return move token }
   }
 
   if tokenizer.is_finished { return .EOF }
   tokenizer.is_finished = true
-  eof(mut tokenizer, src, mut errors) ?? .EOF
+  eof(mut tokenizer, src, mut texts, mut errors) ?? .EOF
 }
 
-fn Tokenizer.give_text(mut tokenizer: Tokenizer, move text: str) -> Option<Token> {
-  let is_whitespace = html_parser.text.leading_whitespace_len(text) == text.len()
-  tokenizer.text = move text
+fn Tokenizer.give_text(mut tokenizer: Tokenizer, text: html_parser.text.Span, texts: html_parser.text.TextBuffer) -> Option<Token> {
+  let is_whitespace = html_parser.text.leading_whitespace_len(texts.get(text)) == text.len.to_u64()
+  tokenizer.text = text
   .Some(.Text { is_whitespace: is_whitespace })
 }
 
@@ -77,11 +84,13 @@ fn read_all(move initial: Tokenizer, src: [u8]) -> (Vec<html_parser.Token>, Vec<
   let tokenizer = move initial
   let tokens: Vec<html_parser.Token> = []
   let errors = input_stream_errors(src)
+  let texts = html_parser.text.TextBuffer.new()
+  texts.add_page(src)
 
   loop {
-    let token = tokenizer.next(src, mut errors)
+    let token = tokenizer.next(src, mut texts, mut errors)
     let is_eof = token is .EOF
-    push_token(mut tokens, tokenizer.complete(move token))
+    push_token(mut tokens, tokenizer.complete(token, texts))
     if is_eof { break }
   }
 

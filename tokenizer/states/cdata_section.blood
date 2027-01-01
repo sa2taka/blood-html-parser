@@ -1,7 +1,7 @@
 namespace html_parser.tokenizer
 
 // Inside <![CDATA[ ]]>, where everything is text and nothing is a tag or a character reference.
-fn cdata_section(mut tokenizer: Tokenizer, src: [u8], at: u64) -> Option<Token> {
+fn cdata_section(mut tokenizer: Tokenizer, src: [u8], at: u64, mut texts: html_parser.text.TextBuffer) -> Option<Token> {
   if !tokenizer.skip_to(src, '>') { return .None }
   let pos = tokenizer.pos
   // Looks back from the '>', so that one state is enough. In `]]]>`, the first ']' is text.
@@ -11,5 +11,5 @@ fn cdata_section(mut tokenizer: Tokenizer, src: [u8], at: u64) -> Option<Token> 
   }
   tokenizer.switch_to(.Data { at: pos + 1 })
   let end = pos - 2
-  if at < end { tokenizer.give_text(html_parser.text.source_text(src[at..end])) } else { .None }
+  if at < end { tokenizer.give_text(texts.add_source(src, at, end), texts) } else { .None }
 }

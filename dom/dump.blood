@@ -14,10 +14,10 @@ pub fn Document.dump(document: Document) -> str {
       .Document => {},
       .Doctype { name, public_id, system_id } if public_id.is_empty() && system_id.is_empty() => lines.push("$indent<!DOCTYPE $name>"),
       .Doctype { name, public_id, system_id } => lines.push("$indent<!DOCTYPE $name \"$public_id\" \"$system_id\">"),
-      .Element { name, ns, attrs } => {
+      .Element { name, ns } => {
         lines.push("$indent<${ns.prefix()}$name>")
 
-        let sorted = attrs.clone()
+        let sorted = document.attrs(id)
         sorted.sort_by_key { attr => "${attr.ns.prefix()}${attr.name}" }
         for attr in sorted {
           lines.push("$indent  ${attr.ns.prefix()}${attr.name}=\"${attr.value}\"")

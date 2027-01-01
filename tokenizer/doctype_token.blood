@@ -20,7 +20,7 @@ fn doctype_token(
   mut errors: Vec<html_parser.ParseError>,
 ) -> Token
 {
-  let name = html_parser.text.read_name(str[at..name_end], at, mut errors)
+  let name = std.text.ascii_lower_str(read_part(str[at..name_end], at, mut errors))
   let public_id: Option<str> = .None
   let system_id: Option<str> = .None
   let problem = read_identifiers(str, name_end, end, mut public_id, mut system_id, mut errors)
@@ -139,7 +139,7 @@ priv fn read_identifier(
 
   let close = start + 1
   while close < end && str[close] != quote { close += 1 }
-  identifier = .Some(html_parser.text.source_text_without_nul(str[start + 1..close], start + 1, mut errors))
+  identifier = .Some(read_part(str[start + 1..close], start + 1, mut errors))
   if close == end { return .TooShort { kind: kinds.abrupt } }
 
   pos = close + 1
@@ -150,4 +150,10 @@ priv fn skip_whitespace(str: [u8], from: u64, end: u64) -> u64 {
   let pos = from
   while pos < end && html_parser.text.is_whitespace(str[pos]) { pos += 1 }
   pos
+}
+
+// A page only has one, so it is a string of its own.
+priv fn read_part(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
+  html_parser.text.report_nul(raw, at, mut errors)
+  html_parser.text.replace_nul(html_parser.text.source_text(raw))
 }

@@ -65,11 +65,19 @@ fn read_tag(
 // To the end of an ordinary name.
 priv fn skip_name(src: [u8], from: u64) -> u64 {
   let pos = from
-  while pos < src.len && is_name_byte(src[pos]) { pos += 1 }
+  while pos < src.len && NAME_BYTES[src[pos].to_u64()] { pos += 1 }
   pos
 }
 
-@inline
+// Worked out when compiling, so that each letter takes only one look.
+priv const NAME_BYTES: [bool; 256] = find_name_bytes()
+
+priv fn find_name_bytes() -> [bool; 256] {
+  let table = [false; 256]
+  for c in 0..256 { table[c] = is_name_byte(c.to_u8()) }
+  table
+}
+
 priv fn is_name_byte(c: u8) -> bool {
   (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':'
 }

@@ -413,6 +413,7 @@ fn ElementName.text(name: ElementName) -> Option<str> {
 }
 
 // Whether it is an element of HTML, and not of SVG or MathML.
+@inline(always)
 fn ElementName.is_html(name: ElementName) -> bool {
   name.tag() < ElementName.Foreign.tag()
 }

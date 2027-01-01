@@ -60,6 +60,7 @@ fn finish(move initial: Parser) -> (html_parser.dom.Document, Vec<html_parser.Pa
   (move document, move errors)
 }
 
+@inline
 fn process(mut parser: Parser, token: html_parser.tokenizer.Token) {
   parser.allows_self_closing = false
   while step(mut parser, token) {}
@@ -77,6 +78,7 @@ fn step(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   }
 }
 
+@inline(always)
 fn step_in_mode(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match parser.mode {
     .Initial => initial(mut parser, token),

@@ -24,7 +24,8 @@ fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   if !parser.foster_parenting && parser.context is .None && parser.redirects.is_empty() {
     // Nearly always. The content of a <template> is not its children.
-    return (parser.document.template_contents(parent) ?? parent, .None)
+    let place = if parser.open_elements.find(.Template) == 0 { parent } else { parser.document.template_contents(parent) ?? parent }
+    return (place, .None)
   }
 
   let target = parent

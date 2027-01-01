@@ -35,8 +35,12 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
 }
 
 // Whether the rules above apply to the token, instead of the ones of the mode.
+@inline
 fn is_foreign(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
-  if !is_in_foreign_element(parser) { return false }
+  is_in_foreign_element(parser) && has_foreign_rules(parser, token)
+}
+
+priv fn has_foreign_rules(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   let node = adjusted_current_node(parser)
   match token {
     .Text { .. } => !is_html_integration_point(parser, node) && !is_math_text(parser, node),
@@ -51,9 +55,15 @@ fn is_foreign(parser: Parser, token: html_parser.tokenizer.Token) -> bool {
 }
 
 // Whether the current node, or what a fragment is for, is an element of SVG or MathML.
+@inline
 fn is_in_foreign_element(parser: Parser) -> bool {
   // Nearly always, the name is enough to tell.
   if parser.open_elements.len() > 1 && parser.redirects.is_empty() { return !current_name(parser).is_html() }
+  has_foreign_namespace(parser)
+}
+
+@cold
+priv fn has_foreign_namespace(parser: Parser) -> bool {
   parser_namespace(parser, adjusted_current_node(parser)) != .Html
 }
 

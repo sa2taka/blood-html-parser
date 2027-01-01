@@ -9,6 +9,8 @@ struct OpenElements {
   priv elements: Vec<OpenElement>,
   // The depth of the innermost element of each name, by ElementName.index().
   priv by_name: Vec<u32>,
+  // The groups of each name that was opened before, in the same order. See group_bits.
+  priv groups_by_name: Vec<u32>,
 }
 
 @derive(Copy)
@@ -69,7 +71,7 @@ fn ElementGroup.contains(group: ElementGroup, name: html_parser.names.ElementNam
 }
 
 fn OpenElements.new() -> OpenElements {
-  OpenElements { elements: [], by_name: [] }
+  OpenElements { elements: [], by_name: [], groups_by_name: [] }
 }
 
 fn OpenElements.len(open: OpenElements) -> u64 {
@@ -78,15 +80,37 @@ fn OpenElements.len(open: OpenElements) -> u64 {
 
 fn OpenElements.push(mut open: OpenElements, node: html_parser.dom.NodeId, name: html_parser.names.ElementName) {
   let index = name.index()
-  while open.by_name.len() <= index { open.by_name.push(0) }
+  while open.by_name.len() <= index {
+    open.by_name.push(0)
+    open.groups_by_name.push(0)
+  }
+  // It is 0 for the first element of the name, and for the few names that are in no group.
+  if open.groups_by_name[index] == 0 { open.groups_by_name[index] = group_bits(name) }
+
   let len = open.elements.len()
   let depth = (len + 1).to_u32()
-  let groups: [u32; 8] = if len > 0 { open.elements[len - 1].groups } else { [0u32; 8] }
-  for group in GROUPS {
-    if group.contains(name) { groups[group.tag()] = depth }
-  }
+  let outer: [u32; 8] = if len > 0 { open.elements[len - 1].groups } else { [0u32; 8] }
+  let groups = with_depth(outer, open.groups_by_name[index], depth)
   open.elements.push(OpenElement { node: node, name: name, same_name: open.by_name[index], groups: groups })
   open.by_name[index] = depth
+}
+
+// One bit for each group that the name is in.
+priv fn group_bits(name: html_parser.names.ElementName) -> u32 {
+  let bits: u32 = 0
+  for i in 0..GROUPS.len() {
+    if GROUPS[i].contains(name) { bits |= GROUP_BITS[i] }
+  }
+  bits
+}
+
+priv const GROUP_BITS: [u32; 8] = [1, 2, 4, 8, 16, 32, 64, 128]
+
+// `outer` with `depth` for the groups in `bits`. All eight are decided at once.
+@inline
+priv fn with_depth(outer: [u32; 8], bits: u32, depth: u32) -> [u32; 8] {
+  let is_in_group = (std.simd.u32x8.splat(bits) & std.simd.u32x8.from_array(GROUP_BITS)) != std.simd.u32x8.splat(0)
+  std.simd.u32x8.to_array(std.simd.u32x8.select(is_in_group, std.simd.u32x8.splat(depth), std.simd.u32x8.from_array(outer)))
 }
 
 fn OpenElements.pop(mut open: OpenElements) -> Option<html_parser.dom.NodeId> {

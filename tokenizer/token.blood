@@ -1,8 +1,9 @@
 namespace html_parser.tokenizer
 
 // What the parser gets. It is like html_parser.Token, but the names are numbers, and the texts are in a TextBuffer.
-// The text and the attributes stay in the tokenizer until the next token, because the parser sometimes changes them.
-@derive(Eq, Show)
+// It is small, because every token goes through several functions of the parser.
+// The rest stays in the tokenizer until the next token. The parser sometimes changes it there.
+@derive(Copy, Eq, Show)
 enum Token {
   // See Tokenizer.text.
   Text { is_whitespace: bool },
@@ -11,8 +12,16 @@ enum Token {
   EndTag { name: html_parser.names.ElementName },
   Comment { value: html_parser.text.Span },
   ProcessingInstruction { target: html_parser.text.Span, data: html_parser.text.Span },
-  Doctype { name: Option<str>, public_id: Option<str> = .None, system_id: Option<str> = .None, force_quirks: bool },
+  // See Tokenizer.doctype.
+  Doctype,
   EOF,
+}
+
+struct Doctype {
+  name: Option<str> = .None,
+  public_id: Option<str> = .None,
+  system_id: Option<str> = .None,
+  force_quirks: bool = false,
 }
 
 // The same as a token that has everything in it.
@@ -33,11 +42,11 @@ fn Tokenizer.complete(tokenizer: Tokenizer, token: Token, texts: html_parser.tex
       target: texts.get(target).to_owned(),
       data: texts.get(data).to_owned(),
     },
-    .Doctype { name, public_id, system_id, force_quirks } => .Doctype {
-      name: name.clone(),
-      public_id: public_id.clone(),
-      system_id: system_id.clone(),
-      force_quirks: force_quirks,
+    .Doctype => .Doctype {
+      name: tokenizer.doctype.name.clone(),
+      public_id: tokenizer.doctype.public_id.clone(),
+      system_id: tokenizer.doctype.system_id.clone(),
+      force_quirks: tokenizer.doctype.force_quirks,
     },
     .EOF => .EOF,
   }

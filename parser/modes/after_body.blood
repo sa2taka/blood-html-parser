@@ -14,7 +14,7 @@ fn after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
       if parser.context is .None { parser.mode = .AfterAfterBody } else { report_unexpected(mut parser, token) }
       false
     },
-    .Doctype { .. } => {
+    .Doctype => {
       report_unexpected(mut parser, token)
       false
     },

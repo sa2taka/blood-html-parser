@@ -10,7 +10,7 @@ fn after_after_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> b
     },
     .Text { is_whitespace: true } => in_body(mut parser, token),
     .StartTag { name, .. } if name == .Html => in_body(mut parser, token),
-    .Doctype { .. } => in_body(mut parser, token),
+    .Doctype => in_body(mut parser, token),
     .EOF => false,
     _ => {
       report_unexpected(mut parser, token)

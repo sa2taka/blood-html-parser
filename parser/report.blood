@@ -16,7 +16,7 @@ fn report_at(mut parser: Parser, kind: html_parser.ParseErrorKind, at: u64) {
 // The token cannot come here.
 fn report_unexpected(mut parser: Parser, token: html_parser.tokenizer.Token) {
   match token {
-    .Doctype { .. } => report(mut parser, .UnexpectedDoctype),
+    .Doctype => report(mut parser, .UnexpectedDoctype),
     .StartTag { .. } => report(mut parser, .UnexpectedStartTag),
     .EndTag { .. } => report(mut parser, .UnexpectedEndTag),
     .Text { .. } => report(mut parser, .UnexpectedText),

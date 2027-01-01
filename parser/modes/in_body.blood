@@ -10,7 +10,7 @@ fn in_body(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
       reopen_formatting(mut parser)
       insert_text(mut parser)
     },
-    .Doctype { .. } => report_unexpected(mut parser, token),
+    .Doctype => report_unexpected(mut parser, token),
     // A second <html> or <body> only adds the attributes that are not there yet.
     .StartTag { name, .. } if (name == .Html || name == .Body) && is_in_template(parser) => report_unexpected(mut parser, token),
     .StartTag { name, .. } if name == .Html => {

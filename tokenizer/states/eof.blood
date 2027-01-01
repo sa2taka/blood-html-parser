@@ -10,7 +10,7 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut texts: html_parser.text.TextBuff
     .RawText { at, escape } | .RawTextLessThan { at, escape } | .RawTextEndTag { at, escape, .. } => {
       let token = raw_text_token(mut tokenizer, src, at, src.len, mut texts, mut errors)
       if escape != .None { errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: src.len }) }
-      move token
+      token
     },
     .CdataSection { at } => {
       errors.push(html_parser.ParseError { kind: .EofInCdata, at: src.len })
@@ -61,10 +61,10 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut texts: html_parser.text.TextBuff
     .CommentEndBang { at } => eof_in_comment(src, at, 3, mut texts, mut errors),
     .Doctype | .BeforeDoctypeName => {
       errors.push(html_parser.ParseError { kind: .EofInDoctype, at: src.len })
-      .Some(.Doctype { name: .None, force_quirks: true })
+      tokenizer.give_doctype(Doctype { force_quirks: true })
     },
-    .DoctypeName { at } => .Some(doctype_token(src, at, src.len, src.len, mut errors)),
-    .AfterDoctypeName { at, name_end } => .Some(doctype_token(src, at, name_end, src.len, mut errors)),
+    .DoctypeName { at } => tokenizer.give_doctype(read_doctype(src, at, src.len, src.len, mut errors)),
+    .AfterDoctypeName { at, name_end } => tokenizer.give_doctype(read_doctype(src, at, name_end, src.len, mut errors)),
   }
 }
 

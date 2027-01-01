@@ -1,0 +1,20 @@
+namespace html_parser.text
+
+test "空白の長さは、どれだけ続いても同じように数える" {
+  for len in 0..100 {
+    let indentation = "\n \t\r\u{c}".repeat(len)[0..len]
+    assert leading_whitespace_len(indentation) == len
+    assert leading_whitespace_len("${indentation}a b") == len
+  }
+}
+
+test "どの文字が空白かは、数え方で変わらない" {
+  for value in 0..256 {
+    let c = value.to_u8()
+    let run: [u8; 40] = [c; 40]
+    assert leading_whitespace_len(run) == (if is_whitespace(c) { 40 } else { 0 })
+    // After the first four, it looks at many characters at once.
+    let text: [u8; 6] = [' ', ' ', ' ', ' ', c, 'a']
+    assert leading_whitespace_len(text) == (if is_whitespace(c) { 5 } else { 4 })
+  }
+}

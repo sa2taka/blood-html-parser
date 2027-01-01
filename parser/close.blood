@@ -2,8 +2,9 @@ namespace html_parser.parser
 
 // Closes the current node, and returns it.
 fn pop_element(mut parser: Parser) -> Option<html_parser.dom.NodeId> {
+  let name = current_name(parser)
   let popped = parser.open_elements.pop()
-  if popped is .Some(element) { after_closing(mut parser, element) }
+  if popped is .Some(element) && (name == .Option || name == .Select) { after_closing(mut parser, element) }
   popped
 }
 
@@ -41,8 +42,9 @@ fn close_with_implied(mut parser: Parser, name: html_parser.names.ElementName) {
 
 // Closes the innermost element named `name`, along with everything still open inside it.
 fn close_element(mut parser: Parser, name: html_parser.names.ElementName) {
-  while pop_element(mut parser) is .Some(closed) {
-    if element_name(parser, closed) == name { return }
+  loop {
+    let innermost = current_name(parser)
+    if pop_element(mut parser) is .None || innermost == name { return }
   }
 }
 

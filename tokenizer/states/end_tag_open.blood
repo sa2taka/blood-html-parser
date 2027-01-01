@@ -1,10 +1,16 @@
 namespace html_parser.tokenizer
 
-fn end_tag_open(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn end_tag_open(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
   let pos = tokenizer.pos
   let c = src[pos]
   if is_ascii_alpha(c) {
-    tokenizer.reconsume_in(.TagName { at: pos, is_end_tag: true })
+    return read_tag(mut tokenizer, src, pos, true, mut texts, mut errors)
   } else if c == '>' {
     // `</>` is nothing at all.
     errors.push(html_parser.ParseError { kind: .MissingEndTagName, at: pos })

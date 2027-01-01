@@ -8,6 +8,21 @@ fn data(
   mut errors: Vec<html_parser.ParseError>,
 ) -> Option<Token>
 {
+  if tokenizer.pos == at && src[at] == '<' {
+    // Another tag comes just after the last one.
+    tokenizer.switch_to(.TagOpen)
+    return .None
+  }
+  if tokenizer.pos == at && !texts.has_nul {
+    // Most text has no character reference, so one look for both is enough.
+    let end = std.bytes.find_byte2(src, at, src.len, '<', '&')
+    if end < src.len && src[end] == '<' {
+      tokenizer.pos = end
+      tokenizer.switch_to(.TagOpen)
+      return tokenizer.give_text(texts.add_source(src, at, end), texts)
+    }
+  }
+
   if !tokenizer.skip_to(src, '<') { return .None }
   let end = tokenizer.pos
   tokenizer.switch_to(.TagOpen)

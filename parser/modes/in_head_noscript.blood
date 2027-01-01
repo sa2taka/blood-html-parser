@@ -19,7 +19,7 @@ fn in_head_noscript(mut parser: Parser, token: html_parser.tokenizer.Token) -> b
       report_unexpected(mut parser, token)
       false
     },
-    .Doctype { .. } => {
+    .Doctype => {
       report_unexpected(mut parser, token)
       false
     },

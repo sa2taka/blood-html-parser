@@ -10,7 +10,11 @@ fn initial(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
     return false
   }
 
-  if token is .Doctype { name, public_id, system_id, force_quirks } {
+  if token is .Doctype {
+    let html_parser.tokenizer.Doctype { name, public_id, system_id, force_quirks } = std.mem.replace(
+      mut parser.tokenizer.doctype,
+      html_parser.tokenizer.Doctype {},
+    )
     let is_obsolete = public_id.is_some() || (system_id is .Some(id) && id != "about:legacy-compat")
     if name != .Some("html") || is_obsolete { report(mut parser, .ObsoleteDoctype) }
     let doctype_name = name ?? ""

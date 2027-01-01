@@ -22,6 +22,11 @@ fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
 // Where a node for `parent` really goes: the parent, and the sibling it goes before. Without one, it goes at the end.
 // https://html.spec.whatwg.org/multipage/parsing.html#appropriate-place-for-inserting-a-node
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
+  if !parser.foster_parenting && parser.context is .None && parser.redirects.is_empty() {
+    // Nearly always. The content of a <template> is not its children.
+    return (parser.document.template_contents(parent) ?? parent, .None)
+  }
+
   let target = parent
   if parser.foster_parenting && element_name(parser, parent).is_table_structure() {
     let table = parser.open_elements.find(.Table)
@@ -48,18 +53,33 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
     let is_there = redirect.end is .Some(end) && parser.document.parent(end) == .Some(redirect.target)
     return (redirect.target, if is_there { redirect.end } else { .None })
   }
-  // The content of a <template> is not its children.
   (parser.document.template_contents(target) ?? target, .None)
 }
 
+// Adds a new node to the current one.
 fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {
-  let parent = current_node(parser)
-  insert_node_into(mut parser, parent, node)
+  let (parent, sibling) = insertion_place(parser, current_node(parser))
+  place_new_node(mut parser, parent, sibling, node)
 }
 
 fn insert_node_into(mut parser: Parser, parent: html_parser.dom.NodeId, node: html_parser.dom.NodeId) {
   let (place, sibling) = insertion_place(parser, parent)
   place_node(mut parser, place, sibling, node)
+}
+
+// For a node that is not in the tree yet, and has no children.
+priv fn place_new_node(
+  mut parser: Parser,
+  parent: html_parser.dom.NodeId,
+  sibling: Option<html_parser.dom.NodeId>,
+  node: html_parser.dom.NodeId,
+)
+{
+  if sibling is .None && !has_selection_parts(parser, node) {
+    parser.document.append_new(parent, node)
+  } else {
+    place_node(mut parser, parent, sibling, node)
+  }
 }
 
 // Moves a node to the end of `parent`, or to just before `sibling`, wherever it was before.
@@ -151,7 +171,7 @@ fn insert_text(mut parser: Parser) {
     return
   }
   let node = parser.document.create_text_at(text)
-  place_node(mut parser, parent, sibling, node)
+  place_new_node(mut parser, parent, sibling, node)
 }
 
 fn insert_comment(mut parser: Parser, token: html_parser.tokenizer.Token) {

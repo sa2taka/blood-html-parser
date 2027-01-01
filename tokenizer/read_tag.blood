@@ -1,0 +1,75 @@
+namespace html_parser.tokenizer
+
+// Most tags are written in an ordinary way, such as <p>, </p> or <a href="b" class=c>.
+// This reads one of them from its name to the '>' at once, instead of taking a step for each part of it.
+//
+// It follows the same states, but only knows what they do with ordinary characters. At anything else, it stops in the
+// state for it, and returns None. The steps then go on from there, so that every rare rule is only in the states.
+//
+// `at` is where the name begins. The first character has to be a letter.
+fn read_tag(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  is_end_tag: bool,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
+  tokenizer.state = .TagName { at: at, is_end_tag: is_end_tag }
+  let pos = skip_name(src, at)
+  if pos == src.len || !(src[pos] == '>' || is_space(src[pos])) { return .None }
+  let name = texts.add_source(src, at, pos)
+  tokenizer.start_tag(tokenizer.names.find(name, texts), is_end_tag)
+
+  // One attribute in each round.
+  loop {
+    while pos < src.len && is_space(src[pos]) { pos += 1 }
+    tokenizer.pos = pos
+    tokenizer.state = .BeforeAttributeName
+    if pos == src.len { return .None }
+    if src[pos] == '>' { return tokenizer.finish_tag(false, mut errors) }
+
+    let name_end = skip_name(src, pos)
+    if name_end == pos || name_end + 1 >= src.len || src[name_end] != '=' { return .None }
+    tokenizer.pos = name_end
+    tokenizer.add_attr(texts.add_source(src, pos, name_end), texts, mut errors)
+
+    pos = name_end + 1
+    tokenizer.pos = pos
+    tokenizer.state = .BeforeAttributeValue
+    let quote = src[pos]
+    if quote == '"' || quote == '\'' {
+      let end = std.bytes.find_byte(src, pos + 1, src.len, quote)
+      if end == src.len { return .None }
+      tokenizer.set_attr_value(src, pos + 1, end, mut texts, mut errors)
+      pos = end + 1
+      tokenizer.pos = pos
+      tokenizer.state = .AfterAttributeValueQuoted
+    } else {
+      let end = UNQUOTED_VALUE_STOPS.find_first(src, pos) ?? src.len
+      if end == pos || end == src.len { return .None }
+      if src[end] != '>' && !is_space(src[end]) { return .None }
+      tokenizer.set_attr_value(src, pos, end, mut texts, mut errors)
+      pos = end
+    }
+    if pos == src.len || !(src[pos] == '>' || is_space(src[pos])) { return .None }
+  }
+}
+
+// To the end of an ordinary name.
+priv fn skip_name(src: [u8], from: u64) -> u64 {
+  let pos = from
+  while pos < src.len && is_name_byte(src[pos]) { pos += 1 }
+  pos
+}
+
+@inline
+priv fn is_name_byte(c: u8) -> bool {
+  (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':'
+}
+
+@inline
+priv fn is_space(c: u8) -> bool {
+  c == ' ' || c == '\n' || c == '\t'
+}

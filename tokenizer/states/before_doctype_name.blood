@@ -6,7 +6,7 @@ fn before_doctype_name(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html
   if c == '>' {
     errors.push(html_parser.ParseError { kind: .MissingDoctypeName, at: pos })
     tokenizer.switch_to(.Data { at: pos + 1 })
-    return .Some(.Doctype { name: .None, force_quirks: true })
+    return tokenizer.give_doctype(Doctype { force_quirks: true })
   }
   if html_parser.text.is_whitespace(c) { tokenizer.switch_to(.BeforeDoctypeName) } else { tokenizer.reconsume_in(.DoctypeName { at: pos }) }
   .None

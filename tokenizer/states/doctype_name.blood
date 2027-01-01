@@ -5,7 +5,7 @@ fn doctype_name(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<ht
   let c = src[pos]
   if c == '>' {
     tokenizer.switch_to(.Data { at: pos + 1 })
-    return .Some(doctype_token(src, at, pos, pos, mut errors))
+    return tokenizer.give_doctype(read_doctype(src, at, pos, pos, mut errors))
   }
   tokenizer.switch_to(if html_parser.text.is_whitespace(c) { .AfterDoctypeName { at: at, name_end: pos } } else { .DoctypeName { at: at } })
   .None

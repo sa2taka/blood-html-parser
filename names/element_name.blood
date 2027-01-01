@@ -1,7 +1,7 @@
 namespace html_parser.names
 
 // The name of an element as a number, so that comparing two of them takes one instruction.
-@derive(Copy, Eq, Show, std.EnumTag)
+@derive(Copy, Show, std.EnumTag)
 enum ElementName {
   // A name that no rule mentions. NameTable knows which one it is.
   Other { id: u32 },
@@ -135,6 +135,15 @@ enum ElementName {
   SvgForeignObject,
   SvgScript,
   SvgTitle,
+}
+
+// The same as the derived one, but always inlined, because the parser compares names all the time.
+// Next to a constant such as .P, only the comparison of the tag is left.
+impl std.Eq for ElementName {
+  @inline(always)
+  fn eq(a: Self, b: Self) -> bool {
+    a.tag() == b.tag() && (a.tag() != ElementName.Other { id: 0 }.tag() || a.index() == b.index())
+  }
 }
 
 // None for a name that no rule mentions. `text` has to be in lowercase.

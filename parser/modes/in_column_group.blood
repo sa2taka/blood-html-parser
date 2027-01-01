@@ -10,7 +10,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.tokenizer.Token) -> bo
       if keep_only_whitespace(mut parser) { insert_text(mut parser) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .Doctype { .. } => report_unexpected(mut parser, token),
+    .Doctype => report_unexpected(mut parser, token),
     .StartTag { name, .. } if name == .Html => return in_body(mut parser, token),
     .StartTag { name, .. } if name == .Col => insert_void_element(mut parser, name),
     .EndTag { name } if name == .Col => report_unexpected(mut parser, token),

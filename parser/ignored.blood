@@ -4,7 +4,7 @@ namespace html_parser.parser
 // The end tags listed here are different: like any other content, they make up for the tags that were left out.
 fn is_ignored_before_body(token: html_parser.tokenizer.Token) -> bool {
   match token {
-    .Doctype { .. } => true,
+    .Doctype => true,
     .EndTag { name } => match name {
       .Head | .Body | .Html | .Br => false,
       _ => true,

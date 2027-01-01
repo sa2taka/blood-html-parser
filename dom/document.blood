@@ -295,6 +295,21 @@ pub fn Document.append(mut document: Document, parent: NodeId, child: NodeId)
   document.link(child, parent, last, .None)
 }
 
+// The same for a node that was never placed before. That is nearly every node of a page.
+fn Document.append_new(mut document: Document, parent: NodeId, child: NodeId) {
+  let last = document.nodes[index(parent)].last_child
+  document.nodes[index(parent)].last_child = .Some(child)
+  if last is .Some(previous) {
+    document.nodes[index(previous)].next_sibling = .Some(child)
+  } else {
+    document.nodes[index(parent)].first_child = .Some(child)
+  }
+  document.placed += 1
+  document.nodes[index(child)].parent = .Some(parent)
+  document.nodes[index(child)].previous_sibling = last
+  document.nodes[index(child)].placed_at = document.placed
+}
+
 // Moves `child` to just before `sibling`, wherever it was before. `sibling` must have a parent.
 pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: NodeId)
   requires sibling != child

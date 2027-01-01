@@ -19,8 +19,7 @@ fn read_tag(
   tokenizer.state = .TagName { at: at, is_end_tag: is_end_tag }
   let pos = skip_name(src, at)
   if pos == src.len || !(src[pos] == '>' || is_space(src[pos])) { return .None }
-  let name = texts.add_source(src, at, pos)
-  tokenizer.start_tag(tokenizer.names.find(name, texts), is_end_tag)
+  tokenizer.start_tag(tokenizer.names.find_in_page(src, at, pos, mut texts), is_end_tag)
 
   // One attribute in each round.
   loop {

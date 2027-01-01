@@ -7,10 +7,21 @@ struct NameTable {
   priv others: Vec<html_parser.text.Span>,
   // The texts of the names of ElementName, by their index. Empty for the ones that were not needed so far.
   priv known: Vec<html_parser.text.Span>,
+  // Some of the names that were found before. See find_in_page.
+  priv recent: [RecentName; 64],
 }
 
+// The letters of a name as one number, so that they can be compared all at once. 0 when there is none.
+@derive(Copy)
+priv struct RecentName { letters: u64 = 0, name: ElementName = .Foreign }
+
 fn NameTable.new() -> NameTable {
-  NameTable { ids: std.Map.new(), others: [], known: [html_parser.text.Span {} for _ in 0..ElementName.Other { id: 0 }.index()] }
+  NameTable {
+    ids: std.Map.new(),
+    others: [],
+    known: [html_parser.text.Span {} for _ in 0..ElementName.Other { id: 0 }.index()],
+    recent: [RecentName {}; 64],
+  }
 }
 
 // `name` is in `texts`, in lowercase.
@@ -22,6 +33,30 @@ fn NameTable.find(mut table: NameTable, name: html_parser.text.Span, texts: html
   table.others.push(name)
   let _ = table.ids.put(text.to_owned(), id)
   .Other { id: id }
+}
+
+// The same for a name that is in the page in lowercase, from `at` to `end`.
+// A page uses the same few names over and over, so most of them are found without looking at their text.
+fn NameTable.find_in_page(
+  mut table: NameTable,
+  src: [u8],
+  at: u64,
+  end: u64,
+  mut texts: html_parser.text.TextBuffer,
+) -> ElementName
+{
+  let len = end - at
+  if len == 0 || len > 8 || at + 8 > src.len { return table.find(texts.add_source(src, at, end), texts) }
+
+  // Reads eight letters, and drops the ones after the name.
+  let unused_bits = 64 - len * 8
+  let letters = std.bytes.load_u64_le(src, at) << unused_bits
+  // The top six bits of the product depend on all letters.
+  let slot = letters.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 58
+  if table.recent[slot].letters != letters {
+    table.recent[slot] = RecentName { letters: letters, name: table.find(texts.add_source(src, at, end), texts) }
+  }
+  table.recent[slot].name
 }
 
 fn NameTable.text(table: NameTable, name: ElementName, texts: html_parser.text.TextBuffer) -> str {

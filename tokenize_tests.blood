@@ -672,3 +672,13 @@ test "閉じないタグの最後の属性が重複している" {
   assert_tokens(tokens, [.EOF])
   assert [error.kind.code() for error in errors] == ["duplicate-attribute", "eof-in-tag"]
 }
+
+test "途中で終わったタグの中の誤りも報告する" {
+  let sources = ["<a\u{0}", "<a b\u{0}", "<a b='\u{0}", "<a b=\"\u{0}", "<a b=c\u{0}", "<a b='&#x110000;"]
+  for src in sources {
+    let (tokens, errors) = tokenize(src)
+    assert_tokens(tokens, [.EOF])
+    std.test.assert_eq(src, errors.len(), 2)
+    std.test.assert_eq(src, errors[1].kind, .EofInTag)
+  }
+}

@@ -28,19 +28,22 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseErr
     },
     // Leaving the attribute name state checks for a duplicate, even here.
     .AttributeName { at } => {
-      tokenizer.add_attr(html_parser.text.ascii_lower_name(src[at..src.len]), mut errors)
+      tokenizer.add_attr(html_parser.text.read_name(src[at..src.len], at, mut errors), mut errors)
       errors.push(html_parser.ParseError { kind: .EofInTag, at: src.len })
       .None
     },
-    .TagName { .. }
-    | .BeforeAttributeName
-    | .AfterAttributeName
-    | .BeforeAttributeValue
-    | .AttributeValueSingleQuoted { .. }
-    | .AttributeValueDoubleQuoted { .. }
-    | .AttributeValueUnquoted { .. }
-    | .AfterAttributeValueQuoted
-    | .SelfClosingStartTag => {
+    // The tag is dropped, but what is wrong inside is still reported.
+    .TagName { at, .. } => {
+      html_parser.text.report_nul(src[at..src.len], at, mut errors)
+      errors.push(html_parser.ParseError { kind: .EofInTag, at: src.len })
+      .None
+    },
+    .AttributeValueSingleQuoted { at } | .AttributeValueDoubleQuoted { at } | .AttributeValueUnquoted { at } => {
+      let _ = html_parser.character_reference.decode(src[at..src.len], at, true, mut errors)
+      errors.push(html_parser.ParseError { kind: .EofInTag, at: src.len })
+      .None
+    },
+    .BeforeAttributeName | .AfterAttributeName | .BeforeAttributeValue | .AfterAttributeValueQuoted | .SelfClosingStartTag => {
       errors.push(html_parser.ParseError { kind: .EofInTag, at: src.len })
       .None
     },

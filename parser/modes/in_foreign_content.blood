@@ -28,7 +28,7 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
       insert_foreign_element(mut parser, name, ns, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
-    .Doctype { .. } => report_unexpected(mut parser, token),
+    .Doctype => report_unexpected(mut parser, token),
     .EOF => {},
   }
   false

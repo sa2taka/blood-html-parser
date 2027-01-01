@@ -12,13 +12,13 @@ priv enum Problem {
 
 // `at` and `name_end` are the range of the name. `end` is where the '>' is, or the end of the file.
 // The first '>' always ends a DOCTYPE, even inside quotes, so what is in between can be read all at once.
-fn doctype_token(
+fn read_doctype(
   str: [u8],
   at: u64,
   name_end: u64,
   end: u64,
   mut errors: Vec<html_parser.ParseError>,
-) -> Token
+) -> Doctype
 {
   let name = std.text.ascii_lower_str(read_part(str[at..name_end], at, mut errors))
   let public_id: Option<str> = .None
@@ -42,7 +42,7 @@ fn doctype_token(
     .None => {},
   }
 
-  .Doctype {
+  Doctype {
     name: .Some(move name),
     public_id: move public_id,
     system_id: move system_id,

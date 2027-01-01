@@ -9,7 +9,7 @@ fn in_table(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
       return true
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .Doctype { .. } => report_unexpected(mut parser, token),
+    .Doctype => report_unexpected(mut parser, token),
     .StartTag { name, .. } => return start_tag_in_table(mut parser, token, name),
     .EndTag { name } if name == .Table => {
       if has_in_scope(parser, name, .TableScopeLimit) {

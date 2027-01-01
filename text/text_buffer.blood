@@ -4,11 +4,54 @@ namespace html_parser.text
 @derive(Copy, Eq, Show)
 struct Span { start: u32 = 0, len: u32 = 0 }
 
+// Without the first `len` bytes.
+fn Span.after(span: Span, len: u64) -> Span {
+  Span { start: span.start + len.to_u32(), len: span.len - len.to_u32() }
+}
+
+// Only the first `len` bytes.
+fn Span.first(span: Span, len: u64) -> Span {
+  Span { start: span.start, len: len.to_u32() }
+}
+
+// Both as one. None when there is something else between them.
+fn Span.join(span: Span, next: Span) -> Option<Span> {
+  if span.start + span.len != next.start { return .None }
+  .Some(Span { start: span.start, len: span.len + next.len })
+}
+
 // All text of a document in one string. A node only says where its own text is, so it needs no memory for it.
-struct TextBuffer { priv text: str }
+// The page itself is a part of the string. Most text is the same there, and is never copied again.
+// Only what is written in another way, such as `&` as `&amp;`, is added after it.
+struct TextBuffer {
+  priv text: str,
+  // Where the page begins in `text`. None without a page, or when it is not UTF-8, so that `text` cannot have it.
+  priv page_at: Option<u64>,
+  // Whether the page has "\r" or U+0000 anywhere. Most have neither, and then there is no need to look for them in each text.
+  priv has_cr: bool,
+  has_nul: bool,
+}
 
 fn TextBuffer.new() -> TextBuffer {
-  TextBuffer { text: "" }
+  TextBuffer { text: "", page_at: .None, has_cr: true, has_nul: true }
+}
+
+// Call this before the add_source functions, with the same `src`.
+fn TextBuffer.add_page(mut buffer: TextBuffer, src: [u8]) {
+  // One look is enough for most pages.
+  let has_any = std.bytes.find_byte2(src, 0, src.len, '\r', 0) < src.len
+  buffer.has_cr = has_any && has_byte(src, '\r')
+  buffer.has_nul = has_any && has_nul(src)
+
+  let at = buffer.text.len()
+  // The rest of the room is for what is added later.
+  std.text.reserve(mut buffer.text, src.len + src.len / 16 + 64)
+  try {
+    std.text.push_utf8(mut buffer.text, src)?
+    buffer.page_at = .Some(at)
+  } catch {
+    std.Malformed { .. } => {},
+  }
 }
 
 fn TextBuffer.add(mut buffer: TextBuffer, text: str) -> Span {
@@ -20,4 +63,37 @@ fn TextBuffer.add(mut buffer: TextBuffer, text: str) -> Span {
 fn TextBuffer.get(buffer: TextBuffer, span: Span) -> view str {
   let start = span.start.to_u64()
   buffer.text[start..start + span.len.to_u64()]
+}
+
+// A part of the page, from `at` to `end`. Every line break becomes "\n".
+fn TextBuffer.add_source(mut buffer: TextBuffer, src: [u8], at: u64, end: u64) -> Span {
+  if buffer.page_at is .Some(page_at) && !(buffer.has_cr && has_byte(src[at..end], '\r')) {
+    return Span { start: (page_at + at).to_u32(), len: (end - at).to_u32() }
+  }
+  buffer.add(source_text(src[at..end]))
+}
+
+// The same for what is not ordinary text, such as a comment.
+fn TextBuffer.add_source_without_nul(
+  mut buffer: TextBuffer,
+  src: [u8],
+  at: u64,
+  end: u64,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Span
+{
+  if !has_byte(src[at..end], 0) { return buffer.add_source(src, at, end) }
+  report_nul(src[at..end], at, mut errors)
+  buffer.add(replace_nul(source_text(src[at..end])))
+}
+
+// The same for the name of a tag or an attribute, in lowercase.
+fn TextBuffer.add_name(mut buffer: TextBuffer, src: [u8], at: u64, end: u64, mut errors: Vec<html_parser.ParseError>) -> Span {
+  // Most names need no change.
+  let i = at
+  while i < end && src[i] != 0 && !std.text.is_ascii_upper(src[i]) { i += 1 }
+  if i == end { return buffer.add_source(src, at, end) }
+
+  report_nul(src[at..end], at, mut errors)
+  buffer.add(replace_nul(ascii_lower_name(src[at..end])))
 }

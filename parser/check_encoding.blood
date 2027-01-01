@@ -4,7 +4,7 @@ namespace html_parser.parser
 // https://html.spec.whatwg.org/multipage/parsing.html#changing-the-encoding-while-parsing
 fn check_encoding(mut parser: Parser) {
   let .Some(current) = parser.tentative_encoding else { return }
-  let .Some(declared) = encoding_of_meta(parser.tokenizer.attrs) else { return }
+  let .Some(declared) = encoding_of_meta(parser) else { return }
   parser.tentative_encoding = .None
   // Otherwise, nobody could have read the <meta>.
   if current == .Utf16Be || current == .Utf16Le { return }
@@ -12,11 +12,11 @@ fn check_encoding(mut parser: Parser) {
   if encoding != current { parser.declared_encoding = .Some(encoding) }
 }
 
-priv fn encoding_of_meta(attrs: Vec<html_parser.Attr>) -> Option<html_parser.encoding.Encoding> {
-  if find_attr(attrs, "charset") is .Some(label) && html_parser.encoding.Encoding.from_label(label) is .Some(encoding) {
+priv fn encoding_of_meta(parser: Parser) -> Option<html_parser.encoding.Encoding> {
+  if find_tag_attr(parser, "charset") is .Some(label) && html_parser.encoding.Encoding.from_label(label) is .Some(encoding) {
     return .Some(encoding)
   }
-  let pragma = find_attr(attrs, "http-equiv")?
+  let pragma = find_tag_attr(parser, "http-equiv")?
   if std.text.ascii_lower_str(pragma) != "content-type" { return .None }
-  html_parser.encoding.encoding_in_content(find_attr(attrs, "content")?)
+  html_parser.encoding.encoding_in_content(find_tag_attr(parser, "content")?)
 }

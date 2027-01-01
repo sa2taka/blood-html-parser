@@ -4,12 +4,16 @@ namespace html_parser.text
 // The spec does this for the whole source beforehand. Doing it here keeps the positions of the errors right.
 fn source_text(raw: [u8]) -> str {
   let text = std.text.from_utf8_lossy(raw)
-  if std.bytes.find_byte(raw, 0, raw.len, '\r') == raw.len { return text }
+  if !has_byte(raw, '\r') { return text }
   text.replace("\r\n", "\n").replace("\r", "\n")
 }
 
+fn has_byte(text: [u8], byte: u8) -> bool {
+  std.bytes.find_byte(text, 0, text.len, byte) < text.len
+}
+
 fn has_nul(text: [u8]) -> bool {
-  std.bytes.find_byte(text, 0, text.len, 0) < text.len
+  has_byte(text, 0)
 }
 
 // Replaces U+0000, which could hide markup from other programs. Only ordinary text keeps it, and there the parser decides.
@@ -24,12 +28,6 @@ fn report_nul(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) {
     errors.push(html_parser.ParseError { kind: .UnexpectedNullCharacter, at: at + i })
     i = std.bytes.find_byte(raw, i + 1, raw.len, 0)
   }
-}
-
-// For what is not ordinary text, such as a comment. `at` is where `raw` begins in the source.
-fn source_text_without_nul(raw: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
-  report_nul(raw, at, mut errors)
-  replace_nul(source_text(raw))
 }
 
 // U+0000 in ordinary text is ignored.

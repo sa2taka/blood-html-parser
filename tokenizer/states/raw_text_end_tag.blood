@@ -7,6 +7,7 @@ fn raw_text_end_tag(
   at: u64,
   name_at: u64,
   escape: ScriptEscape,
+  mut texts: html_parser.text.TextBuffer,
   mut errors: Vec<html_parser.ParseError>,
 ) -> Option<Token>
 {
@@ -23,5 +24,5 @@ fn raw_text_end_tag(
 
   // Emits the text before `</`. The tag name state then finishes the tag as usual.
   tokenizer.reconsume_in(.TagName { at: name_at, is_end_tag: true })
-  raw_text_token(mut tokenizer, src[at..name_at - 2], at, mut errors)
+  raw_text_token(mut tokenizer, src, at, name_at - 2, mut texts, mut errors)
 }

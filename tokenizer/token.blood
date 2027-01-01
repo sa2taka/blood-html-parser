@@ -1,8 +1,7 @@
 namespace html_parser.tokenizer
 
-// What the parser gets. It is like html_parser.Token, but the names are numbers.
-// The text and the attributes are not in here. They stay in the tokenizer until the next token,
-// so that the parser can move them into the tree without a copy.
+// What the parser gets. It is like html_parser.Token, but the names are numbers, and the texts are in a TextBuffer.
+// The text and the attributes stay in the tokenizer until the next token, because the parser sometimes changes them.
 @derive(Eq, Show)
 enum Token {
   // See Tokenizer.text.
@@ -10,28 +9,34 @@ enum Token {
   // See Tokenizer.attrs.
   StartTag { name: html_parser.names.ElementName, is_self_closing: bool },
   EndTag { name: html_parser.names.ElementName },
-  Comment { value: str },
-  ProcessingInstruction { target: str, data: str },
+  Comment { value: html_parser.text.Span },
+  ProcessingInstruction { target: html_parser.text.Span, data: html_parser.text.Span },
   Doctype { name: Option<str>, public_id: Option<str> = .None, system_id: Option<str> = .None, force_quirks: bool },
   EOF,
 }
 
-// The same as a token that has everything in it. Takes the text and the attributes out of the tokenizer.
-fn Tokenizer.complete(mut tokenizer: Tokenizer, move token: Token) -> html_parser.Token {
-  match move token {
-    .Text { .. } => .Text(std.mem.take(mut tokenizer.text)),
+// The same as a token that has everything in it.
+fn Tokenizer.complete(tokenizer: Tokenizer, token: Token, texts: html_parser.text.TextBuffer) -> html_parser.Token {
+  match token {
+    .Text { .. } => .Text(texts.get(tokenizer.text).to_owned()),
     .StartTag { name, is_self_closing } => .StartTag {
-      name: tokenizer.names.text(name),
-      attrs: std.mem.take(mut tokenizer.attrs),
+      name: tokenizer.names.text(name, texts),
+      attrs: [html_parser.Attr {
+        name: texts.get(attr.name).to_owned(),
+        value: texts.get(attr.value).to_owned(),
+      } for attr in tokenizer.attrs],
       is_self_closing: is_self_closing,
     },
-    .EndTag { name } => .EndTag { name: tokenizer.names.text(name) },
-    .Comment(value) => .Comment(value),
-    .ProcessingInstruction { target, data } => .ProcessingInstruction { target: target, data: data },
+    .EndTag { name } => .EndTag { name: tokenizer.names.text(name, texts) },
+    .Comment(value) => .Comment(texts.get(value).to_owned()),
+    .ProcessingInstruction { target, data } => .ProcessingInstruction {
+      target: texts.get(target).to_owned(),
+      data: texts.get(data).to_owned(),
+    },
     .Doctype { name, public_id, system_id, force_quirks } => .Doctype {
-      name: name,
-      public_id: public_id,
-      system_id: system_id,
+      name: name.clone(),
+      public_id: public_id.clone(),
+      system_id: system_id.clone(),
       force_quirks: force_quirks,
     },
     .EOF => .EOF,

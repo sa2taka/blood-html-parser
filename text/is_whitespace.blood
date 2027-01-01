@@ -23,14 +23,3 @@ fn is_name(raw_name: [u8], name: str) -> bool {
 fn ascii_lower_name(raw_name: [u8]) -> str {
   std.text.ascii_lower_str(std.text.from_utf8_lossy(raw_name))
 }
-
-// For the names that are kept, not just compared. `at` is where the name begins in the source.
-fn read_name(raw_name: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> str {
-  // Most names need no change.
-  let i: u64 = 0
-  while i < raw_name.len && raw_name[i] != 0 && !std.text.is_ascii_upper(raw_name[i]) { i += 1 }
-  if i == raw_name.len { return std.text.from_utf8_lossy(raw_name) }
-
-  report_nul(raw_name, at, mut errors)
-  replace_nul(ascii_lower_name(raw_name))
-}

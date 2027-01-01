@@ -110,7 +110,7 @@ fn Document.create_named(
   number: html_parser.names.ElementName,
   name: html_parser.text.Span,
   ns: Namespace,
-  attrs: Vec<html_parser.AttrSpan>,
+  attrs: [html_parser.AttrSpan],
 ) -> NodeId
 {
   let first = document.attr_spans.len()
@@ -132,18 +132,35 @@ fn Document.add_attrs(mut document: Document, attrs: Vec<html_parser.Attr>) -> V
 
 pub fn Document.create_text(mut document: Document, value: str) -> NodeId {
   let span = document.texts.add(value)
-  document.create(.Text { value: span })
+  document.create_text_at(span)
+}
+
+fn Document.create_text_at(mut document: Document, text: html_parser.text.Span) -> NodeId {
+  document.create(.Text { value: text })
 }
 
 pub fn Document.create_comment(mut document: Document, value: str) -> NodeId {
   let span = document.texts.add(value)
-  document.create(.Comment { value: span })
+  document.create_comment_at(span)
+}
+
+fn Document.create_comment_at(mut document: Document, text: html_parser.text.Span) -> NodeId {
+  document.create(.Comment { value: text })
 }
 
 pub fn Document.create_processing_instruction(mut document: Document, target: str, data: str) -> NodeId {
   let target_span = document.texts.add(target)
   let data_span = document.texts.add(data)
-  document.create(.ProcessingInstruction { target: target_span, data: data_span })
+  document.create_processing_instruction_at(target_span, data_span)
+}
+
+fn Document.create_processing_instruction_at(
+  mut document: Document,
+  target: html_parser.text.Span,
+  data: html_parser.text.Span,
+) -> NodeId
+{
+  document.create(.ProcessingInstruction { target: target, data: data })
 }
 
 // Copies only the node itself. The copy has no parent and no children.
@@ -328,6 +345,17 @@ pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
   }
 }
 
+// Like push_text, for a text that is already in `document.texts`.
+fn Document.push_text_at(mut document: Document, id: NodeId, text: html_parser.text.Span) {
+  // What the parser leaves out is often nothing, and then the page has both parts side by side.
+  if document.nodes[index(id)].content is .Text { value } && value.join(text) is .Some(joined) {
+    document.nodes[index(id)].content = .Text { value: joined }
+    return
+  }
+  let value = document.texts.get(text).to_owned()
+  document.push_text(id, value)
+}
+
 priv fn Document.create_joined_text(mut document: Document, move text: str) -> NodeId {
   document.joined_texts.push(move text)
   document.create(.JoinedText { index: (document.joined_texts.len() - 1).to_u32() })
@@ -339,7 +367,7 @@ pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec
   document.add_missing_spans(id, spans)
 }
 
-fn Document.add_missing_spans(mut document: Document, id: NodeId, attrs: Vec<html_parser.AttrSpan>) {
+fn Document.add_missing_spans(mut document: Document, id: NodeId, attrs: [html_parser.AttrSpan]) {
   let .Element { name, ns, .. } = document.nodes[index(id)].content else { return }
   let merged = document.spans_of_attrs(id).to_vec()
   for attr in attrs {

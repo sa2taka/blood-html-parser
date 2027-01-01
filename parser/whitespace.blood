@@ -4,7 +4,7 @@ fn is_all_whitespace(text: str) -> bool {
   html_parser.text.leading_whitespace_len(text) == text.len()
 }
 
-fn keep_whitespace(text: str) -> str {
+priv fn keep_whitespace(text: str) -> str {
   let kept = ""
   for i in 0..text.len {
     // Whitespace is always one byte, so this never cuts a character.
@@ -13,9 +13,26 @@ fn keep_whitespace(text: str) -> str {
   kept
 }
 
+// The text of the current token.
+fn token_text(parser: Parser) -> view str {
+  parser.document.texts.get(parser.tokenizer.text)
+}
+
+fn change_token_text(mut parser: Parser, text: str) {
+  parser.tokenizer.text = parser.document.texts.add(text)
+}
+
+// Leaves only the whitespace of the current text. Returns whether there was any.
+fn keep_only_whitespace(mut parser: Parser) -> bool {
+  let kept = keep_whitespace(token_text(parser))
+  change_token_text(mut parser, kept)
+  !kept.is_empty()
+}
+
 // Drops U+0000 from the current text. Returns whether there was any.
 fn remove_nul(mut parser: Parser) -> bool {
-  if !parser.has_nul || !html_parser.text.has_nul(parser.tokenizer.text) { return false }
-  parser.tokenizer.text = html_parser.text.remove_nul(parser.tokenizer.text)
+  if !parser.document.texts.has_nul || !html_parser.text.has_nul(token_text(parser)) { return false }
+  let text = html_parser.text.remove_nul(token_text(parser).to_owned())
+  change_token_text(mut parser, text)
   true
 }

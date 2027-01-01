@@ -2,9 +2,10 @@ namespace html_parser.parser
 
 // The tokenizer reads every name in lowercase, but some names in SVG and MathML have uppercase letters.
 
+// None for a name that stays as it is.
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-fn svg_element_name(name: str) -> str {
-  match name {
+fn svg_element_name(name: str) -> Option<str> {
+  let fixed = match name {
     "altglyph" => "altGlyph",
     "altglyphdef" => "altGlyphDef",
     "altglyphitem" => "altGlyphItem",
@@ -42,28 +43,32 @@ fn svg_element_name(name: str) -> str {
     "lineargradient" => "linearGradient",
     "radialgradient" => "radialGradient",
     "textpath" => "textPath",
-    _ => name.clone(),
+    _ => return .None,
   }
+  .Some(fixed)
 }
 
-// Fixes the names, and gives a namespace to the ones that have one, such as xlink:href.
-fn foreign_attrs(ns: html_parser.dom.Namespace, attrs: Vec<html_parser.Attr>) -> Vec<html_parser.Attr> {
-  let adjusted: Vec<html_parser.Attr> = []
-  for attr in attrs {
-    let (attr_ns, name) = attr_namespace(attr.name)
-    let name = match ns {
-      .Svg => svg_attr_name(name),
-      .MathMl if name == "definitionurl" => "definitionURL",
-      _ => name,
+// Fixes the names of the attributes of the current tag, and gives a namespace to the ones that have one, such as xlink:href.
+fn fix_foreign_attrs(mut parser: Parser, ns: html_parser.dom.Namespace) {
+  for i in 0..parser.tokenizer.attrs.len() {
+    let name = parser.document.texts.get(parser.tokenizer.attrs[i].name)
+    if attr_namespace(name) is .Some((attr_ns, fixed)) {
+      parser.tokenizer.attrs[i].name = parser.document.texts.add(fixed)
+      parser.tokenizer.attrs[i].ns = attr_ns
+      continue
     }
-    adjusted.push(html_parser.Attr { name: move name, value: attr.value.clone(), ns: attr_ns })
+    let fixed: Option<str> = match ns {
+      .Svg => svg_attr_name(name),
+      .MathMl if name == "definitionurl" => .Some("definitionURL"),
+      _ => .None,
+    }
+    if fixed is .Some(fixed_name) { parser.tokenizer.attrs[i].name = parser.document.texts.add(fixed_name) }
   }
-  adjusted
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#adjust-foreign-attributes
-fn attr_namespace(name: str) -> (html_parser.AttrNamespace, str) {
-  match name {
+fn attr_namespace(name: str) -> Option<(html_parser.AttrNamespace, str)> {
+  let found: (html_parser.AttrNamespace, str) = match name {
     "xlink:actuate" => (.XLink, "actuate"),
     "xlink:arcrole" => (.XLink, "arcrole"),
     "xlink:href" => (.XLink, "href"),
@@ -75,13 +80,14 @@ fn attr_namespace(name: str) -> (html_parser.AttrNamespace, str) {
     "xml:space" => (.Xml, "space"),
     "xmlns" => (.Xmlns, "xmlns"),
     "xmlns:xlink" => (.Xmlns, "xlink"),
-    _ => (.None, name.clone()),
+    _ => return .None,
   }
+  .Some(found)
 }
 
 // https://html.spec.whatwg.org/multipage/parsing.html#adjust-svg-attributes
-fn svg_attr_name(name: str) -> str {
-  match name {
+fn svg_attr_name(name: str) -> Option<str> {
+  let fixed = match name {
     "attributename" => "attributeName",
     "attributetype" => "attributeType",
     "basefrequency" => "baseFrequency",
@@ -140,6 +146,7 @@ fn svg_attr_name(name: str) -> str {
     "xchannelselector" => "xChannelSelector",
     "ychannelselector" => "yChannelSelector",
     "zoomandpan" => "zoomAndPan",
-    _ => name.clone(),
+    _ => return .None,
   }
+  .Some(fixed)
 }

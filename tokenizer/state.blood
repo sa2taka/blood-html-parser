@@ -37,37 +37,40 @@ pub enum State {
 
 // Reads on from `tokenizer.pos`, at least one character or into another state. Most steps are inside a token, and return None.
 // The functions of the states change the tokenizer themselves, with the ones in move.blood.
-fn step(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn step(mut tokenizer: Tokenizer, src: [u8], mut texts: html_parser.text.TextBuffer, mut errors: Vec<html_parser.ParseError>) -> Option<
+  Token,
+>
+{
   match tokenizer.state {
-    .Data { at } => data(mut tokenizer, src, at, mut errors),
+    .Data { at } => data(mut tokenizer, src, at, mut texts, mut errors),
     .TagOpen => tag_open(mut tokenizer, src, mut errors),
-    .TagName { at, is_end_tag } => tag_name(mut tokenizer, src, at, is_end_tag, mut errors),
+    .TagName { at, is_end_tag } => tag_name(mut tokenizer, src, at, is_end_tag, mut texts, mut errors),
     .EndTagOpen => end_tag_open(mut tokenizer, src, mut errors),
     .BeforeAttributeName => before_attribute_name(mut tokenizer, src, mut errors),
-    .AttributeName { at } => attribute_name(mut tokenizer, src, at, mut errors),
+    .AttributeName { at } => attribute_name(mut tokenizer, src, at, mut texts, mut errors),
     .AfterAttributeName => after_attribute_name(mut tokenizer, src, mut errors),
     .BeforeAttributeValue => before_attribute_value(mut tokenizer, src, mut errors),
-    .AttributeValueSingleQuoted { at } => attribute_value_quoted(mut tokenizer, src, at, '\'', mut errors),
-    .AttributeValueDoubleQuoted { at } => attribute_value_quoted(mut tokenizer, src, at, '"', mut errors),
-    .AttributeValueUnquoted { at } => attribute_value_unquoted(mut tokenizer, src, at, mut errors),
+    .AttributeValueSingleQuoted { at } => attribute_value_quoted(mut tokenizer, src, at, '\'', mut texts, mut errors),
+    .AttributeValueDoubleQuoted { at } => attribute_value_quoted(mut tokenizer, src, at, '"', mut texts, mut errors),
+    .AttributeValueUnquoted { at } => attribute_value_unquoted(mut tokenizer, src, at, mut texts, mut errors),
     .AfterAttributeValueQuoted => after_attribute_value_quoted(mut tokenizer, src, mut errors),
     .SelfClosingStartTag => self_closing_start_tag(mut tokenizer, src, mut errors),
-    .BogusComment { at } => bogus_comment(mut tokenizer, src, at, mut errors),
-    .ProcessingInstruction { at } => processing_instruction(mut tokenizer, src, at, mut errors),
+    .BogusComment { at } => bogus_comment(mut tokenizer, src, at, mut texts, mut errors),
+    .ProcessingInstruction { at } => processing_instruction(mut tokenizer, src, at, mut texts, mut errors),
     .MarkupDeclarationOpen => markup_declaration_open(mut tokenizer, src, mut errors),
     .CommentStart { at } => comment_start(mut tokenizer, src, at, mut errors),
     .CommentStartDash { at } => comment_start_dash(mut tokenizer, src, at, mut errors),
     .Comment { at } => comment(mut tokenizer, src, at),
     .CommentEndDash { at } => comment_end_dash(mut tokenizer, src, at),
-    .CommentEnd { at } => comment_end(mut tokenizer, src, at, mut errors),
-    .CommentEndBang { at } => comment_end_bang(mut tokenizer, src, at, mut errors),
+    .CommentEnd { at } => comment_end(mut tokenizer, src, at, mut texts, mut errors),
+    .CommentEndBang { at } => comment_end_bang(mut tokenizer, src, at, mut texts, mut errors),
     .Doctype => doctype(mut tokenizer, src, mut errors),
     .BeforeDoctypeName => before_doctype_name(mut tokenizer, src, mut errors),
     .DoctypeName { at } => doctype_name(mut tokenizer, src, at, mut errors),
     .AfterDoctypeName { at, name_end } => after_doctype_name(mut tokenizer, src, at, name_end, mut errors),
     .RawText { at, escape } => raw_text(mut tokenizer, src, at, escape),
     .RawTextLessThan { at, escape } => raw_text_less_than(mut tokenizer, src, at, escape),
-    .RawTextEndTag { at, name_at, escape } => raw_text_end_tag(mut tokenizer, src, at, name_at, escape, mut errors),
-    .CdataSection { at } => cdata_section(mut tokenizer, src, at),
+    .RawTextEndTag { at, name_at, escape } => raw_text_end_tag(mut tokenizer, src, at, name_at, escape, mut texts, mut errors),
+    .CdataSection { at } => cdata_section(mut tokenizer, src, at, mut texts),
   }
 }

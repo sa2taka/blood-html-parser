@@ -7,8 +7,7 @@ fn in_column_group(mut parser: Parser, token: html_parser.tokenizer.Token) -> bo
     // In a <template> there may be no <colgroup> to close. Then only the whitespace stays.
     .Text { .. } if current_name(parser) != .Colgroup => {
       report_unexpected(mut parser, token)
-      parser.tokenizer.text = keep_whitespace(parser.tokenizer.text)
-      if !parser.tokenizer.text.is_empty() { insert_text(mut parser) }
+      if keep_only_whitespace(mut parser) { insert_text(mut parser) }
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
     .Doctype { .. } => report_unexpected(mut parser, token),

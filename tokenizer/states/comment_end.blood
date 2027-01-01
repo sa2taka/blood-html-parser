@@ -1,13 +1,20 @@
 namespace html_parser.tokenizer
 
 // After two or more hyphens in a comment.
-fn comment_end(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn comment_end(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
   let pos = tokenizer.pos
   let c = src[pos]
   if c == '>' {
     tokenizer.switch_to(.Data { at: pos + 1 })
     // Only the last two hyphens belong to the closing `-->`.
-    return .Some(.Comment(html_parser.text.source_text_without_nul(src[at..pos - 2], at, mut errors)))
+    return .Some(.Comment(texts.add_source_without_nul(src, at, pos - 2, mut errors)))
   }
 
   // `<!--` inside a comment does not nest, and only `<!-->` closes the comment without an error.

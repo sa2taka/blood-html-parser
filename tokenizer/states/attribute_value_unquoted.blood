@@ -1,6 +1,12 @@
 namespace html_parser.tokenizer
 
-fn attribute_value_unquoted(mut tokenizer: Tokenizer, src: [u8], at: u64, mut errors: Vec<html_parser.ParseError>) -> Option<
+fn attribute_value_unquoted(
+  mut tokenizer: Tokenizer,
+  src: [u8],
+  at: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<
   Token,
 >
 {
@@ -8,11 +14,11 @@ fn attribute_value_unquoted(mut tokenizer: Tokenizer, src: [u8], at: u64, mut er
   let end = tokenizer.pos
   let c = src[end]
   if c == '>' {
-    tokenizer.set_attr_value(src[at..end], at, mut errors)
+    tokenizer.set_attr_value(src, at, end, mut texts, mut errors)
     return tokenizer.finish_tag(false, mut errors)
   }
   if html_parser.text.is_whitespace(c) {
-    tokenizer.set_attr_value(src[at..end], at, mut errors)
+    tokenizer.set_attr_value(src, at, end, mut texts, mut errors)
     tokenizer.switch_to(.BeforeAttributeName)
   } else {
     // It stays part of the value.

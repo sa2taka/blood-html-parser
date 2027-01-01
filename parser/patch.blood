@@ -22,8 +22,7 @@ fn start_patch(mut parser: Parser, name: str) -> bool {
   }
 
   // The <template> itself is not in the tree.
-  let attrs = std.mem.take(mut parser.tokenizer.attrs)
-  let template = create_element(mut parser, .Template, move attrs)
+  let template = create_element(mut parser, .Template)
   parser.open_elements.push(template, .Template)
   parser.redirects.push(Redirect { template: template, target: target, start: .Some(start), end: end, ns: ns })
   true

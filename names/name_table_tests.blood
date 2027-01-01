@@ -11,15 +11,27 @@ test "決まりのある名前は、番号にしても元に戻せる" {
 }
 
 test "ほかの名前にも、ページごとに番号を付ける" {
+  let texts = html_parser.text.TextBuffer.new()
   let table = NameTable.new()
-  let a = table.find("my-a")
-  let b = table.find("my-b")
+  let a = table.find(texts.add("my-a"), texts)
+  let b = table.find(texts.add("my-b"), texts)
   assert a != b
-  assert table.find("my-a") == a
-  assert table.text(a) == "my-a"
-  assert table.text(b) == "my-b"
-  assert table.find("p") == .P
-  assert table.text(.P) == "p"
+  assert table.find(texts.add("my-a"), texts) == a
+  assert table.text(a, texts) == "my-a"
+  assert table.text(b, texts) == "my-b"
+  assert table.find(texts.add("p"), texts) == .P
+  assert table.text(.P, texts) == "p"
+}
+
+test "同じ名前の要素は、同じ場所の文字を使う" {
+  let texts = html_parser.text.TextBuffer.new()
+  let table = NameTable.new()
+  let a = table.find(texts.add("my-a"), texts)
+  assert table.span(a, mut texts) == table.span(a, mut texts)
+  assert table.span(.P, mut texts) == table.span(.P, mut texts)
+  assert texts.get(table.span(a, mut texts)) == "my-a"
+  assert texts.get(table.span(.P, mut texts)) == "p"
+  assert texts.get(table.span(.Tbody, mut texts)) == "tbody"
 }
 
 test "svgのtitleはHTMLのtitleと違う" {

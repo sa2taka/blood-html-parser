@@ -5,12 +5,17 @@ namespace html_parser.parser
 fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match token {
     .Text { is_whitespace } => {
-      if !is_whitespace && !is_all_whitespace(html_parser.text.remove_nul(parser.tokenizer.text)) { parser.frameset_ok = false }
-      parser.tokenizer.text = html_parser.text.replace_nul(std.mem.take(mut parser.tokenizer.text))
+      if parser.document.texts.has_nul && html_parser.text.has_nul(token_text(parser)) {
+        let text = token_text(parser).to_owned()
+        if !is_all_whitespace(html_parser.text.remove_nul(text)) { parser.frameset_ok = false }
+        change_token_text(mut parser, html_parser.text.replace_nul(move text))
+      } else if !is_whitespace {
+        parser.frameset_ok = false
+      }
       insert_text(mut parser)
     },
     .Comment(_) | .ProcessingInstruction { .. } => insert_comment(mut parser, token),
-    .StartTag { name, .. } if is_only_html(name, parser.tokenizer.attrs) => {
+    .StartTag { name, .. } if is_only_html(parser, name) => {
       report_unexpected(mut parser, token)
       return leave_foreign_content(mut parser, token)
     },
@@ -20,8 +25,6 @@ fn in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token) ->
     },
     .StartTag { name, is_self_closing } => {
       let ns = parser_namespace(parser, adjusted_current_node(parser))
-      let text = parser.tokenizer.names.text(name)
-      let name = if ns == .Svg { svg_element_name(text) } else { text }
       insert_foreign_element(mut parser, name, ns, is_self_closing)
     },
     .EndTag { name } => return end_tag_in_foreign_content(mut parser, token, name),
@@ -98,7 +101,7 @@ priv fn can_contain_html(parser: Parser, node: html_parser.dom.NodeId) -> bool {
 // Looks outward for the element to close. From the first HTML element on, the rules of the mode decide.
 fn end_tag_in_foreign_content(mut parser: Parser, token: html_parser.tokenizer.Token, name: html_parser.names.ElementName) -> bool {
   let depth = parser.open_elements.len()
-  let text = parser.tokenizer.names.text(name)
+  let text = parser.tokenizer.names.text(name, parser.document.texts)
   if !has_name(parser, current_node(parser), text) {
     report(mut parser, .UnclosedElement)
   }
@@ -130,26 +133,31 @@ priv fn has_name(parser: Parser, element: html_parser.dom.NodeId, text: str) -> 
 // Unlike in HTML, the slash of <circle/> closes the element.
 fn insert_foreign_element(
   mut parser: Parser,
-  name: str,
+  name: html_parser.names.ElementName,
   ns: html_parser.dom.Namespace,
   is_self_closing: bool,
 )
 {
-  let attrs = foreign_attrs(ns, parser.tokenizer.attrs)
-  if attrs.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
-  let element = parser.document.create_element(name, ns, attrs)
+  let span = parser.tokenizer.names.span(name, mut parser.document.texts)
+  if ns == .Svg && svg_element_name(parser.document.texts.get(span)) is .Some(fixed) { span = parser.document.texts.add(fixed) }
+  let number = html_parser.names.ElementName.find_foreign(parser.document.texts.get(span), ns)
+
+  fix_foreign_attrs(mut parser, ns)
+  if parser.tokenizer.attrs.any({ attr => is_wrong_namespace(parser, attr, ns) }) { report(mut parser, .WrongNamespace) }
+  let element = parser.document.create_named(number, span, ns, parser.tokenizer.attrs)
   insert_node(mut parser, element)
   if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element, element_name(parser, element)) }
 }
 
 // These attributes can only repeat what the parser already knows.
-priv fn is_wrong_namespace(attr: html_parser.Attr, ns: html_parser.dom.Namespace) -> bool {
+priv fn is_wrong_namespace(parser: Parser, attr: html_parser.AttrSpan, ns: html_parser.dom.Namespace) -> bool {
   if attr.ns != .Xmlns { return false }
-  attr.value != if attr.name == "xlink" { "http://www.w3.org/1999/xlink" } else { ns.uri() }
+  let texts = parser.document.texts
+  texts.get(attr.value) != if texts.get(attr.name) == "xlink" { "http://www.w3.org/1999/xlink" } else { ns.uri() }
 }
 
 // The tags that nobody would write inside <svg> or <math>.
-fn is_only_html(name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr>) -> bool {
+fn is_only_html(parser: Parser, name: html_parser.names.ElementName) -> bool {
   match name {
     .B
     | .Big
@@ -196,7 +204,7 @@ fn is_only_html(name: html_parser.names.ElementName, attrs: Vec<html_parser.Attr
     | .Ul
     | .Var => true,
     // SVG once had a <font> of its own, without these attributes.
-    .Font => attrs.any({ attr => attr.name == "color" || attr.name == "face" || attr.name == "size" }),
+    .Font => has_tag_attr(parser, "color") || has_tag_attr(parser, "face") || has_tag_attr(parser, "size"),
     _ => false,
   }
 }

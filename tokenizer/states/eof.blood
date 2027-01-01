@@ -1,34 +1,35 @@
 namespace html_parser.tokenizer
 
 // The source ended in the middle of `tokenizer.state`. What was read of a text or a comment is kept, but a tag is dropped.
-fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
+fn eof(mut tokenizer: Tokenizer, src: [u8], mut texts: html_parser.text.TextBuffer, mut errors: Vec<html_parser.ParseError>) -> Option<
+  Token,
+>
+{
   match tokenizer.state {
-    .Data { at } => {
-      if at == src.len { return .None }
-      tokenizer.give_text(html_parser.character_reference.decode(src[at..src.len], at, false, mut errors))
-    },
+    .Data { at } => text_token(mut tokenizer, src, at, src.len, mut texts, mut errors),
     .RawText { at, escape } | .RawTextLessThan { at, escape } | .RawTextEndTag { at, escape, .. } => {
-      let token = raw_text_token(mut tokenizer, src[at..src.len], at, mut errors)
+      let token = raw_text_token(mut tokenizer, src, at, src.len, mut texts, mut errors)
       if escape != .None { errors.push(html_parser.ParseError { kind: .EofInScriptHtmlCommentLikeText, at: src.len }) }
       move token
     },
     .CdataSection { at } => {
       errors.push(html_parser.ParseError { kind: .EofInCdata, at: src.len })
       if at == src.len { return .None }
-      tokenizer.give_text(html_parser.text.source_text(src[at..src.len]))
+      tokenizer.give_text(texts.add_source(src, at, src.len), texts)
     },
     // No tag comes after all, so `<` and `</` are just text.
     .TagOpen => {
       errors.push(html_parser.ParseError { kind: .EofBeforeTagName, at: src.len })
-      tokenizer.give_text("<")
+      tokenizer.give_text(texts.add("<"), texts)
     },
     .EndTagOpen => {
       errors.push(html_parser.ParseError { kind: .EofBeforeTagName, at: src.len })
-      tokenizer.give_text("</")
+      tokenizer.give_text(texts.add("</"), texts)
     },
     // Leaving the attribute name state checks for a duplicate, even here.
     .AttributeName { at } => {
-      tokenizer.add_attr(html_parser.text.read_name(src[at..src.len], at, mut errors), mut errors)
+      let name = texts.add_name(src, at, src.len, mut errors)
+      tokenizer.add_attr(name, texts, mut errors)
       errors.push(html_parser.ParseError { kind: .EofInTag, at: src.len })
       .None
     },
@@ -48,16 +49,16 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseErr
       .None
     },
     // The error was already reported when the bogus comment was opened.
-    .BogusComment { at } => .Some(.Comment(html_parser.text.source_text_without_nul(src[at..src.len], at, mut errors))),
-    .ProcessingInstruction { at } => processing_instruction_token(src[at..src.len], at, true, mut errors),
+    .BogusComment { at } => .Some(.Comment(texts.add_source_without_nul(src, at, src.len, mut errors))),
+    .ProcessingInstruction { at } => processing_instruction_token(src, at, src.len, mut texts, mut errors),
     .MarkupDeclarationOpen => {
       errors.push(html_parser.ParseError { kind: .IncorrectlyOpenedComment, at: src.len })
-      .Some(.Comment(""))
+      .Some(.Comment(html_parser.text.Span {}))
     },
-    .CommentStart { at } | .Comment { at } => eof_in_comment(src, at, 0, mut errors),
-    .CommentStartDash { at } | .CommentEndDash { at } => eof_in_comment(src, at, 1, mut errors),
-    .CommentEnd { at } => eof_in_comment(src, at, 2, mut errors),
-    .CommentEndBang { at } => eof_in_comment(src, at, 3, mut errors),
+    .CommentStart { at } | .Comment { at } => eof_in_comment(src, at, 0, mut texts, mut errors),
+    .CommentStartDash { at } | .CommentEndDash { at } => eof_in_comment(src, at, 1, mut texts, mut errors),
+    .CommentEnd { at } => eof_in_comment(src, at, 2, mut texts, mut errors),
+    .CommentEndBang { at } => eof_in_comment(src, at, 3, mut texts, mut errors),
     .Doctype | .BeforeDoctypeName => {
       errors.push(html_parser.ParseError { kind: .EofInDoctype, at: src.len })
       .Some(.Doctype { name: .None, force_quirks: true })
@@ -68,8 +69,15 @@ fn eof(mut tokenizer: Tokenizer, src: [u8], mut errors: Vec<html_parser.ParseErr
 }
 
 // `closing_len` is the length of what was read as the beginning of the closing `-->` or `--!>`.
-priv fn eof_in_comment(src: [u8], at: u64, closing_len: u64, mut errors: Vec<html_parser.ParseError>) -> Option<Token> {
-  let text = html_parser.text.source_text_without_nul(src[at..src.len - closing_len], at, mut errors)
+priv fn eof_in_comment(
+  src: [u8],
+  at: u64,
+  closing_len: u64,
+  mut texts: html_parser.text.TextBuffer,
+  mut errors: Vec<html_parser.ParseError>,
+) -> Option<Token>
+{
+  let text = texts.add_source_without_nul(src, at, src.len - closing_len, mut errors)
   errors.push(html_parser.ParseError { kind: .EofInComment, at: src.len })
-  .Some(.Comment(move text))
+  .Some(.Comment(text))
 }

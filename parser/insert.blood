@@ -89,38 +89,38 @@ fn remove_node(mut parser: Parser, node: html_parser.dom.NodeId) {
 
 // Adds an element with the attributes of the current tag, and opens it, so that what follows goes inside it.
 fn insert_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
-  let attrs = std.mem.take(mut parser.tokenizer.attrs)
-  insert_element_with(mut parser, name, move attrs)
+  let element = create_element(mut parser, name)
+  if name == .Option && has_tag_attr(parser, "selected") {
+    let _ = parser.selection.selected.insert(element)
+  }
+  open_element(mut parser, name, element)
+  element
 }
 
 // The same for an element whose start tag was left out. The attributes belong to another tag.
 fn insert_implied_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
-  insert_element_with(mut parser, name, [])
+  let element = create_implied_element(mut parser, name)
+  open_element(mut parser, name, element)
+  element
 }
 
-priv fn insert_element_with(
-  mut parser: Parser,
-  name: html_parser.names.ElementName,
-  move attrs: Vec<html_parser.Attr>,
-) -> html_parser.dom.NodeId
-{
-  let element = create_element(mut parser, name, move attrs)
-  if name == .Option && parser.document.attr(element, "selected").is_some() {
-    let _ = parser.selection.selected.insert(element)
-  }
+priv fn open_element(mut parser: Parser, name: html_parser.names.ElementName, element: html_parser.dom.NodeId) {
   insert_node(mut parser, element)
   if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && name.is_form_associated() {
     parser.document.remember_form(element, form)
   }
   parser.open_elements.push(element, name)
-  element
 }
 
 // It has no parent yet.
-fn create_element(mut parser: Parser, name: html_parser.names.ElementName, move attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
-  let text = parser.document.texts.add(parser.tokenizer.names.text(name))
-  let spans = parser.document.add_attrs(attrs)
-  parser.document.create_named(name, text, .Html, spans)
+fn create_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
+  let text = parser.tokenizer.names.span(name, mut parser.document.texts)
+  parser.document.create_named(name, text, .Html, parser.tokenizer.attrs)
+}
+
+fn create_implied_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
+  let text = parser.tokenizer.names.span(name, mut parser.document.texts)
+  parser.document.create_named(name, text, .Html, [])
 }
 
 // Adds an element that never has content, such as <br>. It is not left open.
@@ -134,7 +134,7 @@ fn insert_void_element(mut parser: Parser, name: html_parser.names.ElementName) 
 // Adds an element whose content is only text, such as <title>, and reads up to its end tag in the Text mode.
 fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementName) {
   insert_element(mut parser, name)
-  let text = parser.tokenizer.names.text(name)
+  let text = parser.tokenizer.names.text(name, parser.document.texts)
   parser.tokenizer.read_raw_text(name.raw_text_kind() ?? .RawText, text)
   parser.original_mode = .Some(parser.mode)
   parser.mode = .Text
@@ -143,14 +143,14 @@ fn insert_raw_text_element(mut parser: Parser, name: html_parser.names.ElementNa
 // Adds the text of the current token.
 // Joins it with the Text node just before it, so that a run of text is always one node.
 fn insert_text(mut parser: Parser) {
-  let text = std.mem.take(mut parser.tokenizer.text)
+  let text = parser.tokenizer.text
   let (parent, sibling) = insertion_place(parser, current_node(parser))
   let before = if sibling is .Some(next) { parser.document.previous_sibling(next) } else { parser.document.last_child(parent) }
   if before is .Some(previous) && parser.document.is_text(previous) {
-    parser.document.push_text(previous, text)
+    parser.document.push_text_at(previous, text)
     return
   }
-  let node = parser.document.create_text(text)
+  let node = parser.document.create_text_at(text)
   place_node(mut parser, parent, sibling, node)
 }
 
@@ -165,9 +165,9 @@ fn insert_comment_into(mut parser: Parser, parent: html_parser.dom.NodeId, token
 // Also for processing instructions, which go to the same places as comments.
 fn create_comment(mut parser: Parser, token: html_parser.tokenizer.Token) -> Option<html_parser.dom.NodeId> {
   match token {
-    .Comment(text) => .Some(parser.document.create_comment(text)),
+    .Comment(text) => .Some(parser.document.create_comment_at(text)),
     .ProcessingInstruction { target, data } => {
-      let instruction = parser.document.create_processing_instruction(target, data)
+      let instruction = parser.document.create_processing_instruction_at(target, data)
       remember_marker(mut parser, instruction)
       .Some(instruction)
     },

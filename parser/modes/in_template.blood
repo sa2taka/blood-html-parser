@@ -38,9 +38,9 @@ fn mode_for_content(name: html_parser.names.ElementName) -> InsertionMode {
 }
 
 fn open_template(mut parser: Parser) {
-  let is_redirected = match shadow_root_options(parser.tokenizer.attrs) {
+  let is_redirected = match shadow_root_options(parser) {
     .Some(options) => start_shadow_root(mut parser, options),
-    .None => find_attr(parser.tokenizer.attrs, "for") is .Some(name) && start_patch(mut parser, name),
+    .None => find_tag_attr(parser, "for") is .Some(name) && start_patch(mut parser, name),
   }
   if !is_redirected { insert_element(mut parser, .Template) }
   push_marker(mut parser)

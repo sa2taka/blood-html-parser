@@ -639,6 +639,43 @@ test "途中で終わったエラーの位置はファイルの最後" {
 }
 
 // The tokenizer looks at many bytes at a time, so an end can be anywhere among them.
+test "普通の書き方の途中から、ほかの書き方になるタグ" {
+  let (tokens, errors) = tokenize("<a b=\"1\" c=2 D=3 e = 4 f='5'g h= i=/ j&=&amp; k/><p/></Q>")
+  assert_tokens(
+    tokens,
+    [
+      t_self_closing(
+        "a",
+        [
+          t_attr("b", "1"),
+          t_attr("c", "2"),
+          t_attr("d", "3"),
+          t_attr("e", "4"),
+          t_attr("f", "5"),
+          t_attr("g", ""),
+          t_attr("h", "i=/"),
+          t_attr("j&", "&"),
+          t_attr("k", ""),
+        ],
+      ),
+      t_self_closing("p", []),
+      .EndTag("q"),
+      .EOF,
+    ],
+  )
+  // f='5'g needs a space, and the value of h should not have a '='.
+  assert errors.len() == 2
+}
+
+test "書きかけのタグは、どこで切れても捨てる" {
+  let tag = "<a bc=\"d\" e='f' g=h i j>"
+  for len in 2..tag.len() {
+    let (tokens, errors) = tokenize("x${tag[0..len]}")
+    assert_tokens(tokens, [.Text("x"), .EOF])
+    assert errors.len() == 1
+  }
+}
+
 test "どんな長さの文字が続いても同じように読む" {
   for len in 1..100 {
     let run = "a".repeat(len)

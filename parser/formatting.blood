@@ -41,13 +41,8 @@ fn push_formatting(mut parser: Parser, element: html_parser.dom.NodeId) {
   parser.active_formatting.push(.Element { node: element })
 }
 
-// The order of the attributes does not matter.
 fn is_same_element(parser: Parser, a: html_parser.dom.NodeId, b: html_parser.dom.NodeId) -> bool {
-  match (parser.document.data(a), parser.document.data(b)) {
-    (.Element { name: name_a, attrs: attrs_a, .. }, .Element { name: name_b, attrs: attrs_b, .. }) => name_a == name_b
-      && attrs_a.len() == attrs_b.len() && !attrs_a.any({ attr => !attrs_b.contains(attr) }),
-    _ => false,
-  }
+  element_name(parser, a) == element_name(parser, b) && parser.document.has_same_attrs(a, b)
 }
 
 // Starts a place that formatting neither enters nor leaves, such as a table cell.

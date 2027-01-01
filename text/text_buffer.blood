@@ -1,0 +1,23 @@
+namespace html_parser.text
+
+// Where a piece of text is in a TextBuffer.
+@derive(Copy, Eq, Show)
+struct Span { start: u32 = 0, len: u32 = 0 }
+
+// All text of a document in one string. A node only says where its own text is, so it needs no memory for it.
+struct TextBuffer { priv text: str }
+
+fn TextBuffer.new() -> TextBuffer {
+  TextBuffer { text: "" }
+}
+
+fn TextBuffer.add(mut buffer: TextBuffer, text: str) -> Span {
+  let start = buffer.text.len()
+  buffer.text.push(text)
+  Span { start: start.to_u32(), len: text.len().to_u32() }
+}
+
+fn TextBuffer.get(buffer: TextBuffer, span: Span) -> view str {
+  let start = span.start.to_u64()
+  buffer.text[start..start + span.len.to_u64()]
+}

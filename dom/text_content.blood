@@ -5,7 +5,7 @@ namespace html_parser.dom
 pub fn Document.text_content(document: Document, id: NodeId) -> str {
   let text = ""
   match document.data(id) {
-    .Text { value } | .Comment { value } | .ProcessingInstruction { data: value, .. } => return value.clone(),
+    .Text { value } | .Comment { value } | .ProcessingInstruction { data: value, .. } => return value.to_owned(),
     _ => {},
   }
   for node in document.descendants(id) {

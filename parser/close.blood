@@ -58,8 +58,5 @@ fn parser_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.d
 }
 
 fn element_namespace(parser: Parser, id: html_parser.dom.NodeId) -> html_parser.dom.Namespace {
-  match parser.document.data(id) {
-    .Element { ns, .. } => ns,
-    _ => .Html,
-  }
+  parser.document.namespace(id)
 }

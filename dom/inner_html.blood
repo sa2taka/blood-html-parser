@@ -83,15 +83,16 @@ priv fn push_children_of(mut rest: Vec<Part>, document: Document, id: NodeId) {
 // For an element, only the start tag.
 priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool) {
   match document.data(id) {
-    .Element { name, attrs, .. } => {
+    .Element { name, .. } => {
       html.push("<")
       html.push(name)
-      for attr in attrs {
+      for attr in document.spans_of_attrs(id) {
+        let attr_name = document.texts.get(attr.name)
         html.push(" ")
-        html.push(attr_prefix(attr))
-        html.push(attr.name)
+        html.push(attr_prefix(attr_name, attr.ns))
+        html.push(attr_name)
         html.push("=\"")
-        push_escaped(mut html, attr.value, ATTR_SPECIALS)
+        push_escaped(mut html, document.texts.get(attr.value), ATTR_SPECIALS)
         html.push("\"")
       }
       html.push(">")
@@ -109,19 +110,19 @@ priv fn push_node(mut html: str, document: Document, id: NodeId, scripting: bool
   }
 }
 
-// Whether `name` is the name of the attribute, as it is written.
-fn is_attr_name(attr: html_parser.Attr, name: str) -> bool {
-  let prefix = attr_prefix(attr)
-  name.len() == prefix.len() + attr.name.len() && name.starts_with(prefix) && name.ends_with(attr.name)
+// Whether `name` is the name of an attribute, as it is written.
+fn is_attr_name(attr_name: str, ns: html_parser.AttrNamespace, name: str) -> bool {
+  let prefix = attr_prefix(attr_name, ns)
+  name.len() == prefix.len() + attr_name.len() && name.starts_with(prefix) && name.ends_with(attr_name)
 }
 
 // Puts back the prefix that was taken off when the attribute got a namespace.
-priv fn attr_prefix(attr: html_parser.Attr) -> str {
-  match attr.ns {
+priv fn attr_prefix(attr_name: str, ns: html_parser.AttrNamespace) -> str {
+  match ns {
     .None => "",
     .XLink => "xlink:",
     .Xml => "xml:",
-    .Xmlns => if attr.name == "xmlns" { "" } else { "xmlns:" },
+    .Xmlns => if attr_name == "xmlns" { "" } else { "xmlns:" },
   }
 }
 
@@ -157,7 +158,7 @@ priv const ATTR_SPECIALS: std.bytes.ByteSet = std.bytes.ByteSet.of(b"&<>\"\xc2")
 // https://html.spec.whatwg.org/multipage/parsing.html#serializes-as-void
 priv fn is_written_without_end_tag(document: Document, id: NodeId) -> bool {
   match document.data(id) {
-    .Element { name, ns: .Html, .. } => match name {
+    .Element { name, ns: .Html } => match name {
       "area"
       | "base"
       | "basefont"
@@ -185,7 +186,7 @@ priv fn is_written_without_end_tag(document: Document, id: NodeId) -> bool {
 // The parser does not read character references in these, so writing them would change the text.
 priv fn is_written_as_is(document: Document, id: NodeId, scripting: bool) -> bool {
   match document.data(id) {
-    .Element { name, ns: .Html, .. } => match name {
+    .Element { name, ns: .Html } => match name {
       "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext" => true,
       "noscript" => scripting,
       _ => false,

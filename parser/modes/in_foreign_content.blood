@@ -137,7 +137,7 @@ fn insert_foreign_element(
 {
   let attrs = foreign_attrs(ns, parser.tokenizer.attrs)
   if attrs.any({ attr => is_wrong_namespace(attr, ns) }) { report(mut parser, .WrongNamespace) }
-  let element = parser.document.create_element(name, ns, move attrs)
+  let element = parser.document.create_element(name, ns, attrs)
   insert_node(mut parser, element)
   if is_self_closing { parser.allows_self_closing = true } else { parser.open_elements.push(element, element_name(parser, element)) }
 }

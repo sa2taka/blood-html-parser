@@ -8,6 +8,10 @@ pub enum AttrNamespace { None, XLink, Xml, Xmlns }
 @derive(Eq, Show)
 pub struct Attr { pub name: str, pub value: str, pub ns: AttrNamespace = .None }
 
+// The same, but only with the places of the texts.
+@derive(Copy, Eq, Show)
+struct AttrSpan { name: text.Span, value: text.Span, ns: AttrNamespace = .None }
+
 // Goes before the name, to tell apart attributes that have the same one.
 pub fn AttrNamespace.prefix(ns: AttrNamespace) -> str {
   match ns {

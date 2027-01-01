@@ -16,12 +16,41 @@ priv struct Node {
   name: html_parser.names.ElementName = .Foreign,
   // Tells when the node got its parent, as a number that only grows.
   placed_at: u32 = 0,
-  data: NodeData,
+  content: Content,
+}
+
+// The same as NodeData, but with the places of the texts instead of the texts. Every node has the same small size.
+@derive(Copy)
+priv enum Content {
+  Document,
+  // Which one of Document.doctypes.
+  Doctype { index: u32 },
+  // The attributes are `attr_count` of Document.attrs, from `first_attr` on.
+  Element { name: html_parser.text.Span, ns: Namespace, first_attr: u32, attr_count: u32 },
+  Text { value: html_parser.text.Span },
+  // A text that was put together from several pieces. Which one of Document.joined_texts.
+  JoinedText { index: u32 },
+  Comment { value: html_parser.text.Span },
+  ProcessingInstruction { target: html_parser.text.Span, data: html_parser.text.Span },
+  Fragment,
+  ShadowRoot { host: NodeId, options: ShadowRootOptions },
+}
+
+@derive(Copy)
+priv struct DoctypeSpans {
+  name: html_parser.text.Span,
+  public_id: html_parser.text.Span,
+  system_id: html_parser.text.Span,
 }
 
 pub struct Document {
   // The first node is the document itself. Detached nodes stay here until the document is freed.
   priv nodes: Vec<Node>,
+  // What the nodes say, each kind in one place instead of in the nodes.
+  texts: html_parser.text.TextBuffer,
+  priv joined_texts: Vec<str>,
+  priv attr_spans: Vec<html_parser.AttrSpan>,
+  priv doctypes: Vec<DoctypeSpans>,
   // How many times a node got a parent.
   priv placed: u32,
   // The <form> that was open when the parser added a control, and when that was.
@@ -32,7 +61,17 @@ pub struct Document {
 }
 
 pub fn Document.new() -> Document {
-  let document = Document { nodes: [], placed: 0, parsed_forms: std.Map.new(), quirks_mode: .NoQuirks, encoding: .Utf8 }
+  let document = Document {
+    nodes: [],
+    texts: html_parser.text.TextBuffer.new(),
+    joined_texts: [],
+    attr_spans: [],
+    doctypes: [],
+    placed: 0,
+    parsed_forms: std.Map.new(),
+    quirks_mode: .NoQuirks,
+    encoding: .Utf8,
+  }
   document.create(.Document)
   document
 }
@@ -44,35 +83,41 @@ pub fn Document.root(document: Document) -> NodeId {
 // The create_* functions return a node without a parent. Use append or insert_before to place it.
 
 pub fn Document.create_doctype(mut document: Document, name: str, public_id: str = "", system_id: str = "") -> NodeId {
-  document.create(.Doctype { name: name.clone(), public_id: public_id.clone(), system_id: system_id.clone() })
+  let spans = DoctypeSpans {
+    name: document.texts.add(name),
+    public_id: document.texts.add(public_id),
+    system_id: document.texts.add(system_id),
+  }
+  document.doctypes.push(spans)
+  document.create(.Doctype { index: (document.doctypes.len() - 1).to_u32() })
 }
 
-pub fn Document.create_element(
-  mut document: Document,
-  name: str,
-  ns: Namespace,
-  move attrs: Vec<html_parser.Attr>,
-) -> NodeId
-{
+pub fn Document.create_element(mut document: Document, name: str, ns: Namespace, attrs: Vec<html_parser.Attr>) -> NodeId {
   // Only the parser compares the other names, and it does not use this for them.
   let number = if ns == .Html {
     html_parser.names.ElementName.find(name) ?? .Other { id: std.u32.MAX }
   } else {
     html_parser.names.ElementName.find_foreign(name, ns)
   }
-  document.create_named(number, name.clone(), ns, move attrs)
+  let spans = document.add_attrs(attrs)
+  let name_span = document.texts.add(name)
+  document.create_named(number, name_span, ns, spans)
 }
 
 // `number` is the same name as `name`.
 fn Document.create_named(
   mut document: Document,
   number: html_parser.names.ElementName,
-  move name: str,
+  name: html_parser.text.Span,
   ns: Namespace,
-  move attrs: Vec<html_parser.Attr>,
+  attrs: Vec<html_parser.AttrSpan>,
 ) -> NodeId
 {
-  let element = document.create(.Element { name: move name, ns: ns, attrs: move attrs })
+  let first = document.attr_spans.len()
+  for attr in attrs { document.attr_spans.push(attr) }
+  let element = document.create(
+    .Element { name: name, ns: ns, first_attr: first.to_u32(), attr_count: attrs.len().to_u32() },
+  )
   document.nodes[index(element)].name = number
   if number == .Template {
     let contents = document.create(.Fragment)
@@ -81,29 +126,101 @@ fn Document.create_named(
   element
 }
 
-pub fn Document.create_text(mut document: Document, move value: str) -> NodeId {
-  document.create(.Text { value: move value })
+fn Document.add_attrs(mut document: Document, attrs: Vec<html_parser.Attr>) -> Vec<html_parser.AttrSpan> {
+  [html_parser.AttrSpan { name: document.texts.add(attr.name), value: document.texts.add(attr.value), ns: attr.ns } for attr in attrs]
+}
+
+pub fn Document.create_text(mut document: Document, value: str) -> NodeId {
+  let span = document.texts.add(value)
+  document.create(.Text { value: span })
 }
 
 pub fn Document.create_comment(mut document: Document, value: str) -> NodeId {
-  document.create(.Comment { value: value.clone() })
+  let span = document.texts.add(value)
+  document.create(.Comment { value: span })
 }
 
 pub fn Document.create_processing_instruction(mut document: Document, target: str, data: str) -> NodeId {
-  document.create(.ProcessingInstruction { target: target.clone(), data: data.clone() })
+  let target_span = document.texts.add(target)
+  let data_span = document.texts.add(data)
+  document.create(.ProcessingInstruction { target: target_span, data: data_span })
 }
 
 // Copies only the node itself. The copy has no parent and no children.
 pub fn Document.copy_node(mut document: Document, id: NodeId) -> NodeId {
-  let data = document.data(id).to_owned()
-  match data {
-    .Element { name, ns, attrs } => document.create_named(document.element_name(id), name.clone(), ns, attrs.clone()),
-    _ => document.create(move data),
+  match document.nodes[index(id)].content {
+    .Element { name, ns, first_attr, attr_count } => {
+      // Nothing ever changes the attributes in place, so both can use the same ones.
+      let copy = document.create_named(document.element_name(id), name, ns, [])
+      document.nodes[index(copy)].content = .Element { name: name, ns: ns, first_attr: first_attr, attr_count: attr_count }
+      copy
+    },
+    .JoinedText { index: at } => {
+      let text = document.joined_texts[at.to_u64()].clone()
+      document.create_joined_text(move text)
+    },
+    content => document.create(content),
   }
 }
 
-pub fn Document.data(document: Document, id: NodeId) -> view NodeData {
-  document.nodes[index(id)].data
+pub fn Document.data(document: Document, id: NodeId) -> NodeData {
+  match document.nodes[index(id)].content {
+    .Document => .Document,
+    .Doctype { index: at } => {
+      let spans = document.doctypes[at.to_u64()]
+      .Doctype {
+        name: document.texts.get(spans.name),
+        public_id: document.texts.get(spans.public_id),
+        system_id: document.texts.get(spans.system_id),
+      }
+    },
+    .Element { name, ns, .. } => .Element { name: document.texts.get(name), ns: ns },
+    .Text { value } => .Text { value: document.texts.get(value) },
+    .JoinedText { index: at } => .Text { value: document.joined_texts[at.to_u64()] },
+    .Comment { value } => .Comment { value: document.texts.get(value) },
+    .ProcessingInstruction { target, data } => .ProcessingInstruction {
+      target: document.texts.get(target),
+      data: document.texts.get(data),
+    },
+    .Fragment => .Fragment,
+    .ShadowRoot { host, options } => .ShadowRoot { host: host, options: options },
+  }
+}
+
+// Copies of all attributes of an element, in the order of the source. Other nodes have none.
+pub fn Document.attrs(document: Document, id: NodeId) -> Vec<html_parser.Attr> {
+  [html_parser.Attr {
+    name: document.texts.get(attr.name).to_owned(),
+    value: document.texts.get(attr.value).to_owned(),
+    ns: attr.ns,
+  } for attr in document.spans_of_attrs(id)]
+}
+
+fn Document.spans_of_attrs(document: Document, id: NodeId) -> [html_parser.AttrSpan] {
+  match document.nodes[index(id)].content {
+    .Element { first_attr, attr_count, .. } => document.attr_spans[first_attr.to_u64()..first_attr.to_u64() + attr_count.to_u64()],
+    _ => document.attr_spans[0..0],
+  }
+}
+
+// Whether two elements have the same attributes, in any order.
+fn Document.has_same_attrs(document: Document, a: NodeId, b: NodeId) -> bool {
+  let attrs_a = document.spans_of_attrs(a)
+  let attrs_b = document.spans_of_attrs(b)
+  attrs_a.len() == attrs_b.len() && !attrs_a.any({ x => !attrs_b.any({ y => document.is_same_attr(x, y) }) })
+}
+
+priv fn Document.is_same_attr(document: Document, a: html_parser.AttrSpan, b: html_parser.AttrSpan) -> bool {
+  a.ns == b.ns && document.texts.get(a.name) == document.texts.get(b.name) && document.texts.get(a.value) == document.texts.get(b.value)
+}
+
+// Html for a node that is not an element, because every rule for those is about SVG and MathML.
+fn Document.namespace(document: Document, id: NodeId) -> Namespace {
+  if document.nodes[index(id)].content is .Element { ns, .. } { ns } else { .Html }
+}
+
+fn Document.is_text(document: Document, id: NodeId) -> bool {
+  document.nodes[index(id)].content is .Text { .. } | .JoinedText { .. }
 }
 
 // Foreign for a node that is not an element, because no rule is about that either.
@@ -146,7 +263,7 @@ pub fn Document.shadow_root(document: Document, id: NodeId) -> Option<NodeId> {
 // Gives an element a shadow root, and returns it. Without one for elements that cannot have it, or already do.
 // https://dom.spec.whatwg.org/#concept-attach-a-shadow-root
 pub fn Document.attach_shadow_root(mut document: Document, host: NodeId, options: ShadowRootOptions) -> Option<NodeId> {
-  if document.nodes[index(host)].inner is .Some(_) || !can_have_shadow_root(document.data(host)) { return .None }
+  if document.nodes[index(host)].inner is .Some(_) || !document.can_have_shadow_root(host) { return .None }
   let shadow = document.create(.ShadowRoot { host: host, options: options })
   document.nodes[index(host)].inner = .Some(shadow)
   .Some(shadow)
@@ -198,26 +315,40 @@ pub fn Document.detach(mut document: Document, id: NodeId) {
 
 // Adds to the end of a Text node. Does nothing to other nodes.
 pub fn Document.push_text(mut document: Document, id: NodeId, value: str) {
-  let at = index(id)
-  if !(document.nodes[at].data is .Text(_)) { return }
-  // Takes the text out for a moment, so that it can grow without a copy.
-  if std.mem.replace(mut document.nodes[at].data, .Fragment) is .Text(text) {
-    text.push(value)
-    document.nodes[at].data = .Text(move text)
+  match document.nodes[index(id)].content {
+    .Text { value: span } => {
+      // From now on it has a string of its own, so that it can grow.
+      let joined = document.texts.get(span).to_owned()
+      joined.push(value)
+      document.joined_texts.push(move joined)
+      document.nodes[index(id)].content = .JoinedText { index: (document.joined_texts.len() - 1).to_u32() }
+    },
+    .JoinedText { index: at } => document.joined_texts[at.to_u64()].push(value),
+    _ => {},
   }
+}
+
+priv fn Document.create_joined_text(mut document: Document, move text: str) -> NodeId {
+  document.joined_texts.push(move text)
+  document.create(.JoinedText { index: (document.joined_texts.len() - 1).to_u32() })
 }
 
 // Adds the attributes that an element does not have yet. Does nothing to other nodes.
 pub fn Document.add_missing_attrs(mut document: Document, id: NodeId, attrs: Vec<html_parser.Attr>) {
-  if document.data(id) is .Element { name, ns, attrs: current } {
-    let merged = current.clone()
-    for attr in attrs {
-      if !merged.any({ x => x.name == attr.name }) {
-        merged.push(attr.clone())
-      }
-    }
-    document.nodes[index(id)].data = .Element { name: name.clone(), ns: ns, attrs: move merged }
+  let spans = document.add_attrs(attrs)
+  document.add_missing_spans(id, spans)
+}
+
+fn Document.add_missing_spans(mut document: Document, id: NodeId, attrs: Vec<html_parser.AttrSpan>) {
+  let .Element { name, ns, .. } = document.nodes[index(id)].content else { return }
+  let merged = document.spans_of_attrs(id).to_vec()
+  for attr in attrs {
+    let is_there = merged.any({ x => document.texts.get(x.name) == document.texts.get(attr.name) })
+    if !is_there { merged.push(attr) }
   }
+  let first = document.attr_spans.len().to_u32()
+  for attr in merged { document.attr_spans.push(attr) }
+  document.nodes[index(id)].content = .Element { name: name, ns: ns, first_attr: first, attr_count: merged.len().to_u32() }
 }
 
 // Remembers which <form> is open when a control is added. In broken HTML, it is not always the one around it.
@@ -267,9 +398,9 @@ priv fn Document.set_previous(mut document: Document, parent: NodeId, id: Option
   }
 }
 
-priv fn Document.create(mut document: Document, move data: NodeData) -> NodeId {
+priv fn Document.create(mut document: Document, content: Content) -> NodeId {
   let id: NodeId = std.arena.Ordinal.of(document.nodes.len())
-  document.nodes.push(Node { data: move data })
+  document.nodes.push(Node { content: content })
   id
 }
 

@@ -118,8 +118,9 @@ priv fn insert_element_with(
 
 // It has no parent yet.
 fn create_element(mut parser: Parser, name: html_parser.names.ElementName, move attrs: Vec<html_parser.Attr>) -> html_parser.dom.NodeId {
-  let text = parser.tokenizer.names.text(name)
-  parser.document.create_named(name, move text, .Html, move attrs)
+  let text = parser.document.texts.add(parser.tokenizer.names.text(name))
+  let spans = parser.document.add_attrs(attrs)
+  parser.document.create_named(name, text, .Html, spans)
 }
 
 // Adds an element that never has content, such as <br>. It is not left open.
@@ -145,11 +146,11 @@ fn insert_text(mut parser: Parser) {
   let text = std.mem.take(mut parser.tokenizer.text)
   let (parent, sibling) = insertion_place(parser, current_node(parser))
   let before = if sibling is .Some(next) { parser.document.previous_sibling(next) } else { parser.document.last_child(parent) }
-  if before is .Some(previous) && parser.document.data(previous) is .Text(_) {
+  if before is .Some(previous) && parser.document.is_text(previous) {
     parser.document.push_text(previous, text)
     return
   }
-  let node = parser.document.create_text(move text)
+  let node = parser.document.create_text(text)
   place_node(mut parser, parent, sibling, node)
 }
 

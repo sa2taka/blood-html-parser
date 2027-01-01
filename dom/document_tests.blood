@@ -199,6 +199,7 @@ test "ノードだけを写す" {
   document.append(template, document.create_text("One"))
   let copy = document.copy_node(template)
   assert document.data(copy) == document.data(template)
+  assert document.attrs(copy) == document.attrs(template)
   assert document.parent(copy) == .None
   assert document.first_child(copy).is_none()
   assert document.template_contents(copy).is_some()
@@ -213,4 +214,32 @@ test "子をすべて外す" {
   document.remove_children(p)
   assert document.first_child(p).is_none()
   assert document.parent(text) == .None
+}
+
+test "写したノードは、元の文字が伸びても変わらない" {
+  let document = Document.new()
+  let text = document.create_text("a")
+  let short = document.copy_node(text)
+  document.push_text(text, "b")
+  let long = document.copy_node(text)
+  document.push_text(text, "c")
+  assert document.data(short) == .Text("a")
+  assert document.data(long) == .Text("ab")
+  assert document.data(text) == .Text("abc")
+}
+
+test "写した要素に属性を足しても、元の要素は変わらない" {
+  let document = Document.new()
+  let a = document.create_element("a", .Html, [html_parser.Attr { name: "id", value: "1" }])
+  let copy = document.copy_node(a)
+  document.add_missing_attrs(copy, [html_parser.Attr { name: "lang", value: "ja" }])
+  assert document.attrs(a) == [html_parser.Attr { name: "id", value: "1" }]
+  assert document.attrs(copy) == [html_parser.Attr { name: "id", value: "1" }, html_parser.Attr { name: "lang", value: "ja" }]
+}
+
+test "要素でなければ属性の一覧は空" {
+  let document = Document.new()
+  let _ = document.create_element("a", .Html, [html_parser.Attr { name: "id", value: "1" }])
+  let text = document.create_text("One")
+  assert document.attrs(text).is_empty()
 }

@@ -45,6 +45,10 @@ fn Tokenizer.set_attr_value(
   } else {
     texts.add_source(src, at, end)
   }
+  tokenizer.keep_attr_value(value)
+}
+
+fn Tokenizer.keep_attr_value(mut tokenizer: Tokenizer, value: html_parser.text.Span) {
   if tokenizer.tag.is_duplicate { return }
   let last = tokenizer.attrs.len() - 1
   tokenizer.attrs[last].value = value

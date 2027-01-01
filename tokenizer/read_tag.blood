@@ -39,9 +39,15 @@ fn read_tag(
     tokenizer.state = .BeforeAttributeValue
     let quote = src[pos]
     if quote == '"' || quote == '\'' {
-      let end = std.bytes.find_byte(src, pos + 1, src.len, quote)
-      if end == src.len { return .None }
-      tokenizer.set_attr_value(src, pos + 1, end, mut texts, mut errors)
+      // Most values have no character reference, so one look for both is enough.
+      let end = std.bytes.find_byte2(src, pos + 1, src.len, quote, '&')
+      if end < src.len && src[end] == quote && !texts.has_nul {
+        tokenizer.keep_attr_value(texts.add_source(src, pos + 1, end))
+      } else {
+        end = std.bytes.find_byte(src, end, src.len, quote)
+        if end == src.len { return .None }
+        tokenizer.set_attr_value(src, pos + 1, end, mut texts, mut errors)
+      }
       pos = end + 1
       tokenizer.pos = pos
       tokenizer.state = .AfterAttributeValueQuoted

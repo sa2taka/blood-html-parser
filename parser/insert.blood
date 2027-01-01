@@ -24,7 +24,8 @@ fn adjusted_current_node(parser: Parser) -> html_parser.dom.NodeId {
 fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_parser.dom.NodeId, Option<html_parser.dom.NodeId>) {
   if !parser.foster_parenting && parser.context is .None && parser.redirects.is_empty() {
     // Nearly always. The content of a <template> is not its children.
-    return (parser.document.template_contents(parent) ?? parent, .None)
+    let place = if parser.open_elements.find(.Template) == 0 { parent } else { parser.document.template_contents(parent) ?? parent }
+    return (place, .None)
   }
 
   let target = parent
@@ -59,27 +60,12 @@ fn insertion_place(parser: Parser, parent: html_parser.dom.NodeId) -> (html_pars
 // Adds a new node to the current one.
 fn insert_node(mut parser: Parser, node: html_parser.dom.NodeId) {
   let (parent, sibling) = insertion_place(parser, current_node(parser))
-  place_new_node(mut parser, parent, sibling, node)
+  place_node(mut parser, parent, sibling, node)
 }
 
 fn insert_node_into(mut parser: Parser, parent: html_parser.dom.NodeId, node: html_parser.dom.NodeId) {
   let (place, sibling) = insertion_place(parser, parent)
   place_node(mut parser, place, sibling, node)
-}
-
-// For a node that is not in the tree yet, and has no children.
-priv fn place_new_node(
-  mut parser: Parser,
-  parent: html_parser.dom.NodeId,
-  sibling: Option<html_parser.dom.NodeId>,
-  node: html_parser.dom.NodeId,
-)
-{
-  if sibling is .None && !has_selection_parts(parser, node) {
-    parser.document.append_new(parent, node)
-  } else {
-    place_node(mut parser, parent, sibling, node)
-  }
 }
 
 // Moves a node to the end of `parent`, or to just before `sibling`, wherever it was before.
@@ -109,10 +95,19 @@ fn remove_node(mut parser: Parser, node: html_parser.dom.NodeId) {
 
 // Adds an element with the attributes of the current tag, and opens it, so that what follows goes inside it.
 fn insert_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
+  let (parent, sibling) = insertion_place(parser, current_node(parser))
+  if sibling is .None && name != .Template && !is_selection_part(name) {
+    let text = parser.tokenizer.names.span(name, mut parser.document.texts)
+    let element = parser.document.append_new_element(parent, name, text, parser.tokenizer.attrs)
+    open_element(mut parser, name, element)
+    return element
+  }
+
   let element = create_element(mut parser, name)
   if name == .Option && has_tag_attr(parser, "selected") {
     let _ = parser.selection.selected.insert(element)
   }
+  place_node(mut parser, parent, sibling, element)
   open_element(mut parser, name, element)
   element
 }
@@ -120,12 +115,13 @@ fn insert_element(mut parser: Parser, name: html_parser.names.ElementName) -> ht
 // The same for an element whose start tag was left out. The attributes belong to another tag.
 fn insert_implied_element(mut parser: Parser, name: html_parser.names.ElementName) -> html_parser.dom.NodeId {
   let element = create_implied_element(mut parser, name)
+  insert_node(mut parser, element)
   open_element(mut parser, name, element)
   element
 }
 
+// Opens an element that was just added.
 priv fn open_element(mut parser: Parser, name: html_parser.names.ElementName, element: html_parser.dom.NodeId) {
-  insert_node(mut parser, element)
   if parser.form is .Some(form) && parser.context is .None && !is_in_template(parser) && name.is_form_associated() {
     parser.document.remember_form(element, form)
   }
@@ -170,8 +166,12 @@ fn insert_text(mut parser: Parser) {
     parser.document.push_text_at(previous, text)
     return
   }
+  if sibling is .None {
+    parser.document.append_new_text(parent, text)
+    return
+  }
   let node = parser.document.create_text_at(text)
-  place_new_node(mut parser, parent, sibling, node)
+  place_node(mut parser, parent, sibling, node)
 }
 
 fn insert_comment(mut parser: Parser, token: html_parser.tokenizer.Token) {

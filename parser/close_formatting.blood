@@ -3,11 +3,19 @@ namespace html_parser.parser
 // The end tag of a formatting element, such as </b>.
 // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm
 fn close_formatting(mut parser: Parser, name: html_parser.names.ElementName) {
-  // It is already forgotten, because too many of the same were open.
-  let current = current_node(parser)
-  if element_name(parser, current) == name && !parser.active_formatting.contains(.Element { node: current }) {
-    let _ = pop_element(mut parser)
-    return
+  if current_name(parser) == name {
+    // Nearly always, it is the last one that was opened, and there is nothing to move.
+    let current: FormattingEntry = .Element { node: current_node(parser) }
+    let len = parser.active_formatting.len()
+    let is_last = len > 0 && parser.active_formatting[len - 1] == current
+    // If it is not in the list at all, it was forgotten because too many of the same were open.
+    if is_last || !parser.active_formatting.contains(current) {
+      let _ = pop_element(mut parser)
+      if is_last {
+        let _ = parser.active_formatting.try_pop()
+      }
+      return
+    }
   }
 
   // Each round moves the formatting into one block. The limit is from the spec.

@@ -330,3 +330,50 @@ fn ElementName.has_mode(name: ElementName) -> bool {
     _ => false,
   }
 }
+
+// What a start tag in the body does. Most tags of a page follow one of the first three, which are short.
+@derive(Copy, Eq, Show)
+enum StartTagRule {
+  // Is added where it is, as <span> and every element without rules of its own.
+  Inline,
+  // The same, and is opened again when it was closed too early.
+  Formatting,
+  // Closes the <p> before it.
+  Block,
+  // Has more rules. See start_tag_in_body.
+  Special,
+}
+
+// One look at a table, instead of asking for one group after another.
+fn ElementName.start_tag_rule(name: ElementName) -> StartTagRule {
+  match name {
+    .Other { .. } | .Ruby | .Span | .Sub | .Sup | .Var => .Inline,
+    .B | .Big | .Code | .Em | .Font | .I | .S | .Small | .Strike | .Strong | .Tt | .U => .Formatting,
+    .Address
+    | .Article
+    | .Aside
+    | .Blockquote
+    | .Center
+    | .Details
+    | .Dialog
+    | .Dir
+    | .Div
+    | .Dl
+    | .Fieldset
+    | .Figcaption
+    | .Figure
+    | .Footer
+    | .Header
+    | .Hgroup
+    | .Main
+    | .Menu
+    | .Nav
+    | .Ol
+    | .P
+    | .Search
+    | .Section
+    | .Summary
+    | .Ul => .Block,
+    _ => .Special,
+  }
+}

@@ -1,0 +1,19 @@
+namespace html_parser.names
+
+test "開始タグの規則の表は、ほかの分け方と食い違わない" {
+  let texts = "a address applet area article aside b base basefont bgsound big blockquote body br button caption center code col colgroup datalist dd details dialog dir div dl dt em embed fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe image img input keygen li link listing main malignmark marquee math menu meta mglyph nav nobr noembed noframes noscript object ol optgroup option output p param plaintext pre rb rp rt rtc ruby s script search section select selectedcontent small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead title tr track tt u ul var wbr xmp"
+  for text in texts.split(" ") {
+    let name = ElementName.find(text) ?? .Foreign
+    let rule = name.start_tag_rule()
+    if rule == .Special { continue }
+
+    assert name.is_formatting() == (rule == .Formatting)
+    assert name.closes_p() == (rule == .Block)
+    assert name.leaves_formatting_closed() == (rule == .Block)
+    assert !name.rules_out_frameset()
+    assert !name.is_heading()
+    assert !name.is_void()
+    assert !name.is_table_part()
+    assert name.raw_text_kind() is .None
+  }
+}

@@ -28,7 +28,7 @@ fn has_selection_parts(parser: Parser, node: html_parser.dom.NodeId) -> bool {
   is_selection_part(element_name(parser, node)) || (parser.selection.is_used && parser.document.first_child(node).is_some())
 }
 
-priv fn is_selection_part(name: html_parser.names.ElementName) -> bool {
+fn is_selection_part(name: html_parser.names.ElementName) -> bool {
   name == .Option || name == .Selectedcontent
 }
 

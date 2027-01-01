@@ -5,7 +5,12 @@ namespace html_parser.parser
 // https://html.spec.whatwg.org/multipage/parsing.html#the-list-of-active-formatting-elements
 
 // Opens the formatting again that something else closed. Call this before adding text or an inline element.
+@inline
 fn reopen_formatting(mut parser: Parser) {
+  if !parser.active_formatting.is_empty() { reopen_closed_formatting(mut parser) }
+}
+
+priv fn reopen_closed_formatting(mut parser: Parser) {
   let len = parser.active_formatting.len()
   let first = len
   while first > 0 && is_closed_formatting(parser, parser.active_formatting[first - 1]) { first -= 1 }

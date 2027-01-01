@@ -113,17 +113,43 @@ fn Document.create_named(
   attrs: [html_parser.AttrSpan],
 ) -> NodeId
 {
-  let first = document.attr_spans.len()
-  for attr in attrs { document.attr_spans.push(attr) }
-  let element = document.create(
-    .Element { name: name, ns: ns, first_attr: first.to_u32(), attr_count: attrs.len().to_u32() },
-  )
+  let content = document.element_content(name, ns, attrs)
+  let element = document.create(content)
   document.nodes[index(element)].name = number
   if number == .Template {
     let contents = document.create(.Fragment)
     document.nodes[index(element)].inner = .Some(contents)
   }
   element
+}
+
+priv fn Document.element_content(
+  mut document: Document,
+  name: html_parser.text.Span,
+  ns: Namespace,
+  attrs: [html_parser.AttrSpan],
+) -> Content
+{
+  let first = document.attr_spans.len()
+  for attr in attrs { document.attr_spans.push(attr) }
+  .Element { name: name, ns: ns, first_attr: first.to_u32(), attr_count: attrs.len().to_u32() }
+}
+
+// Creates an HTML element at the end of `parent`. Not for <template>, which needs another node for its content.
+fn Document.append_new_element(
+  mut document: Document,
+  parent: NodeId,
+  number: html_parser.names.ElementName,
+  name: html_parser.text.Span,
+  attrs: [html_parser.AttrSpan],
+) -> NodeId
+{
+  let content = document.element_content(name, .Html, attrs)
+  document.append_new(parent, number, content)
+}
+
+fn Document.append_new_text(mut document: Document, parent: NodeId, text: html_parser.text.Span) {
+  let _ = document.append_new(parent, .Foreign, .Text { value: text })
 }
 
 fn Document.add_attrs(mut document: Document, attrs: Vec<html_parser.Attr>) -> Vec<html_parser.AttrSpan> {
@@ -295,21 +321,6 @@ pub fn Document.append(mut document: Document, parent: NodeId, child: NodeId)
   document.link(child, parent, last, .None)
 }
 
-// The same for a node that was never placed before. That is nearly every node of a page.
-fn Document.append_new(mut document: Document, parent: NodeId, child: NodeId) {
-  let last = document.nodes[index(parent)].last_child
-  document.nodes[index(parent)].last_child = .Some(child)
-  if last is .Some(previous) {
-    document.nodes[index(previous)].next_sibling = .Some(child)
-  } else {
-    document.nodes[index(parent)].first_child = .Some(child)
-  }
-  document.placed += 1
-  document.nodes[index(child)].parent = .Some(parent)
-  document.nodes[index(child)].previous_sibling = last
-  document.nodes[index(child)].placed_at = document.placed
-}
-
 // Moves `child` to just before `sibling`, wherever it was before. `sibling` must have a parent.
 pub fn Document.insert_before(mut document: Document, sibling: NodeId, child: NodeId)
   requires sibling != child
@@ -439,6 +450,30 @@ priv fn Document.set_previous(mut document: Document, parent: NodeId, id: Option
     .Some(id) => document.nodes[index(id)].previous_sibling = previous,
     .None => document.nodes[index(parent)].last_child = previous,
   }
+}
+
+// The same as `create` and then `append`, for nearly every node of a page.
+// Writes the links along with the node, because there is no other place to take it out of first.
+priv fn Document.append_new(
+  mut document: Document,
+  parent: NodeId,
+  name: html_parser.names.ElementName,
+  content: Content,
+) -> NodeId
+{
+  let id: NodeId = std.arena.Ordinal.of(document.nodes.len())
+  let last = document.nodes[index(parent)].last_child
+  document.nodes[index(parent)].last_child = .Some(id)
+  if last is .Some(previous) {
+    document.nodes[index(previous)].next_sibling = .Some(id)
+  } else {
+    document.nodes[index(parent)].first_child = .Some(id)
+  }
+  document.placed += 1
+  document.nodes.push(
+    Node { parent: .Some(parent), previous_sibling: last, name: name, placed_at: document.placed, content: content },
+  )
+  id
 }
 
 priv fn Document.create(mut document: Document, content: Content) -> NodeId {

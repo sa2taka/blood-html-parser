@@ -19,8 +19,7 @@ fn read_tag(
   tokenizer.state = .TagName { at: at, is_end_tag: is_end_tag }
   let pos = skip_name(src, at)
   if pos == src.len || !(src[pos] == '>' || is_space(src[pos])) { return .None }
-  let name = texts.add_source(src, at, pos)
-  tokenizer.start_tag(tokenizer.names.find(name, texts), is_end_tag)
+  tokenizer.start_tag(tokenizer.names.find_in_page(src, at, pos, mut texts), is_end_tag)
 
   // One attribute in each round.
   loop {
@@ -40,9 +39,15 @@ fn read_tag(
     tokenizer.state = .BeforeAttributeValue
     let quote = src[pos]
     if quote == '"' || quote == '\'' {
-      let end = std.bytes.find_byte(src, pos + 1, src.len, quote)
-      if end == src.len { return .None }
-      tokenizer.set_attr_value(src, pos + 1, end, mut texts, mut errors)
+      // Most values have no character reference, so one look for both is enough.
+      let end = std.bytes.find_byte2(src, pos + 1, src.len, quote, '&')
+      if end < src.len && src[end] == quote && !texts.has_nul {
+        tokenizer.keep_attr_value(texts.add_source(src, pos + 1, end))
+      } else {
+        end = std.bytes.find_byte(src, end, src.len, quote)
+        if end == src.len { return .None }
+        tokenizer.set_attr_value(src, pos + 1, end, mut texts, mut errors)
+      }
       pos = end + 1
       tokenizer.pos = pos
       tokenizer.state = .AfterAttributeValueQuoted
@@ -60,11 +65,19 @@ fn read_tag(
 // To the end of an ordinary name.
 priv fn skip_name(src: [u8], from: u64) -> u64 {
   let pos = from
-  while pos < src.len && is_name_byte(src[pos]) { pos += 1 }
+  while pos < src.len && NAME_BYTES[src[pos].to_u64()] { pos += 1 }
   pos
 }
 
-@inline
+// Worked out when compiling, so that each letter takes only one look.
+priv const NAME_BYTES: [bool; 256] = find_name_bytes()
+
+priv fn find_name_bytes() -> [bool; 256] {
+  let table = [false; 256]
+  for c in 0..256 { table[c] = is_name_byte(c.to_u8()) }
+  table
+}
+
 priv fn is_name_byte(c: u8) -> bool {
   (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':'
 }

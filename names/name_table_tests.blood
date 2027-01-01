@@ -39,3 +39,22 @@ test "svgのtitleはHTMLのtitleと違う" {
   assert ElementName.find_foreign("title", .MathMl) == .Foreign
   assert ElementName.find_foreign("p", .Svg) == .Foreign
 }
+
+test "ページの中の名前は、何度探しても同じ番号になる" {
+  // More than there is room for, so some of them push others out. Some begin in the same way.
+  let names = ["x-${"ab".repeat(i % 5)}$i" for i in 0..200]
+  let known: Vec<str> = ["a", "b", "h1", "h2", "span", "template", "blockquote", "optgroup", "textarea"]
+  let page = "${std.text.join(names, " ")} ${std.text.join(known, " ")} p"
+  let texts = html_parser.text.TextBuffer.new()
+  texts.add_page(page)
+  let table = NameTable.new()
+  for _ in 0..3 {
+    let at: u64 = 0
+    for name in page.split(" ") {
+      let found = table.find_in_page(page, at, at + name.len(), mut texts)
+      std.test.assert_eq(name, table.text(found, texts), name)
+      assert found == table.find(texts.add(name), texts)
+      at += name.len() + 1
+    }
+  }
+}

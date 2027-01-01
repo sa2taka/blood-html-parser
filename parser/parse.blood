@@ -20,7 +20,7 @@ fn read_tokens(mut parser: Parser, src: [u8]) {
     parser.token_at = token_position(token, src, start, parser.tokenizer.position())
     let skip_newline = std.mem.take(mut parser.skip_newline)
     if token is .Text { is_whitespace } {
-      report_nul(mut parser, src, start)
+      if parser.document.texts.has_nul { report_nul(mut parser, src, start) }
       if skip_newline && token_text(parser).starts_with("\n") { parser.tokenizer.text = parser.tokenizer.text.after(1) }
       if parser.tokenizer.text.len > 0 { process_text(mut parser, is_whitespace) }
     } else {
@@ -60,6 +60,7 @@ fn finish(move initial: Parser) -> (html_parser.dom.Document, Vec<html_parser.Pa
   (move document, move errors)
 }
 
+@inline
 fn process(mut parser: Parser, token: html_parser.tokenizer.Token) {
   parser.allows_self_closing = false
   while step(mut parser, token) {}
@@ -77,6 +78,7 @@ fn step(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   }
 }
 
+@inline(always)
 fn step_in_mode(mut parser: Parser, token: html_parser.tokenizer.Token) -> bool {
   match parser.mode {
     .Initial => initial(mut parser, token),
